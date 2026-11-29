@@ -34,6 +34,10 @@ This glossary is the editorial source of truth for the PFC interface. It is used
 | Submit Result | Submit the completed match result | Υποβολή αποτελέσματος | Use for result submission. |
 | Validate Result | Validate the other side’s submitted result | Επιβεβαίωση αποτελέσματος | Use for the validation step. |
 
+| Practice | Training feature | Προπόνηση | — |
+| Shooting Practice | Shooting training | Προπόνηση σουτ | — |
+| Pointing Practice | Placement training | Προπόνηση πλασέ | Use πλασέ consistently in Practice UI. |
+
 ## Translation rules
 
 1. Do not translate PFC, PetA, QR, player names, team names, PINs, codenames, score values, URLs, API keys, WebSocket event names, or stored status codes.
