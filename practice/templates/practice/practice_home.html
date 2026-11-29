@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Practice - Petanque Platform{% endblock %}
+{% block title %}{% get_current_language as UI_LANGUAGE %}{% if UI_LANGUAGE == 'el' %}Προπόνηση{% else %}Practice{% endif %} - Petanque Platform{% endblock %}
 
 {% block content %}
+{% get_current_language as UI_LANGUAGE %}
 <style>
     .practice-hub { max-width: 760px; margin: 0 auto; padding: 10px 4px 36px; }
     .practice-hub *, .practice-hub *::before, .practice-hub *::after { box-sizing: border-box; }
@@ -80,52 +81,52 @@
 <div class="practice-hub">
     <header class="practice-hub-head">
         <div class="practice-hub-title">
-            <h1><i class="fas fa-bullseye me-2"></i>Practice</h1>
+            <h1><i class="fas fa-bullseye me-2"></i>{% if UI_LANGUAGE == 'el' %}Προπόνηση{% else %}Practice{% endif %}</h1>
             {% if player_logged_in %}
                 <p>{{ player_name|default:session_codename }}</p>
             {% else %}
-                <p>Build your shooting and pointing consistency.</p>
+                <p>{% if UI_LANGUAGE == 'el' %}Βελτίωσε τη σταθερότητά σου στο σουτ και στο πλασέ.{% else %}Build your shooting and pointing consistency.{% endif %}</p>
             {% endif %}
         </div>
         {% if player_logged_in %}
-        <a href="{% url 'practice:session_history' %}" class="practice-history-link"><i class="fas fa-history"></i><span>History</span></a>
+        <a href="{% url 'practice:session_history' %}" class="practice-history-link"><i class="fas fa-history"></i><span>{% if UI_LANGUAGE == 'el' %}Ιστορικό{% else %}History{% endif %}</span></a>
         {% endif %}
     </header>
 
     {% if not player_logged_in %}
-        <section class="practice-login-card" aria-label="Practice login required">
-            <h2><i class="fas fa-sign-in-alt me-2"></i>Login Required</h2>
-            <p>Please log in with your codename to start a practice session.</p>
-            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#quickLoginModal"><i class="fas fa-user me-2"></i>Login with Codename</button>
+        <section class="practice-login-card" aria-label="{% if UI_LANGUAGE == 'el' %}Απαιτείται σύνδεση για προπόνηση{% else %}Practice login required{% endif %}">
+            <h2><i class="fas fa-sign-in-alt me-2"></i>{% if UI_LANGUAGE == 'el' %}Απαιτείται σύνδεση{% else %}Login Required{% endif %}</h2>
+            <p>{% if UI_LANGUAGE == 'el' %}Συνδέσου με το κωδικό σου όνομα για να ξεκινήσεις προπόνηση.{% else %}Please log in with your codename to start a practice session.{% endif %}</p>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#quickLoginModal"><i class="fas fa-user me-2"></i>{% if UI_LANGUAGE == 'el' %}Σύνδεση με κωδικό όνομα{% else %}Login with Codename{% endif %}</button>
         </section>
     {% else %}
-        <div class="practice-choice-label">Choose your practice</div>
-        <section class="practice-choice-grid" aria-label="Practice choices">
+        <div class="practice-choice-label">{% if UI_LANGUAGE == 'el' %}Επίλεξε προπόνηση{% else %}Choose your practice{% endif %}</div>
+        <section class="practice-choice-grid" aria-label="{% if UI_LANGUAGE == 'el' %}Επιλογές προπόνησης{% else %}Practice choices{% endif %}">
             <a href="{% url 'practice:shooting_practice' %}" class="practice-choice-card shooting">
                 <span class="practice-choice-icon"><i class="fas fa-crosshairs"></i></span>
-                <h2>Shooting Practice</h2>
-                <p>Record shots and follow your accuracy across sessions.</p>
-                <span class="practice-choice-cta">Start Shooting <i class="fas fa-arrow-right"></i></span>
+                <h2>{% if UI_LANGUAGE == 'el' %}Προπόνηση σουτ{% else %}Shooting Practice{% endif %}</h2>
+                <p>{% if UI_LANGUAGE == 'el' %}Κατέγραψε τα σουτ σου και παρακολούθησε την εξέλιξη της ευστοχίας σου.{% else %}Record shots and follow your accuracy across sessions.{% endif %}</p>
+                <span class="practice-choice-cta">{% if UI_LANGUAGE == 'el' %}Έναρξη προπόνησης σουτ{% else %}Start Shooting{% endif %} <i class="fas fa-arrow-right"></i></span>
             </a>
             <a href="{% url 'practice:pointing_practice' %}" class="practice-choice-card pointing">
                 <span class="practice-choice-icon"><i class="fas fa-dot-circle"></i></span>
-                <h2>Pointing Practice</h2>
-                <p>Build distance control with four clear placement outcomes.</p>
-                <span class="practice-choice-cta">Start Pointing <i class="fas fa-arrow-right"></i></span>
+                <h2>{% if UI_LANGUAGE == 'el' %}Προπόνηση πλασέ{% else %}Pointing Practice{% endif %}</h2>
+                <p>{% if UI_LANGUAGE == 'el' %}Βελτίωσε τον έλεγχο της απόστασης με τέσσερις κατηγορίες αποτελέσματος.{% else %}Build distance control with four clear placement outcomes.{% endif %}</p>
+                <span class="practice-choice-cta">{% if UI_LANGUAGE == 'el' %}Έναρξη προπόνησης πλασέ{% else %}Start Pointing{% endif %} <i class="fas fa-arrow-right"></i></span>
             </a>
         </section>
 
         {% if player_stats or recent_sessions %}
-            <h2 class="practice-progress-heading"><i class="fas fa-chart-line me-2"></i>Your Progress</h2>
+            <h2 class="practice-progress-heading"><i class="fas fa-chart-line me-2"></i>{% if UI_LANGUAGE == 'el' %}Η πρόοδός σου{% else %}Your Progress{% endif %}</h2>
             {% if player_stats %}
             <section class="card practice-progress-card">
-                <div class="card-header"><i class="fas fa-chart-bar me-2"></i>Overall Statistics</div>
+                <div class="card-header"><i class="fas fa-chart-bar me-2"></i>{% if UI_LANGUAGE == 'el' %}Συνολικά στατιστικά{% else %}Overall Statistics{% endif %}</div>
                 <div class="card-body">
                     <div class="practice-stat-grid">
-                        <div class="practice-stat"><span class="practice-stat-value">{{ player_stats.total_sessions }}</span><span class="practice-stat-label">Sessions</span></div>
-                        <div class="practice-stat"><span class="practice-stat-value success">{{ player_stats.total_shots }}</span><span class="practice-stat-label">Shots</span></div>
-                        <div class="practice-stat"><span class="practice-stat-value">{{ player_stats.overall_hit_percentage|floatformat:1 }}%</span><span class="practice-stat-label">Hit Rate</span></div>
-                        <div class="practice-stat"><span class="practice-stat-value warm">{{ player_stats.best_hit_streak }}</span><span class="practice-stat-label">Best Streak</span></div>
+                        <div class="practice-stat"><span class="practice-stat-value">{{ player_stats.total_sessions }}</span><span class="practice-stat-label">{% if UI_LANGUAGE == 'el' %}Προπονήσεις{% else %}Sessions{% endif %}</span></div>
+                        <div class="practice-stat"><span class="practice-stat-value success">{{ player_stats.total_shots }}</span><span class="practice-stat-label">{% if UI_LANGUAGE == 'el' %}Προσπάθειες{% else %}Shots{% endif %}</span></div>
+                        <div class="practice-stat"><span class="practice-stat-value">{{ player_stats.overall_hit_percentage|floatformat:1 }}%</span><span class="practice-stat-label">{% if UI_LANGUAGE == 'el' %}Ποσοστό ευστοχίας{% else %}Hit Rate{% endif %}</span></div>
+                        <div class="practice-stat"><span class="practice-stat-value warm">{{ player_stats.best_hit_streak }}</span><span class="practice-stat-label">{% if UI_LANGUAGE == 'el' %}Καλύτερο σερί{% else %}Best Streak{% endif %}</span></div>
                     </div>
                 </div>
             </section>
@@ -133,16 +134,16 @@
 
             {% if recent_sessions %}
             <section class="card practice-recent-card">
-                <div class="card-header"><i class="fas fa-history me-2"></i>Recent Sessions</div>
+                <div class="card-header"><i class="fas fa-history me-2"></i>{% if UI_LANGUAGE == 'el' %}Πρόσφατες προπονήσεις{% else %}Recent Sessions{% endif %}</div>
                 {% for session in recent_sessions %}
                 <div class="practice-recent-row {% if not forloop.last %}border-bottom{% endif %}">
                     <div class="practice-recent-main">
                         <strong>{{ session.started_at|date:"M d, H:i" }}</strong>
-                        <span>{{ session.total_shots }} shots</span>
+                        <span>{{ session.total_shots }} {% if UI_LANGUAGE == 'el' %}προσπάθειες{% else %}shots{% endif %}</span>
                     </div>
                     <div class="practice-recent-side">
                         <span class="badge bg-success">{{ session.hit_percentage|floatformat:0 }}%</span>
-                        <a href="{% url 'practice:session_summary' session.id %}">View <i class="fas fa-external-link-alt"></i></a>
+                        <a href="{% url 'practice:session_summary' session.id %}">{% if UI_LANGUAGE == 'el' %}Προβολή{% else %}View{% endif %} <i class="fas fa-external-link-alt"></i></a>
                     </div>
                 </div>
                 {% endfor %}
