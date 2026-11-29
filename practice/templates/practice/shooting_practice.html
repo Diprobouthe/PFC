@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Shooting Practice - Petanque Platform{% endblock %}
+{% block title %}{% get_current_language as UI_LANGUAGE %}{% if UI_LANGUAGE == 'el' %}Προπόνηση σουτ{% else %}Shooting Practice{% endif %} - Petanque Platform{% endblock %}
 
 {% block content %}
+{% get_current_language as UI_LANGUAGE %}
 <style>
 /* ============================================================
    Practice — shared layout
@@ -624,7 +625,7 @@
              =================================================== -->
         <div class="card shadow-sm">
             <div class="card-header">
-                <h5 class="card-title mb-0"><i class="fas fa-bullseye me-2"></i>Shooting Practice</h5>
+                <h5 class="card-title mb-0"><i class="fas fa-bullseye me-2"></i>{% if UI_LANGUAGE == 'el' %}Προπόνηση σουτ{% else %}Shooting Practice{% endif %}</h5>
                 <div class="small text-muted mt-1">{{ recording_player_name|default:session_codename }}</div>
             </div>
             <div class="card-body">
@@ -632,47 +633,47 @@
                 <!-- Court Complex -->
                 <div class="mb-3">
                     <div class="court-selector-label">
-                        <i class="fas fa-map-marker-alt text-danger"></i>Court Complex
+                        <i class="fas fa-map-marker-alt text-danger"></i>{% if UI_LANGUAGE == 'el' %}Εγκαταστάσεις{% else %}Court Complex{% endif %}
                     </div>
                     <select id="courtComplex" class="form-select form-select-lg">
-                        <option value="">-- No specific court --</option>
+                        <option value="">{% if UI_LANGUAGE == 'el' %}-- Χωρίς συγκεκριμένο γήπεδο --{% else %}-- No specific court --{% endif %}</option>
                         {% for cc in court_complexes %}
                             <option value="{{ cc.id }}" {% if forloop.first and court_complexes %}selected{% endif %}>{{ cc.name }}</option>
                         {% endfor %}
                     </select>
-                    <div class="court-selector-note">Where are you practicing today?</div>
+                    <div class="court-selector-note">{% if UI_LANGUAGE == 'el' %}Πού προπονείσαι σήμερα;{% else %}Where are you practicing today?{% endif %}</div>
                 </div>
 
                 <!-- Drill Type -->
                 <div class="mb-3">
                     <label for="drillType" class="form-label fw-bold">
-                        <i class="fas fa-crosshairs me-2"></i>Drill Type
+                        <i class="fas fa-crosshairs me-2"></i>{% if UI_LANGUAGE == 'el' %}Είδος άσκησης{% else %}Drill Type{% endif %}
                     </label>
                     <select id="drillType" class="form-select form-select-lg" onchange="onDrillTypeChange(this.value)">
-                        <option value="" selected>Open Shot (default)</option>
-                        <option value="open">Open Shot</option>
-                        <option value="boule_in_line">Balls in a Line</option>
-                        <option value="hidden_target">Hidden Target</option>
-                        <option value="boule_behind_boule">Boule Behind Boule</option>
-                        <option value="sequence">Sequence Drill</option>
-                        <option value="tir_de_precision">Tir de Précision</option>
-                        <option value="obstacle">Obstacle Shot</option>
-                        <option value="tactical">Tactical Situation</option>
+                        <option value="" selected>{% if UI_LANGUAGE == 'el' %}Ελεύθερο σουτ (προεπιλογή){% else %}Open Shot (default){% endif %}</option>
+                        <option value="open">{% if UI_LANGUAGE == 'el' %}Ελεύθερο σουτ{% else %}Open Shot{% endif %}</option>
+                        <option value="boule_in_line">{% if UI_LANGUAGE == 'el' %}Μπάλες σε σειρά{% else %}Balls in a Line{% endif %}</option>
+                        <option value="hidden_target">{% if UI_LANGUAGE == 'el' %}Κρυμμένος στόχος{% else %}Hidden Target{% endif %}</option>
+                        <option value="boule_behind_boule">{% if UI_LANGUAGE == 'el' %}Μπάλα πίσω από μπάλα{% else %}Boule Behind Boule{% endif %}</option>
+                        <option value="sequence">{% if UI_LANGUAGE == 'el' %}Άσκηση ακολουθίας{% else %}Sequence Drill{% endif %}</option>
+                        <option value="tir_de_precision">{% if UI_LANGUAGE == 'el' %}Σουτ ακριβείας{% else %}Tir de Précision{% endif %}</option>
+                        <option value="obstacle">{% if UI_LANGUAGE == 'el' %}Σουτ με εμπόδιο{% else %}Obstacle Shot{% endif %}</option>
+                        <option value="tactical">{% if UI_LANGUAGE == 'el' %}Τακτική κατάσταση{% else %}Tactical Situation{% endif %}</option>
                     </select>
-                    <div class="form-text" id="drillTypeHint">Choose the type of shooting drill for this session.</div>
+                    <div class="form-text" id="drillTypeHint">{% if UI_LANGUAGE == 'el' %}Επίλεξε το είδος άσκησης σουτ για την προπόνηση.{% else %}Choose the type of shooting drill for this session.{% endif %}</div>
                 </div>
 
                 <!-- Distance (hidden for TdP) -->
                 <div class="mb-3" id="distanceRow">
                     <label for="sessionDistance" class="form-label fw-bold">
-                        <i class="fas fa-ruler me-2"></i>Throwing Distance
+                        <i class="fas fa-ruler me-2"></i>{% if UI_LANGUAGE == 'el' %}Απόσταση ρίψης{% else %}Throwing Distance{% endif %}
                     </label>
                     <select id="sessionDistance" class="form-select form-select-lg">
-                        <option value="6m">6 meters</option>
-                        <option value="7m" selected>7 meters</option>
-                        <option value="8m">8 meters</option>
-                        <option value="9m">9 meters</option>
-                        <option value="10m">10 meters</option>
+                        <option value="6m">{% if UI_LANGUAGE == 'el' %}6 μέτρα{% else %}6 meters{% endif %}</option>
+                        <option value="7m" selected>{% if UI_LANGUAGE == 'el' %}7 μέτρα{% else %}7 meters{% endif %}</option>
+                        <option value="8m">{% if UI_LANGUAGE == 'el' %}8 μέτρα{% else %}8 meters{% endif %}</option>
+                        <option value="9m">{% if UI_LANGUAGE == 'el' %}9 μέτρα{% else %}9 meters{% endif %}</option>
+                        <option value="10m">{% if UI_LANGUAGE == 'el' %}10 μέτρα{% else %}10 meters{% endif %}</option>
                         <option value="ing">InG</option>
                     </select>
                 </div>
@@ -680,7 +681,7 @@
                 <!-- Sequence Tracking (hidden for TdP) -->
                 <div class="mb-3" id="sequenceRow">
                     <label class="form-label fw-bold">
-                        <i class="fas fa-sort-numeric-down me-2"></i>Sequence Tracking
+                        <i class="fas fa-sort-numeric-down me-2"></i>{% if UI_LANGUAGE == 'el' %}Καταγραφή με σειρά{% else %}Sequence Tracking{% endif %}
                     </label>
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="sequenceTracking" checked>
@@ -728,7 +729,7 @@
 
                 <div class="text-center mt-3">
                     <button id="startSessionBtn" class="btn btn-primary btn-lg px-5">
-                        <i class="fas fa-play me-2"></i>Start Session
+                        <i class="fas fa-play me-2"></i>{% if UI_LANGUAGE == 'el' %}Έναρξη προπόνησης{% else %}Start Session{% endif %}
                     </button>
                 </div>
             </div>
@@ -737,7 +738,7 @@
         {% if recent_sessions %}
         <div class="card mt-3 shadow-sm">
             <div class="card-header">
-                <h5 class="card-title mb-0"><i class="fas fa-history me-2"></i>Recent Sessions</h5>
+                <h5 class="card-title mb-0"><i class="fas fa-history me-2"></i>{% if UI_LANGUAGE == 'el' %}Πρόσφατες προπονήσεις{% else %}Recent Sessions{% endif %}</h5>
             </div>
             <div class="card-body p-0">
                 {% for session in recent_sessions %}
@@ -770,7 +771,7 @@
                         {% endif %}
                         <div>
                             <a href="{% url 'practice:session_summary' session.id %}" class="small text-decoration-none">
-                                View Details <i class="fas fa-external-link-alt"></i>
+                                {% if UI_LANGUAGE == 'el' %}Λεπτομέρειες{% else %}View Details{% endif %} <i class="fas fa-external-link-alt"></i>
                             </a>
                         </div>
                     </div>
@@ -794,7 +795,7 @@
             <!-- 1. Top bar -->
             <div class="tdp-topbar" style="background: linear-gradient(135deg, #3b0764 0%, #6d28d9 100%);">
                 <div>
-                    <div class="tdp-topbar-title"><i class="fas fa-eye-slash me-1"></i>Hidden Target</div>
+                    <div class="tdp-topbar-title"><i class="fas fa-eye-slash me-1"></i>{% if UI_LANGUAGE == 'el' %}Κρυμμένος στόχος{% else %}Hidden Target{% endif %}</div>
                     <div class="tdp-topbar-sub">
                         {{ recording_player_name|default:session_codename }}
                         {% if active_session.court_complex %}
@@ -823,12 +824,12 @@
             <!-- 3. Stats strip (Score / Distance / Atelier / Shot) -->
             <div class="tdp-stats-strip">
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Score</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore" style="color:#6d28d9;">{{ active_session.tdp_score }}</div>
                     <div class="tdp-stat-sub">/100 pts</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Distance</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
                     <div class="tdp-stat-val dist-val" id="tdpStatDist" style="color:#6d28d9;">6m</div>
                 </div>
                 <div class="tdp-stat-cell">
@@ -836,7 +837,7 @@
                     <div class="tdp-stat-val" id="tdpStatAtelier">1 of 5</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Shot</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
                     <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
                 </div>
             </div>
@@ -919,10 +920,10 @@
             <!-- 9. Undo / End Session -->
             <div class="control-buttons">
                 <button id="undoBtn" class="btn btn-outline-warning">
-                    <i class="fas fa-undo me-1"></i>Undo Last Shot
+                    <i class="fas fa-undo me-1"></i>{% if UI_LANGUAGE == 'el' %}Αναίρεση τελευταίας προσπάθειας{% else %}Undo Last Shot{% endif %}
                 </button>
                 <button id="endSessionBtn" class="btn btn-outline-danger">
-                    <i class="fas fa-stop me-1"></i>End Session
+                    <i class="fas fa-stop me-1"></i>{% if UI_LANGUAGE == 'el' %}Τερματισμός προπόνησης{% else %}End Session{% endif %}
                 </button>
             </div>
 
@@ -943,7 +944,7 @@
             <!-- 1. Top bar -->
             <div class="tdp-topbar" style="background: linear-gradient(135deg, #78350f 0%, #b45309 100%);">
                 <div>
-                    <div class="tdp-topbar-title"><i class="fas fa-list-ol me-1"></i>Sequence Drill</div>
+                    <div class="tdp-topbar-title"><i class="fas fa-list-ol me-1"></i>{% if UI_LANGUAGE == 'el' %}Άσκηση ακολουθίας{% else %}Sequence Drill{% endif %}</div>
                     <div class="tdp-topbar-sub">
                         {{ recording_player_name|default:session_codename }}
                         {% if active_session.court_complex %}
@@ -972,12 +973,12 @@
             <!-- 3. Stats strip (Score / Distance / Atelier / Shot) -->
             <div class="tdp-stats-strip">
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Score</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore" style="color:#b45309;">{{ active_session.tdp_score }}</div>
                     <div class="tdp-stat-sub">/100 pts</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Distance</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
                     <div class="tdp-stat-val dist-val" id="tdpStatDist" style="color:#b45309;">6m</div>
                 </div>
                 <div class="tdp-stat-cell">
@@ -985,7 +986,7 @@
                     <div class="tdp-stat-val" id="tdpStatAtelier">1 of 5</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Shot</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
                     <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
                 </div>
             </div>
@@ -1057,14 +1058,14 @@
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" width="36" height="36"><polyline points="20 6 9 17 4 12"/></svg>
                     </span>
-                    <span class="shot-label">Hit</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Εύστοχο{% else %}Hit{% endif %}</span>
                     <span class="shot-pts-label" id="tdpHitPts">1 pt</span>
                 </button>
                 <button id="missBtn" class="btn shot-btn shot-btn-miss" data-outcome="miss">
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="36" height="36"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </span>
-                    <span class="shot-label">Miss</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Άστοχο{% else %}Miss{% endif %}</span>
                     <span class="shot-pts-label">0 pts</span>
                 </button>
             </div>
@@ -1072,10 +1073,10 @@
             <!-- 9. Undo / End Session -->
             <div class="control-buttons">
                 <button id="undoBtn" class="btn btn-outline-warning">
-                    <i class="fas fa-undo me-1"></i>Undo Last Shot
+                    <i class="fas fa-undo me-1"></i>{% if UI_LANGUAGE == 'el' %}Αναίρεση τελευταίας προσπάθειας{% else %}Undo Last Shot{% endif %}
                 </button>
                 <button id="endSessionBtn" class="btn btn-outline-danger">
-                    <i class="fas fa-stop me-1"></i>End Session
+                    <i class="fas fa-stop me-1"></i>{% if UI_LANGUAGE == 'el' %}Τερματισμός προπόνησης{% else %}End Session{% endif %}
                 </button>
             </div>
 
@@ -1096,7 +1097,7 @@
             <!-- 1. Top bar -->
             <div class="tdp-topbar" style="background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%);">
                 <div>
-                    <div class="tdp-topbar-title"><i class="fas fa-chess me-1"></i>Tactical Situations</div>
+                    <div class="tdp-topbar-title"><i class="fas fa-chess me-1"></i>{% if UI_LANGUAGE == 'el' %}Τακτικές καταστάσεις{% else %}Tactical Situations{% endif %}</div>
                     <div class="tdp-topbar-sub">
                         {{ recording_player_name|default:session_codename }}
                         {% if active_session.court_complex %}
@@ -1125,12 +1126,12 @@
             <!-- 3. Stats strip (Score / Distance / Scenario / Shot) -->
             <div class="tdp-stats-strip">
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Score</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore" style="color:#2d6a4f;">{{ active_session.tdp_score }}</div>
                     <div class="tdp-stat-sub">/100 pts</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Distance</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
                     <div class="tdp-stat-val dist-val" id="tdpStatDist" style="color:#2d6a4f;">6m</div>
                 </div>
                 <div class="tdp-stat-cell">
@@ -1138,7 +1139,7 @@
                     <div class="tdp-stat-val" id="tdpStatAtelier">1 of 5</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Shot</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
                     <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
                 </div>
             </div>
@@ -1210,14 +1211,14 @@
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" width="36" height="36"><polyline points="20 6 9 17 4 12"/></svg>
                     </span>
-                    <span class="shot-label">Hit</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Εύστοχο{% else %}Hit{% endif %}</span>
                     <span class="shot-pts-label" id="tdpHitPts">1 pt</span>
                 </button>
                 <button id="missBtn" class="btn shot-btn shot-btn-miss" data-outcome="miss">
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="36" height="36"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </span>
-                    <span class="shot-label">Miss</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Άστοχο{% else %}Miss{% endif %}</span>
                     <span class="shot-pts-label">0 pts</span>
                 </button>
             </div>
@@ -1225,10 +1226,10 @@
             <!-- 9. Undo / End Session -->
             <div class="control-buttons">
                 <button id="undoBtn" class="btn btn-outline-warning">
-                    <i class="fas fa-undo me-1"></i>Undo Last Shot
+                    <i class="fas fa-undo me-1"></i>{% if UI_LANGUAGE == 'el' %}Αναίρεση τελευταίας προσπάθειας{% else %}Undo Last Shot{% endif %}
                 </button>
                 <button id="endSessionBtn" class="btn btn-outline-danger">
-                    <i class="fas fa-stop me-1"></i>End Session
+                    <i class="fas fa-stop me-1"></i>{% if UI_LANGUAGE == 'el' %}Τερματισμός προπόνησης{% else %}End Session{% endif %}
                 </button>
             </div>
 
@@ -1249,7 +1250,7 @@
             <!-- 1. Top bar -->
             <div class="tdp-topbar">
                 <div>
-                    <div class="tdp-topbar-title"><i class="fas fa-trophy me-1"></i>Tir de Précision</div>
+                    <div class="tdp-topbar-title"><i class="fas fa-trophy me-1"></i>{% if UI_LANGUAGE == 'el' %}Σουτ ακριβείας{% else %}Tir de Précision{% endif %}</div>
                     <div class="tdp-topbar-sub">
                         {{ recording_player_name|default:session_codename }}
                         {% if active_session.court_complex %}
@@ -1278,12 +1279,12 @@
             <!-- 3. Stats strip (Score / Distance / Atelier / Shot) -->
             <div class="tdp-stats-strip">
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Score</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore">{{ active_session.tdp_score }}</div>
                     <div class="tdp-stat-sub">/100 pts</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Distance</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
                     <div class="tdp-stat-val dist-val" id="tdpStatDist">6m</div>
                 </div>
                 <div class="tdp-stat-cell">
@@ -1291,7 +1292,7 @@
                     <div class="tdp-stat-val" id="tdpStatAtelier">1 of 5</div>
                 </div>
                 <div class="tdp-stat-cell">
-                    <div class="tdp-stat-key">Shot</div>
+                    <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
                     <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
                 </div>
             </div>
@@ -1363,14 +1364,14 @@
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" width="36" height="36"><polyline points="20 6 9 17 4 12"/></svg>
                     </span>
-                    <span class="shot-label">Hit</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Εύστοχο{% else %}Hit{% endif %}</span>
                     <span class="shot-pts-label" id="tdpHitPts">1 pt</span>
                 </button>
                 <button id="missBtn" class="btn shot-btn shot-btn-miss" data-outcome="miss">
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="36" height="36"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </span>
-                    <span class="shot-label">Miss</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Άστοχο{% else %}Miss{% endif %}</span>
                     <span class="shot-pts-label">0 pts</span>
                 </button>
             </div>
@@ -1378,10 +1379,10 @@
             <!-- 9. Undo / End Session -->
             <div class="control-buttons">
                 <button id="undoBtn" class="btn btn-outline-warning">
-                    <i class="fas fa-undo me-1"></i>Undo Last Shot
+                    <i class="fas fa-undo me-1"></i>{% if UI_LANGUAGE == 'el' %}Αναίρεση τελευταίας προσπάθειας{% else %}Undo Last Shot{% endif %}
                 </button>
                 <button id="endSessionBtn" class="btn btn-outline-danger">
-                    <i class="fas fa-stop me-1"></i>End Session
+                    <i class="fas fa-stop me-1"></i>{% if UI_LANGUAGE == 'el' %}Τερματισμός προπόνησης{% else %}End Session{% endif %}
                 </button>
             </div>
 
@@ -1400,7 +1401,7 @@
         <div id="practiceInterface">
             <!-- Session Header -->
             <div class="session-header text-center mb-3">
-                <h1 class="h3 mb-2"><i class="fas fa-bullseye me-2"></i>Shooting Practice</h1>
+                <h1 class="h3 mb-2"><i class="fas fa-bullseye me-2"></i>{% if UI_LANGUAGE == 'el' %}Προπόνηση σουτ{% else %}Shooting Practice{% endif %}</h1>
                 <p class="mb-1 opacity-75">{{ recording_player_name|default:session_codename }}</p>
                 {% if active_session %}
                 <div>
@@ -1412,7 +1413,7 @@
                             {% endfor %}
                         </span>
                     {% else %}
-                        <span class="drill-badge"><i class="fas fa-crosshairs me-1"></i>Open Shot</span>
+                        <span class="drill-badge"><i class="fas fa-crosshairs me-1"></i>{% if UI_LANGUAGE == 'el' %}Ελεύθερο σουτ{% else %}Open Shot{% endif %}</span>
                     {% endif %}
                     &nbsp;<span class="drill-badge"><i class="fas fa-ruler me-1"></i>{{ active_session.distance }}</span>
                     {% if active_session.court_complex %}
@@ -1442,14 +1443,14 @@
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" width="36" height="36"><polyline points="20 6 9 17 4 12"/></svg>
                     </span>
-                    <span class="shot-label">Hit</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Εύστοχο{% else %}Hit{% endif %}</span>
                     <span class="shot-pts-label">1 pt</span>
                 </button>
                 <button id="missBtn" class="btn shot-btn shot-btn-miss" data-outcome="miss">
                     <span class="shot-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" width="36" height="36"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </span>
-                    <span class="shot-label">Miss</span>
+                    <span class="shot-label">{% if UI_LANGUAGE == 'el' %}Άστοχο{% else %}Miss{% endif %}</span>
                     <span class="shot-pts-label">0 pts</span>
                 </button>
             </div>
@@ -1457,12 +1458,12 @@
             <!-- Recent shots -->
             <div class="card mb-3">
                 <div class="card-header">
-                    <h6 class="card-title mb-0"><i class="fas fa-list me-2"></i>Recent Shots</h6>
+                    <h6 class="card-title mb-0"><i class="fas fa-list me-2"></i>{% if UI_LANGUAGE == 'el' %}Πρόσφατες προσπάθειες{% else %}Recent Shots{% endif %}</h6>
                 </div>
                 <div class="card-body">
                     <div id="shotHistory" class="shot-history">
                         <div class="text-center text-muted">
-                            <i class="fas fa-info-circle me-2"></i>No shots recorded yet
+                            <i class="fas fa-info-circle me-2"></i>{% if UI_LANGUAGE == 'el' %}Δεν έχουν καταγραφεί προσπάθειες{% else %}No shots recorded yet{% endif %}
                         </div>
                     </div>
                 </div>
@@ -1471,16 +1472,16 @@
             <!-- Statistics -->
             <div class="card mb-3">
                 <div class="card-header">
-                    <h6 class="card-title mb-0"><i class="fas fa-chart-bar me-2"></i>Session Statistics</h6>
+                    <h6 class="card-title mb-0"><i class="fas fa-chart-bar me-2"></i>{% if UI_LANGUAGE == 'el' %}Στατιστικά προπόνησης{% else %}Session Statistics{% endif %}</h6>
                 </div>
                 <div class="card-body">
                     <div class="stats-list">
                         <div class="stat-row">
-                            <span class="stat-label-clear">Total shots:</span>
+                            <span class="stat-label-clear">{% if UI_LANGUAGE == 'el' %}Σύνολο προσπαθειών:{% else %}Total shots:{% endif %}</span>
                             <span id="totalShots" class="stat-value-clear text-primary fw-bold">{{ active_session.total_shots }}</span>
                         </div>
                         <div class="stat-row">
-                            <span class="stat-label-clear">Hit rate:</span>
+                            <span class="stat-label-clear">{% if UI_LANGUAGE == 'el' %}Ευστοχία:{% else %}Hit rate:{% endif %}</span>
                             <span id="hitPercentage" class="stat-value-clear text-success fw-bold">{{ active_session.hit_percentage|floatformat:1 }}%</span>
                         </div>
                         <div class="stat-row">
@@ -1492,7 +1493,7 @@
                             <span id="petitCarreauCount" class="stat-value-clear text-warning fw-bold">{{ active_session.petit_carreaux }}</span>
                         </div>
                         <div class="stat-row">
-                            <span class="stat-label-clear">Streak:</span>
+                            <span class="stat-label-clear">{% if UI_LANGUAGE == 'el' %}Σερί:{% else %}Streak:{% endif %}</span>
                             <span id="currentStreak" class="stat-value-clear text-info fw-bold">0</span>
                         </div>
                     </div>
@@ -1502,10 +1503,10 @@
             <!-- Control Buttons -->
             <div class="control-buttons">
                 <button id="undoBtn" class="btn btn-outline-warning">
-                    <i class="fas fa-undo me-1"></i>Undo Last Shot
+                    <i class="fas fa-undo me-1"></i>{% if UI_LANGUAGE == 'el' %}Αναίρεση τελευταίας προσπάθειας{% else %}Undo Last Shot{% endif %}
                 </button>
                 <button id="endSessionBtn" class="btn btn-outline-danger">
-                    <i class="fas fa-stop me-1"></i>End Session
+                    <i class="fas fa-stop me-1"></i>{% if UI_LANGUAGE == 'el' %}Τερματισμός προπόνησης{% else %}End Session{% endif %}
                 </button>
             </div>
         </div>

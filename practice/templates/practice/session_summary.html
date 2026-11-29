@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
-{% load static practice_display %}
+{% load static practice_display i18n %}
 
 {% block title %}Session Summary - Petanque Platform{% endblock %}
 
 {% block content %}
+{% get_current_language as UI_LANGUAGE %}
 <style>
 /* Session summary specific styles */
 .summary-container {
@@ -356,13 +357,13 @@
                 <span class="summary-meta-chip"><i class="fas fa-user"></i><strong>{{ player_name|default:session.player_codename }}</strong></span>
                 <span class="summary-meta-chip"><i class="fas fa-clock"></i>Duration: <strong>{{ summary.duration }}</strong></span>
                 {% if session.drill_type == 'tir_de_precision' %}
-                    <span class="summary-meta-chip"><i class="fas fa-trophy"></i>Tir de Précision</span>
+                    <span class="summary-meta-chip"><i class="fas fa-trophy"></i>{% if UI_LANGUAGE == 'el' %}Σουτ ακριβείας{% else %}Tir de Précision{% endif %}</span>
                 {% elif session.drill_type == 'tactical' %}
-                    <span class="summary-meta-chip"><i class="fas fa-chess"></i>Tactical Situations</span>
+                    <span class="summary-meta-chip"><i class="fas fa-chess"></i>{% if UI_LANGUAGE == 'el' %}Τακτικές καταστάσεις{% else %}Tactical Situations{% endif %}</span>
                 {% elif session.drill_type == 'sequence' %}
-                    <span class="summary-meta-chip"><i class="fas fa-list-ol"></i>Sequence Drill</span>
+                    <span class="summary-meta-chip"><i class="fas fa-list-ol"></i>{% if UI_LANGUAGE == 'el' %}Άσκηση ακολουθίας{% else %}Sequence Drill{% endif %}</span>
                 {% elif session.drill_type == 'hidden_target' %}
-                    <span class="summary-meta-chip"><i class="fas fa-eye-slash"></i>Hidden Target</span>
+                    <span class="summary-meta-chip"><i class="fas fa-eye-slash"></i>{% if UI_LANGUAGE == 'el' %}Κρυμμένος στόχος{% else %}Hidden Target{% endif %}</span>
                 {% else %}
                     <span class="summary-meta-chip"><i class="fas fa-ruler"></i>Distance: <strong>{{ session.distance }}</strong></span>
                     <span class="summary-meta-chip"><i class="fas fa-sort-numeric-down"></i>Sequence: <strong>{% if session.sequence_tracking %}ON{% else %}OFF{% endif %}</strong></span>
@@ -391,12 +392,12 @@
         <div class="stats-grid">
             <div class="stat-card tdp-highlight">
                 <div class="stat-value" style="color:#9c27b0;">{{ session.total_shots }}</div>
-                <div class="stat-label">Total Shots</div>
+                <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Σύνολο προσπαθειών{% else %}Total Shots{% endif %}</div>
                 <div class="stat-description">of 20 maximum</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value" style="color:#1976d2;">{{ session.tdp_score }}</div>
-                <div class="stat-label">Score</div>
+                <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                 <div class="stat-description">out of 100 pts</div>
             </div>
             <div class="stat-card">
@@ -416,7 +417,7 @@
                 <div class="stat-value" style="color:#ffc107;">
                     {{ shots|length }}
                 </div>
-                <div class="stat-label">Shots Recorded</div>
+                <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Καταγεγραμμένες προσπάθειες{% else %}Shots Recorded{% endif %}</div>
                 <div class="stat-description">Session duration: {{ summary.duration }}</div>
             </div>
         </div>
@@ -551,8 +552,8 @@
         <div class="stats-grid">
             <div class="stat-card highlight">
                 <div class="stat-value text-primary">{{ summary.total_shots }}</div>
-                <div class="stat-label">Total Shots</div>
-                <div class="stat-description">Shots recorded</div>
+                <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Σύνολο προσπαθειών{% else %}Total Shots{% endif %}</div>
+                <div class="stat-description">{% if UI_LANGUAGE == 'el' %}Καταγεγραμμένες προσπάθειες{% else %}Shots recorded{% endif %}</div>
             </div>
 
             <div class="stat-card">
@@ -564,19 +565,19 @@
             <div class="stat-card">
                 <div class="stat-value text-warning">{{ summary.carreau_percentage }}%</div>
                 <div class="stat-label">{% if session.practice_type == 'pointing' %}Perfect Rate{% else %}Carreau Rate{% endif %}</div>
-                <div class="stat-description">Perfect shots</div>
+                <div class="stat-description">{% if UI_LANGUAGE == 'el' %}Τέλειες προσπάθειες{% else %}Perfect shots{% endif %}</div>
             </div>
 
             <div class="stat-card">
                 <div class="stat-value text-info">{{ summary.longest_streak }}</div>
-                <div class="stat-label">Best Streak</div>
-                <div class="stat-description">Consecutive hits</div>
+                <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Καλύτερο σερί{% else %}Best Streak{% endif %}</div>
+                <div class="stat-description">{% if UI_LANGUAGE == 'el' %}Διαδοχικές επιτυχίες{% else %}Consecutive hits{% endif %}</div>
             </div>
         </div>
 
         <!-- Performance Insights -->
         <section class="card summary-card">
-            <div class="card-header"><h5><i class="fas fa-lightbulb me-2"></i>Performance Insights</h5></div>
+            <div class="card-header"><h5><i class="fas fa-lightbulb me-2"></i>{% if UI_LANGUAGE == 'el' %}Ανάλυση απόδοσης{% else %}Performance Insights{% endif %}</h5></div>
             <div class="card-body">
                 <div class="summary-breakdown-grid">
                     {% if session.practice_type == 'shooting' %}
@@ -600,7 +601,7 @@
                 </div>
                 {% if summary.performance_note %}
                 <div class="performance-note">
-                    <h6><i class="fas fa-chart-line me-2"></i>Performance Pattern</h6>
+                    <h6><i class="fas fa-chart-line me-2"></i>{% if UI_LANGUAGE == 'el' %}Μοτίβο απόδοσης{% else %}Performance Pattern{% endif %}</h6>
                     <p class="mb-0">{{ summary.performance_note }}</p>
                 </div>
                 {% endif %}
@@ -610,7 +611,7 @@
         <!-- Shot Sequence -->
         {% if shots %}
             <section class="card summary-card">
-                <div class="card-header"><h5><i class="fas fa-list-ol me-2"></i>Shot Sequence</h5></div>
+                <div class="card-header"><h5><i class="fas fa-list-ol me-2"></i>{% if UI_LANGUAGE == 'el' %}Σειρά προσπαθειών{% else %}Shot Sequence{% endif %}</h5></div>
                 <div class="card-body">
                     <div class="shot-sequence">
                         {% for shot in shots %}
@@ -623,7 +624,7 @@
                             {% endif %}
                         {% endfor %}
                     </div>
-                    <small class="summary-sequence-note"><i class="fas fa-info-circle me-1"></i>Tap or hover a badge to see shot details</small>
+                    <small class="summary-sequence-note"><i class="fas fa-info-circle me-1"></i>{% if UI_LANGUAGE == 'el' %}Πάτησε ή πέρασε τον δείκτη πάνω από μια ένδειξη για λεπτομέρειες{% else %}Tap or hover a badge to see shot details{% endif %}</small>
                 </div>
             </section>
         {% endif %}
@@ -652,7 +653,7 @@
         <!-- Session Actions -->
         <div class="session-actions">
             <a href="{% url 'practice:shooting_practice' %}" class="btn btn-primary">
-                <i class="fas fa-play me-2"></i>Start New Session
+                <i class="fas fa-play me-2"></i>{% if UI_LANGUAGE == 'el' %}Νέα προπόνηση{% else %}Start New Session{% endif %}
             </a>
             <a href="{% url 'practice:practice_home' %}" class="btn btn-outline-secondary">
                 <i class="fas fa-home me-2"></i>Practice Home

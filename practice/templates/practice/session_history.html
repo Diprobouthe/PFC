@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static i18n practice_display %}
 
-{% block title %}{% translate "Practice Session History" %} - PFC{% endblock %}
+{% block title %}{% get_current_language as UI_LANGUAGE %}{% if UI_LANGUAGE == 'el' %}Ιστορικό προπονήσεων{% else %}Practice Session History{% endif %} - PFC{% endblock %}
 
 {% block content %}
 <style>
@@ -118,7 +118,7 @@
     <main class="practice-history">
         <header class="ph-head">
             <div class="ph-head-main">
-                <div class="ph-kicker">PFC · PRACTICE</div>
+                <div class="ph-kicker">PFC · {% if UI_LANGUAGE == 'el' %}ΠΡΟΠΟΝΗΣΗ{% else %}PRACTICE{% endif %}</div>
                 <h1><i class="fas fa-history me-1" aria-hidden="true"></i>
                     {% if UI_LANGUAGE == 'el' %}Ιστορικό ευστοχίας{% else %}Accuracy History{% endif %}
                 </h1>
@@ -155,9 +155,9 @@
             <article class="ph-trend {{ kind }}">
                 <h3 class="ph-trend-title">
                     {% if kind == 'shooting' %}<i class="fas fa-crosshairs" aria-hidden="true"></i>
-                        {% if UI_LANGUAGE == 'el' %}Χτύπημα{% else %}Shooting{% endif %}
+                        {% if UI_LANGUAGE == 'el' %}Σουτ{% else %}Shooting{% endif %}
                     {% else %}<i class="fas fa-dot-circle" aria-hidden="true"></i>
-                        {% if UI_LANGUAGE == 'el' %}Προσέγγιση{% else %}Pointing{% endif %}
+                        {% if UI_LANGUAGE == 'el' %}Πλασέ{% else %}Pointing{% endif %}
                     {% endif %}
                 </h3>
                 {% if item.count %}
@@ -224,11 +224,11 @@
                     <div class="ph-type-copy">
                         <strong>
                             {% if session.distance == 'ing' %}
-                                InG · {% if session.practice_type == 'shooting' %}{% if UI_LANGUAGE == 'el' %}Χτύπημα{% else %}Shooting{% endif %}{% else %}{% if UI_LANGUAGE == 'el' %}Προσέγγιση{% else %}Pointing{% endif %}{% endif %}
+                                InG · {% if session.practice_type == 'shooting' %}{% if UI_LANGUAGE == 'el' %}Σουτ{% else %}Shooting{% endif %}{% else %}{% if UI_LANGUAGE == 'el' %}Πλασέ{% else %}Pointing{% endif %}{% endif %}
                             {% elif session.practice_type == 'shooting' %}
-                                {% if UI_LANGUAGE == 'el' %}Προπόνηση χτυπήματος{% else %}Shooting Practice{% endif %}
+                                {% if UI_LANGUAGE == 'el' %}Προπόνηση σουτ{% else %}Shooting Practice{% endif %}
                             {% else %}
-                                {% if UI_LANGUAGE == 'el' %}Προπόνηση προσέγγισης{% else %}Pointing Practice{% endif %}
+                                {% if UI_LANGUAGE == 'el' %}Προπόνηση πλασέ{% else %}Pointing Practice{% endif %}
                             {% endif %}
                         </strong>
                         <small>
@@ -297,8 +297,8 @@
             <h2>{% if UI_LANGUAGE == 'el' %}Δεν υπάρχουν ακόμη καταγραφές{% else %}No accuracy records yet{% endif %}</h2>
             <p>{% if UI_LANGUAGE == 'el' %}Κατάγραψε προσπάθειες από προπόνηση ή InG για να δεις την εξέλιξή σου.{% else %}Record shots during practice or InG to see your progress.{% endif %}</p>
             <div class="ph-empty-actions">
-                <a class="btn btn-primary" href="{% url 'practice:shooting_practice' %}">{% if UI_LANGUAGE == 'el' %}Προπόνηση χτυπήματος{% else %}Shooting{% endif %}</a>
-                <a class="btn btn-outline-primary" href="{% url 'practice:pointing_practice' %}">{% if UI_LANGUAGE == 'el' %}Προπόνηση προσέγγισης{% else %}Pointing{% endif %}</a>
+                <a class="btn btn-primary" href="{% url 'practice:shooting_practice' %}">{% if UI_LANGUAGE == 'el' %}Προπόνηση σουτ{% else %}Shooting{% endif %}</a>
+                <a class="btn btn-outline-primary" href="{% url 'practice:pointing_practice' %}">{% if UI_LANGUAGE == 'el' %}Προπόνηση πλασέ{% else %}Pointing{% endif %}</a>
             </div>
         </section>
         {% endif %}

@@ -220,3 +220,21 @@ class PracticeTemplatePresentationTests(SimpleTestCase):
         self.assertEqual(percentage_of(3, 13), "23.1")
         self.assertEqual(percentage_of(2, 13), "15.4")
         self.assertEqual(percentage_of(0, 0), "0.0")
+
+
+class PracticeLanguagePresentationTests(SimpleTestCase):
+    def test_practice_labels_follow_active_django_language(self):
+        from django.template import Context, Template
+        from django.utils.translation import override
+        source = (PROJECT_ROOT / "practice" / "templates" / "practice" / "practice_home.html").read_text()
+        for en, el in (("Pointing Practice", "Προπόνηση πλασέ"), ("Shooting Practice", "Προπόνηση σουτ")):
+            fragment = "{% if UI_LANGUAGE == 'el' %}" + el + "{% else %}" + en + "{% endif %}"
+            self.assertIn(fragment, source)
+            template = Template("{% load i18n %}{% get_current_language as UI_LANGUAGE %}" + fragment)
+            for language, expected in (("el", el), ("en", en)):
+                with override(language):
+                    self.assertEqual(template.render(Context()), expected)
+
+    def test_localized_practice_templates_compile(self):
+        for name in ("practice_home", "pointing_practice", "shooting_practice", "session_summary", "session_history"):
+            get_template(f"practice/{name}.html")
