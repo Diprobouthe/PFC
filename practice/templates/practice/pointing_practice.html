@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Pointing Practice - Petanque Platform{% endblock %}
+{% block title %}{% get_current_language as UI_LANGUAGE %}{% if UI_LANGUAGE == 'el' %}Προπόνηση πλασέ{% else %}Pointing Practice{% endif %} - Petanque Platform{% endblock %}
 
 {% block content %}
+{% get_current_language as UI_LANGUAGE %}
 <style>
 /* Practice-specific styles following PFC design language */
 .practice-container {
@@ -445,7 +446,7 @@
 
         <!-- Session Header -->
         <header class="pointing-hero">
-            <h1><i class="fas fa-dot-circle me-2"></i>Pointing Practice</h1>
+            <h1><i class="fas fa-dot-circle me-2"></i>{% if UI_LANGUAGE == 'el' %}Προπόνηση πλασέ{% else %}Pointing Practice{% endif %}</h1>
             <p>{{ recording_player_name|default:session_codename }}</p>
             {% if active_session %}
             <div class="pointing-session-tags">
@@ -459,33 +460,33 @@
             <!-- Start Session Card -->
             <div class="card pointing-card">
                 <div class="card-header">
-                    <h5 class="pointing-card-title"><i class="fas fa-play me-2"></i>Start New Session</h5>
+                    <h5 class="pointing-card-title"><i class="fas fa-play me-2"></i>{% if UI_LANGUAGE == 'el' %}Νέα προπόνηση{% else %}Start New Session{% endif %}</h5>
                 </div>
                 <div class="card-body">
-                    <p class="pointing-start-copy">Choose your settings, then record each placement with one touch.</p>
+                    <p class="pointing-start-copy">{% if UI_LANGUAGE == 'el' %}Επίλεξε τις ρυθμίσεις και κατέγραψε κάθε πλασέ με ένα άγγιγμα.{% else %}Choose your settings, then record each placement with one touch.{% endif %}</p>
                     
                     <!-- Session Attributes Form -->
                     <div class="pointing-settings">
                         <!-- Distance Selection -->
                         <div class="mb-3">
                             <label for="sessionDistance" class="form-label fw-bold">
-                                <i class="fas fa-ruler me-2"></i>Throwing Distance
+                                <i class="fas fa-ruler me-2"></i>{% if UI_LANGUAGE == 'el' %}Απόσταση ρίψης{% else %}Throwing Distance{% endif %}
                             </label>
                             <select id="sessionDistance" class="form-select form-select-lg">
-                                <option value="6m">6 meters</option>
-                                <option value="7m" selected>7 meters</option>
-                                <option value="8m">8 meters</option>
-                                <option value="9m">9 meters</option>
-                                <option value="10m">10 meters</option>
+                                <option value="6m">{% if UI_LANGUAGE == 'el' %}6 μέτρα{% else %}6 meters{% endif %}</option>
+                                <option value="7m" selected>{% if UI_LANGUAGE == 'el' %}7 μέτρα{% else %}7 meters{% endif %}</option>
+                                <option value="8m">{% if UI_LANGUAGE == 'el' %}8 μέτρα{% else %}8 meters{% endif %}</option>
+                                <option value="9m">{% if UI_LANGUAGE == 'el' %}9 μέτρα{% else %}9 meters{% endif %}</option>
+                                <option value="10m">{% if UI_LANGUAGE == 'el' %}10 μέτρα{% else %}10 meters{% endif %}</option>
                                 <option value="ing">InG</option>
                             </select>
-                            <div class="form-text">This distance will apply to all shots in this session.</div>
+                            <div class="form-text">{% if UI_LANGUAGE == 'el' %}Η απόσταση αυτή ισχύει για όλες τις προσπάθειες της προπόνησης.{% else %}This distance will apply to all shots in this session.{% endif %}</div>
                         </div>
                         
                         <!-- Sequence Tracking Toggle -->
                         <div class="mb-3">
                             <label class="form-label fw-bold">
-                                <i class="fas fa-sort-numeric-down me-2"></i>Sequence Tracking
+                                <i class="fas fa-sort-numeric-down me-2"></i>{% if UI_LANGUAGE == 'el' %}Καταγραφή με σειρά{% else %}Sequence Tracking{% endif %}
                             </label>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="sequenceTracking" checked>
@@ -502,7 +503,7 @@
                     
                     <div class="text-center mt-1">
                         <button id="startSessionBtn" class="btn btn-primary pointing-start-btn">
-                            <i class="fas fa-play me-2"></i>Start Session
+                            <i class="fas fa-play me-2"></i>{% if UI_LANGUAGE == 'el' %}Έναρξη προπόνησης{% else %}Start Session{% endif %}
                         </button>
                     </div>
                 </div>
@@ -511,7 +512,7 @@
             {% if recent_sessions %}
                 <!-- Recent Sessions -->
                 <div class="card pointing-card pointing-recent">
-                    <div class="card-header"><h5 class="pointing-card-title"><i class="fas fa-history me-2"></i>Recent Sessions</h5></div>
+                    <div class="card-header"><h5 class="pointing-card-title"><i class="fas fa-history me-2"></i>{% if UI_LANGUAGE == 'el' %}Πρόσφατες προπονήσεις{% else %}Recent Sessions{% endif %}</h5></div>
                     {% for session in recent_sessions %}
                     <div class="pointing-recent-row {% if not forloop.last %}border-bottom{% endif %}">
                         <div>
@@ -520,7 +521,7 @@
                         </div>
                         <div class="pointing-recent-side">
                             <span class="badge bg-success">{{ session.hit_percentage|floatformat:1 }}%</span>
-                            <a href="{% url 'practice:session_summary' session.id %}">View Details <i class="fas fa-external-link-alt"></i></a>
+                            <a href="{% url 'practice:session_summary' session.id %}">{% if UI_LANGUAGE == 'el' %}Λεπτομέρειες{% else %}View Details{% endif %} <i class="fas fa-external-link-alt"></i></a>
                         </div>
                     </div>
                     {% endfor %}
@@ -533,45 +534,45 @@
                 <div class="pointing-outcome-grid" aria-label="Pointing outcomes">
                     <button id="perfectBtn" class="btn shot-btn shot-btn-perfect" data-outcome="perfect">
                         <span class="pointing-outcome-dot" aria-hidden="true"></span>
-                        <span class="pointing-outcome-title">Perfect</span>
-                        <span class="pointing-outcome-note">0–10 cm from target</span>
+                        <span class="pointing-outcome-title">{% if UI_LANGUAGE == 'el' %}Τέλειο{% else %}Perfect{% endif %}</span>
+                        <span class="pointing-outcome-note">{% if UI_LANGUAGE == 'el' %}0–10 εκ. από τον στόχο{% else %}0–10 cm from target{% endif %}</span>
                     </button>
                     <button id="goodBtn" class="btn shot-btn shot-btn-good" data-outcome="good">
                         <span class="pointing-outcome-dot" aria-hidden="true"></span>
-                        <span class="pointing-outcome-title">Good</span>
-                        <span class="pointing-outcome-note">10–30 cm from target</span>
+                        <span class="pointing-outcome-title">{% if UI_LANGUAGE == 'el' %}Καλό{% else %}Good{% endif %}</span>
+                        <span class="pointing-outcome-note">{% if UI_LANGUAGE == 'el' %}10–30 εκ. από τον στόχο{% else %}10–30 cm from target{% endif %}</span>
                     </button>
                     <button id="fairBtn" class="btn shot-btn shot-btn-fair" data-outcome="fair">
                         <span class="pointing-outcome-dot" aria-hidden="true"></span>
-                        <span class="pointing-outcome-title">Fair</span>
-                        <span class="pointing-outcome-note">30–50 cm from target</span>
+                        <span class="pointing-outcome-title">{% if UI_LANGUAGE == 'el' %}Μέτριο{% else %}Fair{% endif %}</span>
+                        <span class="pointing-outcome-note">{% if UI_LANGUAGE == 'el' %}30–50 εκ. από τον στόχο{% else %}30–50 cm from target{% endif %}</span>
                     </button>
                     <button id="farBtn" class="btn shot-btn shot-btn-far" data-outcome="far">
                         <span class="pointing-outcome-dot" aria-hidden="true"></span>
-                        <span class="pointing-outcome-title">Far</span>
-                        <span class="pointing-outcome-note">Over 50 cm from target</span>
+                        <span class="pointing-outcome-title">{% if UI_LANGUAGE == 'el' %}Μακρινό{% else %}Far{% endif %}</span>
+                        <span class="pointing-outcome-note">{% if UI_LANGUAGE == 'el' %}Πάνω από 50 εκ. από τον στόχο{% else %}Over 50 cm from target{% endif %}</span>
                     </button>
                 </div>
 
                 <!-- Existing controls, now compactly paired -->
                 <div class="pointing-controls">
-                    <button id="undoBtn" class="btn btn-outline-warning"><i class="fas fa-undo me-1"></i>Undo Last Shot</button>
-                    <button id="endSessionBtn" class="btn btn-outline-danger"><i class="fas fa-stop me-1"></i>End Session</button>
+                    <button id="undoBtn" class="btn btn-outline-warning"><i class="fas fa-undo me-1"></i>{% if UI_LANGUAGE == 'el' %}Αναίρεση τελευταίας προσπάθειας{% else %}Undo Last Shot{% endif %}</button>
+                    <button id="endSessionBtn" class="btn btn-outline-danger"><i class="fas fa-stop me-1"></i>{% if UI_LANGUAGE == 'el' %}Τερματισμός προπόνησης{% else %}End Session{% endif %}</button>
                 </div>
 
                 <!-- Existing statistics, now summarized in a compact card -->
                 <section class="card pointing-card pointing-stats-card">
-                    <div class="card-header"><h6 class="pointing-card-title"><i class="fas fa-chart-bar me-2"></i>Session Statistics</h6></div>
+                    <div class="card-header"><h6 class="pointing-card-title"><i class="fas fa-chart-bar me-2"></i>{% if UI_LANGUAGE == 'el' %}Στατιστικά προπόνησης{% else %}Session Statistics{% endif %}</h6></div>
                     <div class="card-body">
                         <div class="pointing-summary-grid">
-                            <div class="pointing-summary-stat"><span>Total shots</span><strong id="totalShots">{{ active_session.total_shots }}</strong></div>
-                            <div class="pointing-summary-stat success"><span>Success Rate</span><strong id="successPercentage">{{ active_session.hit_percentage|floatformat:1 }}%</strong></div>
+                            <div class="pointing-summary-stat"><span>{% if UI_LANGUAGE == 'el' %}Σύνολο προσπαθειών{% else %}Total shots{% endif %}</span><strong id="totalShots">{{ active_session.total_shots }}</strong></div>
+                            <div class="pointing-summary-stat success"><span>{% if UI_LANGUAGE == 'el' %}Ποσοστό επιτυχίας{% else %}Success Rate{% endif %}</span><strong id="successPercentage">{{ active_session.hit_percentage|floatformat:1 }}%</strong></div>
                         </div>
                         <div class="pointing-outcome-stats">
-                            <div class="pointing-outcome-stat perfect"><span>Perfect</span><strong id="perfectCount">{{ active_session.perfects }}</strong></div>
-                            <div class="pointing-outcome-stat good"><span>Good</span><strong id="goodCount">{{ active_session.goods }}</strong></div>
-                            <div class="pointing-outcome-stat fair"><span>Fair</span><strong id="fairCount">{{ active_session.fairs }}</strong></div>
-                            <div class="pointing-outcome-stat far"><span>Far</span><strong id="farCount">{{ active_session.fars }}</strong></div>
+                            <div class="pointing-outcome-stat perfect"><span>{% if UI_LANGUAGE == 'el' %}Τέλειο{% else %}Perfect{% endif %}</span><strong id="perfectCount">{{ active_session.perfects }}</strong></div>
+                            <div class="pointing-outcome-stat good"><span>{% if UI_LANGUAGE == 'el' %}Καλό{% else %}Good{% endif %}</span><strong id="goodCount">{{ active_session.goods }}</strong></div>
+                            <div class="pointing-outcome-stat fair"><span>{% if UI_LANGUAGE == 'el' %}Μέτριο{% else %}Fair{% endif %}</span><strong id="fairCount">{{ active_session.fairs }}</strong></div>
+                            <div class="pointing-outcome-stat far"><span>{% if UI_LANGUAGE == 'el' %}Μακρινό{% else %}Far{% endif %}</span><strong id="farCount">{{ active_session.fars }}</strong></div>
                         </div>
                         <span id="currentStreak" class="visually-hidden">0</span>
                     </div>
@@ -579,10 +580,10 @@
 
                 <!-- Existing recent-shot display -->
                 <section class="card pointing-card pointing-history-card">
-                    <div class="card-header"><h6 class="pointing-card-title"><i class="fas fa-list me-2"></i>Recent Shots</h6></div>
+                    <div class="card-header"><h6 class="pointing-card-title"><i class="fas fa-list me-2"></i>{% if UI_LANGUAGE == 'el' %}Πρόσφατες προσπάθειες{% else %}Recent Shots{% endif %}</h6></div>
                     <div class="card-body">
                         <div id="shotHistory" class="shot-history">
-                            <div class="text-center text-muted"><i class="fas fa-info-circle me-2"></i>No shots recorded yet</div>
+                            <div class="text-center text-muted"><i class="fas fa-info-circle me-2"></i>{% if UI_LANGUAGE == 'el' %}Δεν έχουν καταγραφεί προσπάθειες{% else %}No shots recorded yet{% endif %}</div>
                         </div>
                     </div>
                 </section>
@@ -597,9 +598,9 @@
         <div class="modal-content">
             <div class="modal-body text-center">
                 <div class="spinner-border text-primary mb-3" role="status">
-                    <span class="visually-hidden">Loading...</span>
+                    <span class="visually-hidden">{% if UI_LANGUAGE == 'el' %}Φόρτωση...{% else %}Loading...{% endif %}</span>
                 </div>
-                <p class="mb-0">Processing...</p>
+                <p class="mb-0">{% if UI_LANGUAGE == 'el' %}Επεξεργασία...{% else %}Processing...{% endif %}</p>
             </div>
         </div>
     </div>
