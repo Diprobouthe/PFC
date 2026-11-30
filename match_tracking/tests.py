@@ -344,9 +344,12 @@ class MultiMatchTrackingTests(TestCase):
 
         Match.objects.filter(pk=self.matches[1].pk).update(status="completed")
         game = FriendlyGame.objects.create(
-            name="Multi friendly", creator_player=self.players[2], status="ACTIVE",
+            name="Multi friendly", creator_player=self.players[2],
         )
-        FriendlyGamePlayer.objects.create(game=game, player=self.players[2], team="BLACK", position="milieu")
+        FriendlyGamePlayer.objects.create(game=game, player=self.players[2], team="BLACK", position="MILIEU")
+        FriendlyGamePlayer.objects.create(game=game, player=self.players[3], team="WHITE", position="MILIEU")
+        game.activate()
+        self.assertEqual(game.status, "ACTIVE")
         self.assertEqual(self.scan(0).status_code, 200)
         response = self.scan(2)
         self.assertEqual(response.status_code, 200)
