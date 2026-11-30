@@ -221,3 +221,135 @@ class MatchTrackingBrowserDelegationTests(TestCase):
             reverse("match_tracking:tracking_page", args=["match", self.match.id])
         )
         self.assertNotContains(response, 'id="btn-end-session"')
+
+
+class MultiMatchTrackingTests(TestCase):
+    def setUp(self):
+        now = timezone.now()
+        self.tournament = Tournament.objects.create(
+            name="Multi Match Tracking Test", play_format="doublets",
+            start_date=now, end_date=now + timedelta(hours=2),
+        )
+        self.teams = [
+            Team.objects.create(name=f"Multi Team {i}", pin=f"88200{i}")
+            for i in range(4)
+        ]
+        self.players = [
+            Player.objects.create(name=f"Multi Player {i}", team=team)
+            for i, team in enumerate(self.teams)
+        ]
+        self.codes = [
+            PlayerCodename.objects.create(player=player, codename=f"MLT00{i}")
+            for i, player in enumerate(self.players)
+        ]
+        self.matches = []
+        for i in (0, 2):
+            match = Match.objects.create(
+                tournament=self.tournament, team1=self.teams[i],
+                team2=self.teams[i+1], status="active",
+            )
+            for j in (i, i+1):
+                MatchPlayer.objects.create(match=match, player=self.players[j], team=self.teams[j])
+            self.matches.append(match)
+
+    def scan(self, index, client=None, player_id=None):
+        client = client or self.client
+        session = client.session
+        session["qr_resolved_codename"] = self.codes[index].codename
+        session.save()
+        return client.post(
+            reverse("match_tracking:multi_authorize"),
+            data=json.dumps({"player_id": player_id or self.players[index].id}),
+            content_type="application/json",
+        )
+
+    def shot(self, match, player, client=None, match_type="match"):
+        return (client or self.client).post(
+            reverse("match_tracking:record_shot", args=[match_type, match.pk]),
+            data=json.dumps({"player_id": player.id, "outcome": "hit"}),
+            content_type="application/json",
+        )
+
+    def roster(self, client=None):
+        response = (client or self.client).get(reverse("match_tracking:multi_players"))
+        self.assertEqual(response.status_code, 200)
+        return response.json()["players"]
+
+    def test_only_scanned_players_across_matches_share_normal_shot_storage(self):
+        from practice.models import Shot
+
+        self.assertEqual(self.client.get(reverse("match_tracking:multi_tracking_page")).status_code, 200)
+        self.assertEqual(self.roster(), [])
+        for i, match in zip((0, 2), self.matches):
+            response = self.scan(i)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["player"]["match_pk"], match.pk)
+            self.assertEqual(self.shot(match, self.players[i]).status_code, 200)
+        self.assertEqual({p["player_id"] for p in self.roster()}, {self.players[0].pk, self.players[2].pk})
+        for i, match in zip((0, 2), self.matches):
+            self.assertEqual(Shot.objects.filter(
+                session__match_tracking_link__tracking_session__match_pk=match.pk,
+                session__match_tracking_link__player=self.players[i],
+            ).count(), 1)
+        self.assertEqual(self.shot(self.matches[1], self.players[0]).status_code, 403)
+        self.assertEqual(self.shot(self.matches[0], self.players[1]).status_code, 403)
+        undo = self.client.post(
+            reverse("match_tracking:undo_last_shot", args=["match", self.matches[0].pk]),
+            data=json.dumps({"player_id": self.players[0].pk}),
+            content_type="application/json",
+        )
+        self.assertEqual(undo.status_code, 200)
+        self.assertEqual(Shot.objects.filter(
+            session__match_tracking_link__tracking_session__match_pk=self.matches[1].pk,
+        ).count(), 1)
+
+    def test_qr_is_one_use_and_grant_is_browser_local_and_shot_only(self):
+        self.assertEqual(self.scan(0).status_code, 200)
+        self.assertEqual(self.client.post(
+            reverse("match_tracking:multi_authorize"),
+            data=json.dumps({"player_id": self.players[0].pk}),
+            content_type="application/json",
+        ).status_code, 403)
+        self.assertEqual(self.scan(0, player_id=self.players[2].pk).status_code, 403)
+        other = Client()
+        self.assertEqual(self.roster(other), [])
+        self.assertEqual(self.shot(self.matches[0], self.players[0], other).status_code, 403)
+        scoreboard, _ = LiveScoreboard.objects.get_or_create(tournament_match=self.matches[0])
+        score = self.client.post(
+            reverse("update_scoreboard", args=[scoreboard.pk]),
+            data=json.dumps({"team1_score": 1, "team2_score": 0, "tracking_delegated": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(score.status_code, 403)
+
+    def test_ending_one_match_does_not_affect_other_or_grant_next_match(self):
+        self.assertEqual(self.scan(0).status_code, 200)
+        self.assertEqual(self.scan(2).status_code, 200)
+        Match.objects.filter(pk=self.matches[0].pk).update(status="completed")
+        self.assertEqual([p["player_id"] for p in self.roster()], [self.players[2].pk])
+        self.assertEqual(self.shot(self.matches[0], self.players[0]).status_code, 403)
+        self.assertEqual(self.shot(self.matches[1], self.players[2]).status_code, 200)
+        self.assertEqual(self.scan(0).status_code, 409)
+        next_match = Match.objects.create(
+            tournament=self.tournament, team1=self.teams[0],
+            team2=self.teams[1], status="active",
+        )
+        MatchPlayer.objects.create(match=next_match, player=self.players[0], team=self.teams[0])
+        self.assertEqual(self.shot(next_match, self.players[0]).status_code, 403)
+        self.assertEqual(self.scan(0).status_code, 200)
+        self.assertEqual(self.shot(next_match, self.players[0]).status_code, 200)
+
+    def test_friendly_game_and_tournament_match_can_coexist(self):
+        from friendly_games.models import FriendlyGame, FriendlyGamePlayer
+
+        Match.objects.filter(pk=self.matches[1].pk).update(status="completed")
+        game = FriendlyGame.objects.create(
+            name="Multi friendly", creator_player=self.players[2], status="ACTIVE",
+        )
+        FriendlyGamePlayer.objects.create(game=game, player=self.players[2], team="BLACK", position="milieu")
+        self.assertEqual(self.scan(0).status_code, 200)
+        response = self.scan(2)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["player"]["match_type"], "game")
+        self.assertEqual(self.shot(game, self.players[2], match_type="game").status_code, 200)
+        self.assertEqual({p["match_type"] for p in self.roster()}, {"match", "game"})
