@@ -1,0 +1,365 @@
+{% load i18n %}
+{% if part == 'styles' %}
+<style>
+/* ── Reset / base ────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+body { background: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; }
+
+/* ── Top bar ─────────────────────────────────────────────────────────────── */
+.mt-topbar { background: #1a1a2e; color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 100; }
+.mt-topbar-title { font-size: 14px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-topbar-status { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 700; }
+.mt-status-active   { background: #16a34a; color: #fff; }
+.mt-status-inactive { background: #64748b; color: #fff; }
+.mt-status-complete { background: #0ea5e9; color: #fff; }
+
+/* ── Score section ───────────────────────────────────────────────────────── */
+.mt-score-section { background: #fff; padding: 16px 14px 12px; border-bottom: 1px solid #e2e8f0; }
+.mt-score-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 10px; }
+.mt-score-team { flex: 1; text-align: center; }
+.mt-score-team-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 2px; }
+.mt-score-val { font-size: 52px; font-weight: 900; line-height: 1; }
+.mt-score-val.black { color: #1a1a2e; }
+.mt-score-val.white { color: #0ea5e9; }
+.mt-score-sep { font-size: 36px; font-weight: 300; color: #cbd5e1; padding: 0 10px; }
+.mt-score-controls { display: flex; gap: 6px; justify-content: center; }
+.mt-score-btn { display: flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 10px; border: 2px solid; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+.mt-score-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.mt-score-btn.black-plus  { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+.mt-score-btn.black-minus { background: #fff; color: #1a1a2e; border-color: #1a1a2e; }
+.mt-score-btn.white-plus  { background: #0ea5e9; color: #fff; border-color: #0ea5e9; }
+.mt-score-btn.white-minus { background: #fff; color: #0ea5e9; border-color: #0ea5e9; }
+.mt-score-btn.submit-btn  { background: #16a34a; color: #fff; border-color: #16a34a; padding: 8px 18px; }
+    .mt-score-btn.reset-btn   { background: #fff; color: #dc2626; border-color: #dc2626; padding: 8px 12px; }
+    .mt-score-submit { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .mt-score-pending { text-align: center; min-height: 17px; margin-top: 7px; font-size: 11px; color: #b45309; font-weight: 700; }
+
+.mt-timer { text-align: center; font-size: 12px; color: #64748b; margin-top: 6px; }
+.mt-timer span { font-weight: 700; color: #1a1a2e; }
+.mt-qr-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; border-radius: 12px; background: #f8fafc; border: 2px dashed #94a3b8; color: #475569; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 10px; transition: all 0.15s; }
+.mt-qr-btn:hover { background: #e2e8f0; border-color: #64748b; }
+.mt-score-feedback { font-size: 12px; text-align: center; min-height: 18px; margin-top: 4px; }
+.mt-score-feedback.ok  { color: #16a34a; }
+.mt-score-feedback.err { color: #dc2626; }
+
+/* ── Players section ─────────────────────────────────────────────────────── */
+.mt-players-section { padding: 12px 14px; }
+.mt-team-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; margin-bottom: 6px; margin-top: 4px; }
+.mt-player-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.mt-player-card {
+    background: #fff;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    flex: 1 1 calc(50% - 4px);
+    min-width: 140px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    opacity: 0.55;
+}
+.mt-player-card.authorized  { opacity: 1; border-color: #94a3b8; }
+.mt-player-card.selected    { border-color: #16a34a !important; background: #f0fdf4 !important; opacity: 1; box-shadow: 0 0 0 2px #bbf7d0; }
+.mt-player-card-name { font-size: 14px; font-weight: 700; color: #1a1a2e; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-player-card-pos  { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+.mt-player-card-acc  { font-size: 13px; font-weight: 700; color: #16a34a; margin-top: 4px; }
+.mt-lock-icon { position: absolute; top: 8px; right: 10px; font-size: 14px; }
+.mt-lock-icon.locked   { color: #cbd5e1; }
+.mt-lock-icon.unlocked { color: #16a34a; }
+.mt-broadcast-btn {
+    position: absolute; top: 31px; right: 7px; width: 27px; height: 27px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid #d5dde8; border-radius: 50%; background: #fff; cursor: pointer;
+    font-size: 12px; line-height: 1; transition: all .15s;
+}
+.mt-broadcast-btn:disabled { cursor: not-allowed; opacity: .48; }
+.mt-broadcast-btn.private { color: #94a3b8; }
+.mt-broadcast-btn.permitted { border-color: #0f766e; background: #ecfdf5; color: #047857; }
+
+/* ── Mode switch (Shooting / Pointing) ──────────────────────────────────── */
+.mt-mode-switch { display: flex; gap: 0; border-radius: 12px; overflow: hidden; border: 2px solid #e2e8f0; margin: 0 14px 10px; }
+.mt-mode-btn { flex: 1; padding: 9px 6px; font-size: 13px; font-weight: 700; border: none; background: #f8fafc; color: #64748b; cursor: pointer; transition: all 0.15s; }
+.mt-mode-btn.active-shooting { background: #1a56db; color: #fff; }
+.mt-mode-btn.active-pointing { background: #7c3aed; color: #fff; }
+.mt-mode-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ── Shot controls ───────────────────────────────────────────────────────── */
+.mt-shot-section { padding: 0 14px 12px; }
+.mt-shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shot-btn {
+    background: #fff;
+    border: 2px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 12px;
+    font-weight: 700;
+}
+.shot-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.shot-btn:active:not(:disabled) { transform: scale(0.93); }
+/* Shooting colours (blue family) */
+.shot-btn-carreau       { border-color: #1a56db; color: #1a56db; background: #fffbf0; }
+.shot-btn-petit-carreau { border-color: #1a56db; color: #1a56db; background: #f0f7ff; }
+.shot-btn-hit           { border-color: #28a745; color: #28a745; background: #f0fff4; }
+.shot-btn-miss          { border-color: #dc3545; color: #dc3545; background: #fff0f0; }
+/* Pointing colours (purple family, reusing existing PFC symbols) */
+.shot-btn-perfect       { border-color: #16a34a; color: #16a34a; background: #f0fdf4; }
+.shot-btn-petit-perfect { border-color: #7c3aed; color: #7c3aed; background: #faf5ff; }
+.shot-btn-good          { border-color: #ca8a04; color: #ca8a04; background: #fefce8; }
+.shot-btn-fair          { border-color: #dc2626; color: #dc2626; background: #fff0f0; }
+.shot-btn-far           { border-color: #475569; color: #475569; background: #f8fafc; }
+.shot-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 26px; line-height: 1; }
+.shot-icon svg { width: 36px; height: 36px; }
+.shot-btn-carreau       .shot-icon svg { fill: #1a56db; stroke: none; }
+.shot-btn-petit-carreau .shot-icon svg path:first-child { fill: #1a56db; stroke: none; }
+.shot-btn-petit-carreau .shot-icon svg path:last-child  { fill: none; stroke: #1a56db; stroke-width: 1.5; }
+.shot-btn-hit           .shot-icon svg { fill: none; stroke: #28a745; stroke-width: 2.8; }
+.shot-btn-miss          .shot-icon svg { fill: none; stroke: #dc3545; stroke-width: 2.8; }
+.mt-shot-feedback { font-size: 12px; text-align: center; min-height: 18px; margin-top: 6px; }
+.mt-shot-feedback.ok  { color: #16a34a; }
+.mt-shot-feedback.err { color: #dc2626; }
+.mt-undo-btn {
+    flex: 1; padding: 9px 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
+    border: 2px solid #f59e0b; background: #fffbeb; color: #b45309;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+}
+.mt-undo-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.mt-undo-btn:not(:disabled):hover { background: #fef3c7; }
+.mt-export-btn {
+    flex: 1; padding: 9px 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
+    border: 2px solid #dc2626; background: #fff5f5; color: #dc2626;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+}
+    .mt-export-btn:hover { background: #fee2e2; color: #b91c1c; }
+
+/* ── Stats section ───────────────────────────────────────────────────────── */
+.mt-stats-section { padding: 0 14px 12px; }
+.mt-stats-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; margin-top: 10px; }
+.mt-stats-label.shooting-label { color: #1a56db; }
+.mt-stats-label.pointing-label { color: #7c3aed; }
+.mt-stats-table { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; margin-bottom: 4px; }
+.mt-stats-table th { background: #f8fafc; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; padding: 8px 8px; text-align: center; font-size: 10px; }
+.mt-stats-table td { padding: 8px 8px; text-align: center; border-top: 1px solid #f1f5f9; color: #1a1a2e; font-weight: 600; }
+.mt-stats-table td.player-name-cell { text-align: left; font-weight: 700; max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-stats-table tr.locked-row td { color: #cbd5e1; }
+.acc-cell { font-weight: 800; color: #16a34a; }
+.acc-cell.zero { color: #94a3b8; }
+.acc-cell.pointing { color: #7c3aed; }
+
+/* ── Collapsible sections ────────────────────────────────────────────────── */
+.mt-collapse-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; cursor: pointer; font-size: 13px; font-weight: 700; color: #475569; }
+.mt-collapse-header .chevron { transition: transform 0.2s; }
+.mt-collapse-header.open .chevron { transform: rotate(180deg); }
+.mt-collapse-body { padding: 10px 14px; display: none; }
+.mt-collapse-body.open { display: block; }
+.mt-history-list { font-size: 12px; color: #475569; }
+.mt-history-row { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid #f1f5f9; }
+.mt-history-score { font-weight: 800; color: #1a1a2e; min-width: 50px; }
+.mt-history-ts { color: #94a3b8; min-width: 55px; }
+.mt-history-by { color: #64748b; }
+.mt-history-empty { color: #94a3b8; font-style: italic; font-size: 12px; }
+
+/* ── Auth notice ─────────────────────────────────────────────────────────── */
+.mt-auth-notice { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; margin: 0 14px 10px; font-size: 12px; color: #92400e; display: flex; align-items: center; gap: 8px; }
+
+/* ── Responsive: wider screens ───────────────────────────────────────────── */
+@media (min-width: 480px) {
+    .mt-player-card { flex: 1 1 calc(33% - 6px); }
+}
+@media (min-width: 640px) {
+    .mt-shot-grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
+}
+</style>
+{% elif part == 'controls' %}
+<!-- ── Shot controls ───────────────────────────────────────────────────── -->
+<!-- ── Mode switch (Shooting / Pointing) ──────────────────────────────────── -->
+<div class="mt-mode-switch" id="mode-switch">
+    <button class="mt-mode-btn active-shooting" id="mode-btn-shooting" disabled onclick="switchMode('shooting')">
+        <i class="fas fa-crosshairs" style="margin-right:5px"></i>{% translate "Shooting" %}
+    </button>
+    <button class="mt-mode-btn" id="mode-btn-pointing" disabled onclick="switchMode('pointing')">
+        <i class="fas fa-bullseye" style="margin-right:5px"></i>{% translate "Pointing" %}
+    </button>
+</div>
+
+<!-- ── Shooting controls ────────────────────────────────────────────────────── -->
+<div class="mt-shot-section" id="panel-shooting">
+    <div class="mt-shot-grid">
+        <button class="shot-btn shot-btn-carreau" id="shot-carreau" disabled onclick="recordShot('carreau')" aria-label="{% translate 'Carreau' %}">
+            <span class="shot-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            </span>
+            {% translate "Carreau" %}
+        </button>
+        <button class="shot-btn shot-btn-petit-carreau" id="shot-petit_carreau" disabled onclick="recordShot('petit_carreau')" aria-label="{% translate 'Petit Carreau' %}">
+            <span class="shot-icon">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77V2z" fill="currentColor"/>
+                    <path d="M12 2v15.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+            </span>
+            {% translate "Petit Carreau" %}
+        </button>
+        <button class="shot-btn shot-btn-hit" id="shot-hit" disabled onclick="recordShot('hit')" aria-label="{% translate 'Hit' %}">
+            <span class="shot-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+            </span>
+            {% translate "Hit" %}
+        </button>
+        <button class="shot-btn shot-btn-miss" id="shot-miss" disabled onclick="recordShot('miss')" aria-label="{% translate 'Miss' %}">
+            <span class="shot-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </span>
+            {% translate "Miss" %}
+        </button>
+    </div>
+    <div class="mt-shot-feedback" id="shot-feedback"></div>
+</div>
+
+<!-- ── Pointing controls ────────────────────────────────────────────────────── -->
+<div class="mt-shot-section" id="panel-pointing" style="display:none">
+    <div class="mt-shot-grid">
+        <button class="shot-btn shot-btn-perfect" id="shot-perfect" disabled onclick="recordShot('perfect')" aria-label="{% translate 'Perfect' %}">
+            <span class="shot-icon">🟢</span>
+            {% translate "Perfect" %}
+        </button>
+        <button class="shot-btn shot-btn-good" id="shot-good" disabled onclick="recordShot('good')" aria-label="{% translate 'Good' %}">
+            <span class="shot-icon">🟡</span>
+            {% translate "Good" %}
+        </button>
+        <button class="shot-btn shot-btn-fair" id="shot-fair" disabled onclick="recordShot('fair')" aria-label="{% translate 'Fair' %}">
+            <span class="shot-icon">🔴</span>
+            {% translate "Fair" %}
+        </button>
+        <button class="shot-btn shot-btn-far" id="shot-far" disabled onclick="recordShot('far')" aria-label="{% translate 'Far' %}">
+            <span class="shot-icon">⚫</span>
+            {% translate "Far" %}
+        </button>
+    </div>
+</div>
+
+{% elif part == 'stats' %}
+<!-- ── Stats tables (Shooting + Pointing) ──────────────────────────────────── -->
+<div class="mt-stats-section">
+    <!-- Shooting stats -->
+    <div class="mt-stats-label shooting-label"><i class="fas fa-crosshairs" style="margin-right:4px"></i>{% translate "Shooting" %}</div>
+    <table class="mt-stats-table" id="stats-table-shooting">
+        <thead>
+            <tr>
+                <th style="text-align:left">{% translate "Player" %}</th>
+                <th>Acc%</th>
+                <th>N</th>
+                <th><span title="Carreau">★</span></th>
+                <th><span title="Petit Carreau">½★</span></th>
+                <th><span title="Hit">✓</span></th>
+                <th><span title="Miss">✗</span></th>
+            </tr>
+        </thead>
+        <tbody id="stats-tbody-shooting">
+            {% for p in players %}
+            <tr id="stats-row-s-{{ p.player_id }}" class="locked-row">
+                <td class="player-name-cell">{{ p.player_name }}</td>
+                <td class="acc-cell zero" id="stat-s-acc-{{ p.player_id }}">—</td>
+                <td id="stat-s-n-{{ p.player_id }}">—</td>
+                <td id="stat-s-car-{{ p.player_id }}">—</td>
+                <td id="stat-s-pc-{{ p.player_id }}">—</td>
+                <td id="stat-s-hit-{{ p.player_id }}">—</td>
+                <td id="stat-s-mis-{{ p.player_id }}">—</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Pointing stats -->
+    <div class="mt-stats-label pointing-label"><i class="fas fa-bullseye" style="margin-right:4px"></i>{% translate "Pointing" %}</div>
+    <table class="mt-stats-table" id="stats-table-pointing">
+        <thead>
+            <tr>
+                <th style="text-align:left">{% translate "Player" %}</th>
+                <th>Acc%</th>
+                <th>N</th>
+                <th><span title="Perfect">🟢</span></th>
+                <th><span title="Good">🟡</span></th>
+                <th><span title="Fair">🔴</span></th>
+                <th><span title="Far">⚫</span></th>
+            </tr>
+        </thead>
+        <tbody id="stats-tbody-pointing">
+            {% for p in players %}
+            <tr id="stats-row-p-{{ p.player_id }}" class="locked-row">
+                <td class="player-name-cell">{{ p.player_name }}</td>
+                <td class="acc-cell zero pointing" id="stat-p-acc-{{ p.player_id }}">—</td>
+                <td id="stat-p-n-{{ p.player_id }}">—</td>
+                <td id="stat-p-per-{{ p.player_id }}">—</td>
+                <td id="stat-p-good-{{ p.player_id }}">—</td>
+                <td id="stat-p-fair-{{ p.player_id }}">—</td>
+                <td id="stat-p-far-{{ p.player_id }}">—</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% elif part == 'stats_js' %}
+function _setCell(id, val) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = (val !== undefined && val !== null) ? val : '—';
+}
+
+function _updateStatsDisplay(playerId, stats) {
+    if (!stats) return;
+
+    // stats is now { shooting: {...}, pointing: {...} }
+    // Also handle a flat stats object returned directly from record_shot (legacy path).
+    var s = stats.shooting || null;
+    var p = stats.pointing || null;
+    if (!s && stats.carreaux !== undefined) s = stats;   // flat shooting stats
+    if (!p && stats.perfects !== undefined) p = stats;   // flat pointing stats
+
+    // Update shooting stats table
+    if (s) {
+        var rowS = document.getElementById('stats-row-s-' + playerId);
+        if (rowS) rowS.classList.remove('locked-row');
+        _setCell('stat-s-acc-' + playerId, s.accuracy !== undefined ? s.accuracy + '%' : '—');
+        _setCell('stat-s-n-'   + playerId, s.total);
+        _setCell('stat-s-car-' + playerId, s.carreaux);
+        _setCell('stat-s-pc-'  + playerId, s.petit_carreaux);
+        _setCell('stat-s-hit-' + playerId, s.hits);
+        _setCell('stat-s-mis-' + playerId, s.misses);
+        var sAcc = document.getElementById('stat-s-acc-' + playerId);
+        if (sAcc) sAcc.className = 'acc-cell' + (s.accuracy > 0 ? '' : ' zero');
+        // Accuracy badge on player card shows shooting accuracy
+        var accEl = document.getElementById('acc-' + playerId);
+        if (accEl && s.total > 0) {
+            accEl.style.display = '';
+            accEl.textContent = s.accuracy + '%';
+        }
+    }
+
+    // Update pointing stats table
+    if (p) {
+        var rowP = document.getElementById('stats-row-p-' + playerId);
+        if (rowP) rowP.classList.remove('locked-row');
+        _setCell('stat-p-acc-'  + playerId, p.accuracy !== undefined ? p.accuracy + '%' : '—');
+        _setCell('stat-p-n-'    + playerId, p.total);
+        _setCell('stat-p-per-'  + playerId, p.perfects);
+        // petit_perfects not shown in Match Tracking (not part of the 4-outcome pointing UI)
+        _setCell('stat-p-good-' + playerId, p.goods);
+        _setCell('stat-p-fair-' + playerId, p.fairs);
+        _setCell('stat-p-far-'  + playerId, p.fars);
+        var pAcc = document.getElementById('stat-p-acc-' + playerId);
+        if (pAcc) pAcc.className = 'acc-cell pointing' + (p.accuracy > 0 ? '' : ' zero');
+    }
+}
+
+{% endif %}

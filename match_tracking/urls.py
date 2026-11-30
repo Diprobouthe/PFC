@@ -1,9 +1,12 @@
 from django.urls import path
-from . import views
+from . import views, multi_views
 
 app_name = 'match_tracking'
 
 urlpatterns = [
+    path('multi/', multi_views.multi_tracking_page, name='multi_tracking_page'),
+    path('multi/authorize/', multi_views.multi_authorize, name='multi_authorize'),
+    path('multi/players/', multi_views.multi_players, name='multi_players'),
     # Tournament match tracking page:  /track/match/<match_id>/
     path('<str:match_type>/<int:pk>/', views.tracking_page, name='tracking_page'),
     # Player shot stats API:           /track/match/<match_id>/player/<player_id>/stats/
