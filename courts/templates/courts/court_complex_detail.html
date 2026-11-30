@@ -313,7 +313,7 @@
         </div>
 
         <div class="venue-section-card venue-info-card">
-          <h2 class="venue-info-title"><i class="fas fa-bowling-ball" aria-hidden="true"></i>{% translate "Courts" %} <span class="venue-count-pill">{{ courts|length }}</span></h2>
+          <h2 class="venue-info-title">{% include 'partials/court_complex_icon.html' %}{% translate "Courts" %} <span class="venue-count-pill">{{ courts|length }}</span></h2>
           {% if courts %}
           <div class="venue-court-list">
             {% for court in courts %}
