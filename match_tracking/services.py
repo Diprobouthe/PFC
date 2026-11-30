@@ -7,6 +7,36 @@ from .models import MatchTrackingSession, TrackingAuthorization, TrackingPractic
 
 BROWSER_DELEGATIONS_SESSION_KEY = "match_tracking_browser_delegations"
 
+MULTI_DELEGATIONS_SESSION_KEY = "multi_match_tracking_delegations"
+
+
+def multi_delegations(request):
+    """Only QR grants made through the multi-match interface, scoped to this browser."""
+    stored = request.session.get(MULTI_DELEGATIONS_SESSION_KEY, {})
+    return dict(stored) if isinstance(stored, dict) else {}
+
+
+def remember_multi_delegation(request, tracking_session, authorization):
+    grants = multi_delegations(request)
+    key = f"{tracking_session.match_type}:{tracking_session.match_pk}:{authorization.player_id}"
+    grants[key] = authorization.id
+    request.session[MULTI_DELEGATIONS_SESSION_KEY] = grants
+    request.session.modified = True
+
+
+def multi_browser_authorization(request, match_type, match_pk, player_id):
+    """A shot-only grant. Never used by browser_score_authorization."""
+    key = f"{match_type}:{int(match_pk)}:{int(player_id)}"
+    auth_id = multi_delegations(request).get(key)
+    if not auth_id:
+        return None
+    return TrackingAuthorization.objects.select_related("tracking_session", "player").filter(
+        pk=auth_id, player_id=player_id, is_active=True,
+        tracking_session__match_type=match_type, tracking_session__match_pk=match_pk,
+        tracking_session__status=MatchTrackingSession.STATUS_ACTIVE,
+    ).first()
+
+
 
 def _delegation_scope_key(match_type, match_pk):
     return f"{match_type}:{int(match_pk)}"
@@ -127,7 +157,7 @@ def browser_authorization(request, match_type, match_pk, player_id):
     for authorization in browser_delegated_authorizations(request, match_type, match_pk):
         if authorization.player_id == player_id:
             return authorization
-    return None
+    return multi_browser_authorization(request, match_type, match_pk, player_id)
 
 
 def browser_score_authorization(request, match_type, match_pk):
