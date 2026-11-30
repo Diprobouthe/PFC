@@ -1,0 +1,203 @@
+{% load i18n %}
+{% get_current_language as CURRENT_LANGUAGE %}
+{% translate "Network error" as network_error %}
+{% translate "Failed" as failed %}
+<!DOCTYPE html>
+<html lang="{{ CURRENT_LANGUAGE }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% translate "Multi-Match Tracking" %} — PFC</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+{% include "match_tracking/tracking_shared.html" with part="styles" %}
+<style>
+.mt-player-card { text-align:left; min-width:0; flex:1 1 calc(50% - 4px); }
+.mt-player-card-name { padding-right:16px; }
+#multi-selected { margin:0 14px 8px; font-size:13px; font-weight:700; color:#166534; }
+@media (min-width:480px) { .mt-player-card { flex:1 1 calc(33% - 6px); } }
+</style>
+</head>
+<body>
+{% csrf_token %}
+<div class="mt-topbar">
+    <a href="/" style="color:#fff;text-decoration:none" aria-label="{% translate 'Home' %}"><i class="fas fa-arrow-left"></i></a>
+    <div class="mt-topbar-title">{% translate "Multi-Match Tracking" %}</div>
+</div>
+<div class="mt-players-section">
+    <button class="mt-qr-btn" id="multi-scan" type="button" onclick="openQrScanner()">
+        <i class="fas fa-qrcode"></i> {% translate "Scan Player QR" %}
+    </button>
+    <div class="mt-team-label" style="margin-top:12px">{% translate "Authorized players" %}</div>
+    <div class="mt-player-grid" id="multi-player-grid"></div>
+</div>
+<div class="mt-auth-notice" id="multi-empty">
+    <i class="fas fa-info-circle"></i> {% translate "Scan a player QR code to enable controls." %}
+</div>
+<div id="multi-selected" aria-live="polite"></div>
+{% include "match_tracking/tracking_shared.html" with part="controls" %}
+<div class="mt-shot-section">
+    <div class="mt-shot-feedback" id="multi-feedback" role="status"></div>
+    <button id="btn-undo" class="mt-undo-btn" style="width:100%" disabled onclick="undoLastShot()">
+        <i class="fas fa-undo"></i> {% translate "Undo Last Shot" %}
+    </button>
+</div>
+{% include "match_tracking/tracking_shared.html" with part="stats" %}
+<script>window.QR_RESOLVE_URL = '{{ qr_resolve_url|escapejs }}';</script>
+{% include "partials/qr_scanner_modal.html" %}
+<script>
+(function() {
+'use strict';
+const roster = new Map();
+let selected = null, mode = 'shooting', busy = false, refreshing = false, revision = 0;
+const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+const authorizeURL = "{% url 'match_tracking:multi_authorize' %}";
+const playersURL = "{% url 'match_tracking:multi_players' %}";
+const buttons = ['shot-carreau','shot-petit_carreau','shot-hit','shot-miss',
+    'shot-perfect','shot-good','shot-fair','shot-far','btn-undo','mode-btn-shooting','mode-btn-pointing'];
+const networkError = '{{ network_error|escapejs }}';
+const failed = '{{ failed|escapejs }}';
+const matchLabel = "{% translate 'Match' %}";
+const gameLabel = "{% translate 'Friendly game' %}";
+const $ = id => document.getElementById(id);
+const keyFor = p => [p.match_type,p.match_pk,p.player_id,p.tracking_session_id].join('-');
+const targetURL = (p, action) => '/track/' + p.match_type + '/' + p.match_pk + '/' + action + '/';
+const labelFor = p => (p.match_type === 'match' ? matchLabel : gameLabel) + ' #' + p.match_pk;
+function feedback(message, ok) {
+    $('multi-feedback').textContent = message;
+    $('multi-feedback').className = 'mt-shot-feedback ' + (ok ? 'ok' : 'err');
+}
+function enableControls() {
+    const current = roster.get(selected);
+    buttons.forEach(id => { $(id).disabled = busy || !current; });
+    $('multi-scan').disabled = busy;
+    $('multi-selected').textContent = current ? current.player_name + ' · ' + labelFor(current) : '';
+    $('multi-player-grid').querySelectorAll('button').forEach(card => {
+        const active = card.dataset.key === selected;
+        card.classList.toggle('selected', active);
+        card.setAttribute('aria-pressed', String(active));
+    });
+}
+function makeStatsRow(p, key, kind, fields) {
+    const row = document.createElement('tr');
+    row.id = 'stats-row-' + kind + '-' + key;
+    const name = document.createElement('td');
+    name.className = 'player-name-cell';
+    name.textContent = p.player_name;
+    row.appendChild(name);
+    fields.forEach(field => {
+        const cell = document.createElement('td');
+        cell.id = 'stat-' + kind + '-' + field + '-' + key;
+        cell.textContent = '—';
+        if (field === 'acc') cell.className = 'acc-cell zero';
+        row.appendChild(cell);
+    });
+    $(kind === 's' ? 'stats-tbody-shooting' : 'stats-tbody-pointing').appendChild(row);
+}
+{% include "match_tracking/tracking_shared.html" with part="stats_js" %}
+function renderPlayers() {
+    const grid = $('multi-player-grid');
+    grid.replaceChildren();
+    $('stats-tbody-shooting').replaceChildren();
+    $('stats-tbody-pointing').replaceChildren();
+    roster.forEach((p, key) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.id = 'pcard-' + key;
+        card.className = 'mt-player-card authorized';
+        card.dataset.key = key;
+        card.onclick = () => { selected = key; enableControls(); };
+        const name = document.createElement('div');
+        name.className = 'mt-player-card-name';
+        name.textContent = p.player_name;
+        const pos = document.createElement('div');
+        pos.className = 'mt-player-card-pos';
+        pos.textContent = labelFor(p);
+        const accuracy = document.createElement('div');
+        accuracy.className = 'mt-player-card-acc';
+        accuracy.id = 'acc-' + key;
+        accuracy.style.display = 'none';
+        const lock = document.createElement('span');
+        lock.className = 'mt-lock-icon unlocked';
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-lock-open';
+        lock.appendChild(icon);
+        card.append(name,pos,accuracy,lock);
+        grid.appendChild(card);
+        makeStatsRow(p,key,'s',['acc','n','car','pc','hit','mis']);
+        makeStatsRow(p,key,'p',['acc','n','per','good','fair','far']);
+        _updateStatsDisplay(key,p.stats);
+    });
+    if (!roster.has(selected)) selected = roster.keys().next().value || null;
+    $('multi-empty').style.display = roster.size ? 'none' : '';
+    enableControls();
+}
+async function request(url, data) {
+    const response = await fetch(url, data === undefined ? {cache:'no-store'} : {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+        body: JSON.stringify(data)
+    });
+    return response.json();
+}
+async function refresh() {
+    if (busy || refreshing) return;
+    refreshing = true;
+    const epoch = revision;
+    try {
+        const res = await request(playersURL);
+        if (!res.ok || busy || epoch !== revision) return;
+        roster.clear();
+        res.players.forEach(p => roster.set(keyFor(p),p));
+        renderPlayers();
+    } catch (e) {
+        // Keep the current roster on transient network failures.
+    } finally { refreshing = false; }
+}
+document.addEventListener('qrPlayerResolved', async function(event) {
+    if (busy || !event.detail || !event.detail.player_id) return;
+    busy = true; revision++; enableControls();
+    try {
+        const res = await request(authorizeURL,{player_id:event.detail.player_id});
+        if (!res.ok) { feedback(res.error || failed,false); return; }
+        const p = res.player;
+        selected = keyFor(p);
+        roster.set(selected,p);
+        renderPlayers();
+        feedback(p.player_name + ' ✓',true);
+    } catch (e) { feedback(networkError,false); }
+    finally { busy = false; enableControls(); refresh(); }
+});
+window.switchMode = function(next) {
+    mode = next;
+    $('panel-shooting').style.display = mode === 'shooting' ? '' : 'none';
+    $('panel-pointing').style.display = mode === 'pointing' ? '' : 'none';
+    $('mode-btn-shooting').className = 'mt-mode-btn' + (mode === 'shooting' ? ' active-shooting' : '');
+    $('mode-btn-pointing').className = 'mt-mode-btn' + (mode === 'pointing' ? ' active-pointing' : '');
+};
+async function mutate(action, outcome) {
+    const key = selected;
+    const p = roster.get(key);
+    if (!p || busy) return;
+    // Capture the immutable player/match context before any asynchronous work.
+    busy = true; revision++; enableControls();
+    try {
+        const data = {player_id:p.player_id};
+        if (outcome) { data.outcome = outcome; data.mode = mode; }
+        const res = await request(targetURL(p,action),data);
+        if (!res.ok) { feedback(p.player_name + ': ' + (res.error || failed),false); return; }
+        if (roster.has(key)) {
+            p.stats = res.stats;
+            _updateStatsDisplay(key,res.stats);
+        }
+        feedback(p.player_name + ' · ' + (outcome || res.undone_outcome || '') + ' ✓',true);
+    } catch (e) { feedback(networkError,false); }
+    finally { busy = false; enableControls(); refresh(); }
+}
+window.recordShot = outcome => mutate('shot',outcome);
+window.undoLastShot = () => mutate('undo');
+enableControls();
+refresh();
+setInterval(refresh,15000);
+})();
+</script>
+</body>
+</html>
