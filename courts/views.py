@@ -14,28 +14,22 @@ def is_staff(user):
     return user.is_staff
 
 def court_list(request):
-    courts = Court.objects.all()
-    # Add complex information for each court
-    courts_with_complex = []
-    for court in courts:
-        complex_info = get_court_complex_for_court(court)
-        courts_with_complex.append({
-            'court': court,
-            'complex': complex_info
-        })
-    
-    return render(request, 'courts/court_list.html', {
-        'courts': courts,
-        'courts_with_complex': courts_with_complex
-    })
+    """Keep the legacy URL compatible; public browsing is venue-first."""
+    return redirect('court_complex_list')
+
 
 def court_detail(request, court_id):
+    """Old court links open the corresponding inline venue details."""
+    from django.urls import reverse
     court = get_object_or_404(Court, id=court_id)
-    court_complex = get_court_complex_for_court(court)
-    
+    complexes = list(CourtComplex.objects.filter(courts=court).order_by('name', 'pk')[:2])
+    if len(complexes) == 1:
+        return redirect(reverse('court_complex_detail', args=[complexes[0].pk]) + f'?court={court.pk}#court-{court.pk}')
+    # Preserve access for unassigned courts and ambiguous memberships.
     return render(request, 'courts/court_detail.html', {
         'court': court,
-        'court_complex': court_complex,
+        'court_complex': complexes[0] if complexes else None,
+        'court_complexes': CourtComplex.objects.filter(courts=court).order_by('name', 'pk'),
     })
 
 def find_available_courts(tournament=None):
@@ -107,7 +101,7 @@ def court_complex_list(request):
     """List all court complexes"""
     complexes = CourtComplex.objects.all()
     return render(request, 'courts/court_complex_list.html', {
-        'complexes': complexes
+        'complexes': complexes,
     })
 
 def _current_billboard_presence_for_complex(court_complex):
@@ -193,6 +187,7 @@ def court_complex_detail(request, complex_id):
         'ratings': ratings,
         'photos': photos,
         'courts': courts,
+        'expanded_court_id': request.GET.get('court', ''),
         'average_rating': complex_obj.average_rating(),
         'rating_count': complex_obj.rating_count(),
         'live_venue': live_venue,

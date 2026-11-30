@@ -92,3 +92,34 @@ class CourtComplexDetailLiveContextTests(TestCase):
         self.assertContains(response, 'Live physical-presence information is available only')
         self.assertNotContains(response, 'Players at the courts')
         self.assertNotContains(response, 'When People Play')
+
+
+    def test_legacy_court_list_redirects_to_complex_directory(self):
+        self.assertRedirects(self.client.get(reverse('court_list')), reverse('court_complex_list'))
+
+    def test_court_detail_redirect_opens_exact_court_with_description(self):
+        self.court.location_description = 'Coarse gravel and deep shade'
+        self.court.is_available = False
+        self.court.save()
+        url = reverse('court_complex_detail', args=[self.physical.pk])
+        expected = f'{url}?court={self.court.pk}#court-{self.court.pk}'
+        self.assertRedirects(self.client.get(reverse('court_detail', args=[self.court.pk])), expected, fetch_redirect_response=False)
+        response = self.client.get(url, {'court': self.court.pk})
+        self.assertContains(response, f'id="court-{self.court.pk}" open')
+        self.assertContains(response, 'Coarse gravel and deep shade')
+        self.assertContains(response, 'Occupied')
+        self.assertContains(response, str(self.court.number))
+
+    def test_unassigned_court_is_not_listed_but_old_direct_link_preserves_details(self):
+        court = Court.objects.create(number=9072, name='Unassigned legacy court', location_description='Legacy gravel')
+        directory = self.client.get(reverse('court_complex_list'))
+        self.assertNotContains(directory, court.name)
+        page = self.client.get(reverse('court_detail', args=[court.pk]))
+        self.assertContains(page, court.name)
+        self.assertContains(page, court.location_description)
+
+    def test_shared_court_preserves_links_to_both_complexes(self):
+        self.virtual.courts.add(self.court)
+        response = self.client.get(reverse('court_detail', args=[self.court.pk]))
+        self.assertContains(response, reverse('court_complex_detail', args=[self.physical.pk]))
+        self.assertContains(response, reverse('court_complex_detail', args=[self.virtual.pk]))

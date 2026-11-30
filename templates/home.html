@@ -626,7 +626,7 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                         <i class="fas fa-chart-line"></i>{% translate "PFC Market" %}
                     </a>
                     <a href="{% url 'court_complex_list' %}" class="sec-btn sec-btn-neutral">
-                        <i class="fas fa-building"></i>{% translate "Court Complex" context "petanque venue complex" %}
+                        {% include 'partials/court_complex_icon.html' %}{% translate "Court Complex" context "petanque venue complex" %}
                     </a>
                     <a href="https://chatgpt.com/g/g-67b6e4fb426881918b6bb98d4b0238e0-peta-ump" target="_blank" class="sec-btn sec-btn-neutral">
                         <img src="{% static 'petaump.webp' %}" alt="" style="height:18px;width:auto;">
