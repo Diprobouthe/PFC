@@ -102,7 +102,6 @@ def court_complex_list(request):
     complexes = CourtComplex.objects.all()
     return render(request, 'courts/court_complex_list.html', {
         'complexes': complexes,
-        'unassigned_courts': Court.objects.filter(courtcomplex__isnull=True),
     })
 
 def _current_billboard_presence_for_complex(court_complex):
