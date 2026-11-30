@@ -2,6 +2,8 @@
 {% get_current_language as CURRENT_LANGUAGE %}
 {% translate "Network error" as network_error %}
 {% translate "Failed" as failed %}
+{% translate "Match" as match_label %}
+{% translate "Friendly game" as game_label %}
 <!DOCTYPE html>
 <html lang="{{ CURRENT_LANGUAGE }}">
 <head>
@@ -56,8 +58,8 @@ const buttons = ['shot-carreau','shot-petit_carreau','shot-hit','shot-miss',
     'shot-perfect','shot-good','shot-fair','shot-far','btn-undo','mode-btn-shooting','mode-btn-pointing'];
 const networkError = '{{ network_error|escapejs }}';
 const failed = '{{ failed|escapejs }}';
-const matchLabel = "{% translate 'Match' %}";
-const gameLabel = "{% translate 'Friendly game' %}";
+const matchLabel = '{{ match_label|escapejs }}';
+const gameLabel = '{{ game_label|escapejs }}';
 const $ = id => document.getElementById(id);
 const keyFor = p => [p.match_type,p.match_pk,p.player_id,p.tracking_session_id].join('-');
 const targetURL = (p, action) => '/track/' + p.match_type + '/' + p.match_pk + '/' + action + '/';
