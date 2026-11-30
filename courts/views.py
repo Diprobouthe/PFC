@@ -101,7 +101,8 @@ def court_complex_list(request):
     """List all court complexes"""
     complexes = CourtComplex.objects.all()
     return render(request, 'courts/court_complex_list.html', {
-        'complexes': complexes
+        'complexes': complexes,
+        'unassigned_courts': Court.objects.filter(courtcomplex__isnull=True),
     })
 
 def _current_billboard_presence_for_complex(court_complex):
@@ -187,6 +188,7 @@ def court_complex_detail(request, complex_id):
         'ratings': ratings,
         'photos': photos,
         'courts': courts,
+        'expanded_court_id': request.GET.get('court', ''),
         'average_rating': complex_obj.average_rating(),
         'rating_count': complex_obj.rating_count(),
         'live_venue': live_venue,
