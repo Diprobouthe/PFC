@@ -210,7 +210,11 @@
 
     <!-- Toolbar: back / fullscreen / status -->
     <div class="panel-toolbar">
-        <a href="{% url 'live_scores_list' %}"><i class="fas fa-arrow-left"></i> {% translate "Back" %}</a>
+        {% if scoreboard.friendly_game_id %}
+        <a id="scoreboard-back" href="{% url 'friendly_games:game_detail' scoreboard.friendly_game_id %}"><i class="fas fa-arrow-left"></i> {% translate "Back" %}</a>
+        {% else %}
+        <a id="scoreboard-back" href="{% url 'live_scores_list' %}"><i class="fas fa-arrow-left"></i> {% translate "Back" %}</a>
+        {% endif %}
         <span class="status-pill {% if scoreboard.is_active %}live{% else %}ended{% endif %}">
             {% if scoreboard.is_active %}{% translate "Live" %}{% else %}{% translate "Ended" %}{% endif %}
         </span>

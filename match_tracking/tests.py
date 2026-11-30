@@ -356,3 +356,36 @@ class MultiMatchTrackingTests(TestCase):
         self.assertEqual(response.json()["player"]["match_type"], "game")
         self.assertEqual(self.shot(game, self.players[2], match_type="game").status_code, 200)
         self.assertEqual({p["match_type"] for p in self.roster()}, {"match", "game"})
+
+
+    def test_friendly_scoreboard_back_returns_to_game_detail(self):
+        from friendly_games.models import FriendlyGame, FriendlyGamePlayer
+
+        Match.objects.filter(pk=self.matches[1].pk).update(status="completed")
+        game = FriendlyGame.objects.create(
+            name="Friendly navigation", creator_player=self.players[2],
+        )
+        FriendlyGamePlayer.objects.create(game=game, player=self.players[2], team="BLACK", position="MILIEU")
+        FriendlyGamePlayer.objects.create(game=game, player=self.players[3], team="WHITE", position="MILIEU")
+        game.activate()
+        scoreboard, _ = LiveScoreboard.objects.get_or_create(friendly_game=game)
+        detail_url = reverse("friendly_games:game_detail", args=[game.pk])
+        scoreboard_url = reverse("scoreboard_detail", args=[scoreboard.pk])
+        session = self.client.session
+        session["player_codename"] = self.codes[2].codename
+        session["session_active"] = True
+        session.save()
+
+        scoreboard_page = self.client.get(scoreboard_url)
+        self.assertEqual(scoreboard_page.status_code, 200)
+        self.assertContains(scoreboard_page, f'id="scoreboard-back" href="{detail_url}"')
+        detail_page = self.client.get(detail_url)
+        self.assertEqual(detail_page.status_code, 200)
+        self.assertContains(detail_page, f'href="{scoreboard_url}"')
+        self.assertContains(detail_page, reverse("friendly_games:cancel_game", args=[game.pk]))
+
+    def test_tournament_scoreboard_back_is_unchanged(self):
+        scoreboard, _ = LiveScoreboard.objects.get_or_create(tournament_match=self.matches[0])
+        page = self.client.get(reverse("scoreboard_detail", args=[scoreboard.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, f'id="scoreboard-back" href="{reverse("live_scores_list")}"')
