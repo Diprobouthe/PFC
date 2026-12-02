@@ -22,6 +22,7 @@ from .models import (
     SHOOTING_SUCCESS_OUTCOMES, POINTING_SUCCESS_OUTCOMES,
 )
 from .utils import calculate_session_summary, get_player_progress_summary
+from . import pointing_scenarios, guided_limits
 
 
 
@@ -387,6 +388,9 @@ def shooting_practice(request):
         'active_session': active_session,
         'recent_sessions': recent_sessions,
         'court_complexes': court_complexes,
+        'guided_attempts': guided_limits.attempts_per_atelier(active_session.drill_type) if active_session else 3,
+        'guided_total': guided_limits.total_attempts(active_session.drill_type) if active_session else 15,
+        'guided_max_score': guided_limits.max_score(active_session.drill_type) if active_session else 75,
         'tdp_ateliers': tdp_ateliers,
         'tdp_distances': tdp_distances,
         'tactical_ateliers': tactical_ateliers,
@@ -439,6 +443,9 @@ def pointing_practice(request):
         'delegated_practice_name': delegated_name,
         'active_session': active_session,
         'recent_sessions': recent_sessions,
+        'pointing_pack': pointing_scenarios.pack_config(),
+        'pointing_pack_active': bool(active_session and active_session.drill_type == pointing_scenarios.PACK_ID),
+        'pointing_pack_score': pointing_scenarios.pack_score(active_session.shots.all()) if active_session and active_session.drill_type == pointing_scenarios.PACK_ID else 0,
         'page_title': 'Pointing Practice',
     }
 
@@ -488,7 +495,14 @@ def start_session(request):
         # legacy value kept for backward compat
         'precision',
     ]
-    if drill_type not in valid_drill_types:
+    if practice_type == 'pointing':
+        if drill_type == pointing_scenarios.PACK_ID:
+            if distance == 'ing':
+                return JsonResponse({'error': 'Choose a measured distance for this scenario pack'}, status=400)
+            sequence_tracking = True
+        else:
+            drill_type = ''
+    elif drill_type not in valid_drill_types:
         drill_type = ''
 
     # Normalise legacy 'precision' → 'tir_de_precision'
@@ -527,7 +541,7 @@ def start_session(request):
                 practice_type=practice_type,
                 distance=distance,
                 sequence_tracking=sequence_tracking,
-                drill_type=drill_type if practice_type == 'shooting' else '',
+                drill_type=drill_type,
                 court_complex=court_complex_obj,
             )
 
@@ -587,6 +601,29 @@ def record_shot(request):
                 return JsonResponse({'error': 'shot_distance (6m/7m/8m/9m) required for this drill type'}, status=400)
 
         with transaction.atomic():
+            if session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID:
+                session = PracticeSession.objects.select_for_update().get(pk=session.pk)
+                if not session.is_active:
+                    return JsonResponse({'error': 'Session ended'}, status=409)
+                expected = session.shots.count()
+                current = pointing_scenarios.scenario_for_attempt(expected)
+                if current is None:
+                    return JsonResponse({'error': 'Scenario pack complete'}, status=409)
+                if outcome not in pointing_scenarios.POINTS:
+                    return JsonResponse({'error': 'Invalid pointing outcome'}, status=400)
+                if data.get('expected_shots') != expected:
+                    return JsonResponse({'error': 'Practice changed; reload to continue'}, status=409)
+            if session.practice_type == 'shooting' and session.drill_type in guided_limits.THREE_BOULE_DRILLS:
+                session = PracticeSession.objects.select_for_update().get(pk=session.pk)
+                if not session.is_active:
+                    return JsonResponse({'error': 'Session ended'}, status=409)
+                completed = session.shots.count()
+                if completed >= guided_limits.total_attempts(session.drill_type):
+                    return JsonResponse({'error': 'Scenario pack complete'}, status=409)
+                if int(atelier) != completed // guided_limits.attempts_per_atelier(session.drill_type) + 1:
+                    return JsonResponse({'error': 'Scenario changed; reload to continue'}, status=409)
+                if 'expected_shots' in data and data['expected_shots'] != completed:
+                    return JsonResponse({'error': 'Practice changed; reload to continue'}, status=409)
             shot_kwargs = {
                 'session': session,
                 'outcome': outcome,
@@ -594,6 +631,9 @@ def record_shot(request):
             if session.drill_type in ('tir_de_precision', 'tactical', 'sequence', 'hidden_target'):
                 shot_kwargs['atelier'] = int(atelier)
                 shot_kwargs['shot_distance'] = shot_distance
+            elif session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID:
+                shot_kwargs['atelier'] = current
+                shot_kwargs['shot_distance'] = session.distance
 
             shot = Shot.objects.create(**shot_kwargs)
 
@@ -654,6 +694,8 @@ def record_shot(request):
                 ),
             })
 
+        if session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID:
+            response_data['session_stats']['scenario_score'] = pointing_scenarios.pack_score(session.shots.all())
         return JsonResponse(response_data)
 
     except json.JSONDecodeError:
@@ -728,6 +770,8 @@ def undo_last_shot(request):
         if session.drill_type in ('tir_de_precision', 'tactical', 'sequence', 'hidden_target'):
             response['session_stats']['tdp_score'] = session.tdp_score
 
+        if session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID:
+            response['session_stats']['scenario_score'] = pointing_scenarios.pack_score(session.shots.all())
         return JsonResponse(response)
 
     except Exception as e:
@@ -826,7 +870,7 @@ def session_summary(request, session_id):
                 'atelier': atelier_info,
                 'shots': a_shots,
                 'score': a_score,
-                'max_score': 20,  # 4 shots × 5 pts max
+                'max_score': guided_limits.attempts_per_atelier(session.drill_type) * 5,
             })
     elif session.drill_type == 'tactical':
         from .tactical_scenarios import TACTICAL_ATELIERS
@@ -839,7 +883,7 @@ def session_summary(request, session_id):
                 'atelier': atelier_info,
                 'shots': a_shots,
                 'score': a_score,
-                'max_score': 20,  # 4 shots × 5 pts max
+                'max_score': guided_limits.attempts_per_atelier(session.drill_type) * 5,
             })
     elif session.drill_type == 'sequence':
         from .sequence_scenarios import SEQUENCE_ATELIERS
@@ -852,7 +896,7 @@ def session_summary(request, session_id):
                 'atelier': atelier_info,
                 'shots': a_shots,
                 'score': a_score,
-                'max_score': 20,  # 4 shots × 5 pts max
+                'max_score': guided_limits.attempts_per_atelier(session.drill_type) * 5,
             })
     elif session.drill_type == 'hidden_target':
         from .hidden_target_scenarios import HIDDEN_TARGET_ATELIERS
@@ -865,7 +909,7 @@ def session_summary(request, session_id):
                 'atelier': atelier_info,
                 'shots': a_shots,
                 'score': a_score,
-                'max_score': 20,  # 4 shots × 5 pts max
+                'max_score': guided_limits.attempts_per_atelier(session.drill_type) * 5,
             })
 
     context = {
@@ -874,6 +918,13 @@ def session_summary(request, session_id):
         'summary': summary,
         'shots': shots,
         'tdp_breakdown': tdp_breakdown,
+        'guided_attempt_slots': range(guided_limits.attempts_per_atelier(session.drill_type)),
+        'guided_total': guided_limits.total_attempts(session.drill_type),
+        'guided_max_score': guided_limits.max_score(session.drill_type),
+        'guided_score_percentage': min(100, round(session.tdp_score * 100 / guided_limits.max_score(session.drill_type))),
+        'pointing_pack_breakdown': pointing_scenarios.pack_breakdown(shots) if session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID else None,
+        'pointing_pack_score': pointing_scenarios.pack_score(shots) if session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID else None,
+        'pointing_pack_max_score': pointing_scenarios.MAX_SCORE,
         'page_title': f'Session Summary — {session.started_at.strftime("%Y-%m-%d %H:%M")}',
     }
 

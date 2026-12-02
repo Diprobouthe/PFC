@@ -374,6 +374,23 @@
             </div>
         </header>
 
+        {% if pointing_pack_breakdown %}
+        <section class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>{% if UI_LANGUAGE == 'el' %}Τακτικά σενάρια πλασέ{% else %}Pointing Tactical Scenarios{% endif %}</strong>
+                <strong>{{ pointing_pack_score }} / {{ pointing_pack_max_score }}</strong>
+            </div>
+            <div class="card-body">
+                {% for row in pointing_pack_breakdown %}
+                <div class="d-flex justify-content-between gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                    <span>{{ row.scenario.number }}. {% if UI_LANGUAGE == 'el' %}{{ row.scenario.label_el }}{% else %}{{ row.scenario.label }}{% endif %}<small class="d-block text-muted">{{ row.attempts }} {% if UI_LANGUAGE == 'el' %}προσπάθειες{% else %}attempts{% endif %}</small></span>
+                    <strong>{{ row.score }} / {{ row.max_score }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
         {% if session.drill_type == 'tir_de_precision' or session.drill_type == 'tactical' or session.drill_type == 'sequence' or session.drill_type == 'hidden_target' %}
         <!-- =====================================================
              TIR DE PRÉCISION / TACTICAL SUMMARY
@@ -382,9 +399,9 @@
         <!-- Total score bar -->
         <div class="tdp-total-bar">
             <div class="tdp-total-score">{{ session.tdp_score }}</div>
-            <div class="tdp-total-label">Total Score / 100 pts</div>
+            <div class="tdp-total-label">Total Score / {{ guided_max_score }} pts</div>
             <div class="tdp-score-bar-outer">
-                <div class="tdp-score-bar-inner" style="width: {{ session.tdp_score }}%;"></div>
+                <div class="tdp-score-bar-inner" style="width: {{ guided_score_percentage }}%;"></div>
             </div>
         </div>
 
@@ -393,12 +410,12 @@
             <div class="stat-card tdp-highlight">
                 <div class="stat-value" style="color:#9c27b0;">{{ session.total_shots }}</div>
                 <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Σύνολο προσπαθειών{% else %}Total Shots{% endif %}</div>
-                <div class="stat-description">of 20 maximum</div>
+                <div class="stat-description">of {{ guided_total }} maximum</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value" style="color:#1976d2;">{{ session.tdp_score }}</div>
                 <div class="stat-label">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
-                <div class="stat-description">out of 100 pts</div>
+                <div class="stat-description">out of {{ guided_max_score }} pts</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value text-success">
@@ -463,7 +480,7 @@
                                       title="{{ shot.shot_distance }} — Carreau (5 pts)">5</span>
                             {% endif %}
                         {% endfor %}
-                        {% for i in "1234" %}
+                        {% for i in guided_attempt_slots %}
                             {% if forloop.counter > item.shots|length %}
                                 <span class="tdp-shot-mini tdp-mini-empty" title="Not yet taken">—</span>
                             {% endif %}
@@ -481,16 +498,16 @@
         {% endif %}
 
         <!-- Motivational message for TdP / Tactical / Sequence -->
-        <div class="card mt-3 border-0" style="background:{% if session.tdp_score >= 80 %}#e8f5e9{% elif session.tdp_score >= 50 %}#e3f2fd{% else %}#fff8e1{% endif %};">
+        <div class="card mt-3 border-0" style="background:{% if guided_score_percentage >= 80 %}#e8f5e9{% elif guided_score_percentage >= 50 %}#e3f2fd{% else %}#fff8e1{% endif %};">
             <div class="card-body text-center">
                 {% if session.drill_type == 'sequence' %}
-                    {% if session.tdp_score >= 80 %}
+                    {% if guided_score_percentage >= 80 %}
                         <h5 class="mb-2" style="color:#78350f;"><i class="fas fa-list-ol me-2"></i>Sequence Master!</h5>
                         <p class="text-muted mb-0">Outstanding control and precision across all 5 ateliers. Your sequencing is match-sharp.</p>
-                    {% elif session.tdp_score >= 60 %}
+                    {% elif guided_score_percentage >= 60 %}
                         <h5 class="mb-2" style="color:#b45309;"><i class="fas fa-thumbs-up me-2"></i>Strong Sequence Session!</h5>
                         <p class="text-muted mb-0">Good execution. Focus on the directional and rear-row ateliers to push your score higher.</p>
-                    {% elif session.tdp_score >= 40 %}
+                    {% elif guided_score_percentage >= 40 %}
                         <h5 class="mb-2 text-warning"><i class="fas fa-bullseye me-2"></i>Solid Effort!</h5>
                         <p class="text-muted mb-0">You're getting the sequences right. Work on converting Hits into Carreaux for bigger scores.</p>
                     {% else %}
@@ -498,13 +515,13 @@
                         <p class="text-muted mb-0">Sequence shooting requires rhythm and precision. Repeat the ateliers and trust the visual guides.</p>
                     {% endif %}
                 {% elif session.drill_type == 'hidden_target' %}
-                    {% if session.tdp_score >= 80 %}
+                    {% if guided_score_percentage >= 80 %}
                         <h5 class="mb-2" style="color:#3b0764;"><i class="fas fa-eye-slash me-2"></i>Hidden Target Master!</h5>
                         <p class="text-muted mb-0">Exceptional vision and precision. You can read obstacles and shoot through them with confidence.</p>
-                    {% elif session.tdp_score >= 60 %}
+                    {% elif guided_score_percentage >= 60 %}
                         <h5 class="mb-2" style="color:#5b21b6;"><i class="fas fa-thumbs-up me-2"></i>Strong Hidden Target Session!</h5>
                         <p class="text-muted mb-0">Good spatial reading. Focus on the angled and deep-cluster ateliers to push your score higher.</p>
-                    {% elif session.tdp_score >= 40 %}
+                    {% elif guided_score_percentage >= 40 %}
                         <h5 class="mb-2 text-info"><i class="fas fa-bullseye me-2"></i>Solid Effort!</h5>
                         <p class="text-muted mb-0">You're identifying the target. Work on your angle estimation to convert Hits into Carreaux.</p>
                     {% else %}
@@ -512,13 +529,13 @@
                         <p class="text-muted mb-0">Hidden Target requires spatial awareness. Study the diagrams carefully and trust your angle.</p>
                     {% endif %}
                 {% elif session.drill_type == 'tactical' %}
-                    {% if session.tdp_score >= 80 %}
+                    {% if guided_score_percentage >= 80 %}
                         <h5 class="mb-2" style="color:#1b4332;"><i class="fas fa-chess me-2"></i>Tactical Master!</h5>
                         <p class="text-muted mb-0">Exceptional tactical execution. Your shooting under pressure is match-ready.</p>
-                    {% elif session.tdp_score >= 60 %}
+                    {% elif guided_score_percentage >= 60 %}
                         <h5 class="mb-2" style="color:#2d6a4f;"><i class="fas fa-thumbs-up me-2"></i>Strong Tactical Session!</h5>
                         <p class="text-muted mb-0">Good decision-making and execution. Work on the harder scenarios to push higher.</p>
-                    {% elif session.tdp_score >= 40 %}
+                    {% elif guided_score_percentage >= 40 %}
                         <h5 class="mb-2 text-info"><i class="fas fa-chess-knight me-2"></i>Solid Tactical Effort!</h5>
                         <p class="text-muted mb-0">You're reading the situations well. Focus on cleaner execution for Carreaux.</p>
                     {% else %}
@@ -526,13 +543,13 @@
                         <p class="text-muted mb-0">Tactical shooting requires both reading the situation and precise execution. Keep at it!</p>
                     {% endif %}
                 {% else %}
-                    {% if session.tdp_score >= 80 %}
+                    {% if guided_score_percentage >= 80 %}
                         <h5 class="mb-2" style="color:#2e7d32;"><i class="fas fa-trophy me-2"></i>Excellent Precision!</h5>
                         <p class="text-muted mb-0">Outstanding Tir de Précision performance. You're competition-ready!</p>
-                    {% elif session.tdp_score >= 60 %}
+                    {% elif guided_score_percentage >= 60 %}
                         <h5 class="mb-2 text-primary"><i class="fas fa-thumbs-up me-2"></i>Strong Session!</h5>
                         <p class="text-muted mb-0">Good precision work. Focus on Carreaux to push your score higher.</p>
-                    {% elif session.tdp_score >= 40 %}
+                    {% elif guided_score_percentage >= 40 %}
                         <h5 class="mb-2 text-info"><i class="fas fa-bullseye me-2"></i>Solid Effort!</h5>
                         <p class="text-muted mb-0">Keep practicing the ateliers with obstacles — they're the key to improvement.</p>
                     {% else %}

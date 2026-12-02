@@ -467,6 +467,14 @@
                     
                     <!-- Session Attributes Form -->
                     <div class="pointing-settings">
+                        <div class="mb-3">
+                            <label for="pointingDrill" class="form-label fw-bold">{% if UI_LANGUAGE == 'el' %}Είδος άσκησης{% else %}Drill{% endif %}</label>
+                            <select id="pointingDrill" class="form-select form-select-lg">
+                                <option value="">{% if UI_LANGUAGE == 'el' %}Ελεύθερο πλασέ{% else %}Open Pointing{% endif %}</option>
+                                <option value="pointing_tactical">{% if UI_LANGUAGE == 'el' %}Τακτικά σενάρια{% else %}Tactical Scenarios{% endif %}</option>
+                            </select>
+                            <div id="pointingPackIntro" class="form-text" hidden>{% if UI_LANGUAGE == 'el' %}{{ pointing_pack.scenarios|length }} σενάρια, {{ pointing_pack.attempts }} ανεξάρτητες προσπάθειες ανά σενάριο. Επαναφορά της διάταξης μετά από κάθε βολή.{% else %}{{ pointing_pack.scenarios|length }} scenarios, {{ pointing_pack.attempts }} independent attempts each. Reset the layout after every throw.{% endif %}</div>
+                        </div>
                         <!-- Distance Selection -->
                         <div class="mb-3">
                             <label for="sessionDistance" class="form-label fw-bold">
@@ -517,7 +525,7 @@
                     <div class="pointing-recent-row {% if not forloop.last %}border-bottom{% endif %}">
                         <div>
                             <strong>{{ session.started_at|date:"M d, Y H:i" }}</strong>
-                            <small>{{ session.total_shots }} shots • {{ session.duration }}</small>
+                            <small>{% if session.drill_type == 'pointing_tactical' %}{% if UI_LANGUAGE == 'el' %}Τακτικά σενάρια{% else %}Tactical Scenarios{% endif %} • {% endif %}{{ session.total_shots }} shots • {{ session.duration }}</small>
                         </div>
                         <div class="pointing-recent-side">
                             <span class="badge bg-success">{{ session.hit_percentage|floatformat:1 }}%</span>
@@ -530,6 +538,25 @@
         {% else %}
             <!-- Active Session Interface -->
             <div id="practiceInterface">
+                {% if pointing_pack_active %}
+                <section id="pointingScenarioGuide" class="card pointing-card mb-2" aria-live="polite">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong id="scenarioStep"></strong><strong id="scenarioScore">{{ pointing_pack_score }} / {{ pointing_pack.max_score }}</strong>
+                    </div>
+                    <div class="card-body">
+                        <h5 id="scenarioTitle"></h5>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <svg id="scenarioDiagram" viewBox="-45 -45 90 105" width="160" height="180" role="img" aria-label="{% if UI_LANGUAGE == 'el' %}Διάταξη μπαλών, η ρίψη γίνεται από κάτω{% else %}Boule layout, throw from the bottom{% endif %}" style="background:#d9c9ad;border-radius:8px"></svg>
+                            <div style="flex:1;min-width:140px">
+                                <p id="scenarioDescription" class="mb-1"></p>
+                                <small id="scenarioSetup"></small>
+                                <p class="small text-muted mt-2 mb-0">{% if UI_LANGUAGE == 'el' %}Οι θέσεις είναι σε εκατοστά από το μπιλί. Επαναφορά μετά από κάθε βολή. Βαθμολόγηση με την κανονική απόσταση από το μπιλί μετά τη βολή.{% else %}Positions in cm from jack. Reset after each attempt. Score normal distance from the jack after the throw.{% endif %}</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                    <div class="small text-center text-muted mb-2">{% if UI_LANGUAGE == 'el' %}Τέλειο{% else %}Perfect{% endif %} {{ pointing_pack.points.perfect }} · {% if UI_LANGUAGE == 'el' %}Καλό{% else %}Good{% endif %} {{ pointing_pack.points.good }} · {% if UI_LANGUAGE == 'el' %}Μέτριο{% else %}Fair{% endif %} {{ pointing_pack.points.fair }} · {% if UI_LANGUAGE == 'el' %}Μακρινό{% else %}Far{% endif %} {{ pointing_pack.points.far }}</div>
+                {% endif %}
                 <!-- Four preserved Pointing outcomes, presented as a compact touch grid -->
                 <div class="pointing-outcome-grid" aria-label="Pointing outcomes">
                     <button id="perfectBtn" class="btn shot-btn shot-btn-perfect" data-outcome="perfect">
@@ -609,7 +636,8 @@
 {% endblock %}
 
 {% block extra_js %}
-
+{% get_current_language as UI_LANGUAGE %}
+{{ pointing_pack|json_script:"pointing-pack-data" }}
 <script>
 window.QR_RESOLVE_URL = "{% url 'qr_resolve_match' %}";
 document.addEventListener('qrPlayerResolved', async function() {
@@ -644,6 +672,12 @@ class PointingPractice {
             document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
             '{{ csrf_token }}';
         
+        this.pack = JSON.parse(document.getElementById('pointing-pack-data').textContent);
+        this.packActive = {{ pointing_pack_active|yesno:"true,false" }};
+        this.packCompleted = {% if active_session %}{{ active_session.total_shots }}{% else %}0{% endif %};
+        this.packScore = {{ pointing_pack_score|default:0 }};
+        this.isGreek = '{{ UI_LANGUAGE|escapejs }}' === 'el';
+        this.busy = false;
         // Don't pre-initialize modal, get it fresh each time
         
         this.initializeEventListeners();
@@ -667,6 +701,21 @@ class PointingPractice {
             });
         }
         
+        const drill = document.getElementById('pointingDrill');
+        if (drill) {
+            const updateDrill = () => {
+                const guided = drill.value === 'pointing_tactical';
+                document.getElementById('pointingPackIntro').hidden = !guided;
+                const distance = document.getElementById('sessionDistance');
+                distance.querySelector('option[value="ing"]').disabled = guided;
+                if (guided && distance.value === 'ing') distance.value = '7m';
+                if (guided) sequenceToggle.checked = true;
+                sequenceToggle.disabled = guided;
+                sequenceToggle.dispatchEvent(new Event('change'));
+            };
+            drill.addEventListener('change', updateDrill);
+            updateDrill();
+        }
         // Start session button
         const startBtn = document.getElementById('startSessionBtn');
         if (startBtn) {
@@ -711,6 +760,7 @@ class PointingPractice {
                 },
                 body: JSON.stringify({
                     practice_type: 'pointing',
+                    drill_type: document.getElementById('pointingDrill').value,
                     distance: distance,
                     sequence_tracking: sequenceTracking
                 })
@@ -733,7 +783,8 @@ class PointingPractice {
     }
     
     async recordShot(outcome) {
-        if (!this.sessionActive) return;
+        if (!this.sessionActive || this.busy || (this.packActive && this.packCompleted >= this.pack.total)) return;
+        this.busy = true;
         
         // Mark only the selected outcome. This avoids inline style resets that could
         // make non-selected buttons appear to own the recording feedback.
@@ -753,7 +804,7 @@ class PointingPractice {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': this.csrfToken
                 },
-                body: JSON.stringify({ outcome, session_id: this.sessionId })
+                body: JSON.stringify({ outcome, session_id: this.sessionId, ...(this.packActive ? {expected_shots: this.packCompleted} : {}) })
             });
             
             const data = await response.json();
@@ -770,12 +821,15 @@ class PointingPractice {
             if (button) {
                 setTimeout(() => button.classList.remove('is-recording'), 400);
             }
+            this.busy = false;
             this.setButtonsEnabled(true);
         }
     }
     
     async undoLastShot() {
-        if (!this.sessionActive) return;
+        if (!this.sessionActive || this.busy) return;
+        this.busy = true;
+        this.setButtonsEnabled(false);
         
         this.showLoading();
         
@@ -804,6 +858,8 @@ class PointingPractice {
             console.error('Undo error:', error);
             this.showError('Network error occurred');
         } finally {
+            this.busy = false;
+            this.setButtonsEnabled(true);
             // Force hide modal with multiple attempts
             setTimeout(() => this.hideLoading(), 100);
             setTimeout(() => this.hideLoading(), 500);
@@ -812,7 +868,7 @@ class PointingPractice {
     }
     
     async endSession() {
-        if (!this.sessionActive) return;
+        if (!this.sessionActive || this.busy) return;
         
         if (!confirm('Are you sure you want to end this practice session?')) {
             return;
@@ -861,6 +917,11 @@ class PointingPractice {
             document.getElementById('farCount').textContent = stats.fars || 0;
         }
         
+        if (this.packActive && data.session_stats) {
+            this.packCompleted = data.session_stats.total_shots;
+            this.packScore = data.session_stats.scenario_score ?? this.packScore;
+            this.renderScenario();
+        }
         // Update shot history
         if (data.recent_shots) {
             this.updateShotHistory(data.recent_shots);
@@ -924,7 +985,7 @@ class PointingPractice {
     
     setButtonsEnabled(enabled, selectedButton = null) {
         document.querySelectorAll('.shot-btn').forEach(btn => {
-            btn.disabled = !enabled;
+            btn.disabled = !enabled || (this.packActive && this.packCompleted >= this.pack.total);
             btn.classList.toggle('is-pending', !enabled && btn !== selectedButton);
             if (enabled) {
                 btn.classList.remove('is-pending');
@@ -955,8 +1016,53 @@ class PointingPractice {
     }
     
     loadSessionData() {
-        // Load initial session data if needed
-        // For now, data is provided by Django template
+        if (this.packActive) this.renderScenario();
+    }
+
+    renderScenario() {
+        const {scenarios, attempts, total, max_score} = this.pack;
+        const n = this.packCompleted;
+        const complete = n >= total;
+        const index = Math.floor(n / attempts);
+        document.getElementById('scenarioScore').textContent = this.packScore + ' / ' + max_score;
+        document.getElementById('scenarioStep').textContent = complete
+            ? total + ' / ' + total
+            : (index + 1) + ' / ' + scenarios.length + ' · ' + (n % attempts + 1) + ' / ' + attempts;
+        const diagram = document.getElementById('scenarioDiagram');
+        diagram.replaceChildren();
+        const title = document.getElementById('scenarioTitle');
+        const desc = document.getElementById('scenarioDescription');
+        const setup = document.getElementById('scenarioSetup');
+        if (complete) {
+            title.textContent = this.isGreek ? 'Ολοκληρώθηκαν τα σενάρια' : 'Scenarios complete';
+            desc.textContent = this.isGreek ? 'Τερμάτισε την προπόνηση ή αναίρεσε την τελευταία προσπάθεια.' : 'End the session or undo the last attempt.';
+            setup.textContent = '';
+            this.setButtonsEnabled(true);
+            return;
+        }
+        const scenario = scenarios[index];
+        title.textContent = this.isGreek ? scenario.label_el : scenario.label;
+        desc.textContent = this.isGreek ? scenario.description_el : scenario.description;
+        setup.textContent = scenario.boules.map(([x,y]) =>
+            (x < 0 ? (this.isGreek ? 'αριστερά ' : 'left ') : (x > 0 ? (this.isGreek ? 'δεξιά ' : 'right ') : '')) +
+            Math.abs(x) + ' cm, ' +
+            (y < 0 ? (this.isGreek ? 'πίσω ' : 'behind ') : (this.isGreek ? 'μπροστά ' : 'in front ')) +
+            Math.abs(y) + ' cm').join(' · ');
+        const ns = 'http://www.w3.org/2000/svg';
+        const circle = (x,y,r,fill,stroke) => {
+            const el = document.createElementNS(ns,'circle');
+            for (const [k,v] of Object.entries({cx:x,cy:y,r,fill,stroke,'stroke-width':0.7})) el.setAttribute(k,v);
+            diagram.append(el);
+        };
+        circle(0,0,10,'none','#438153');
+        for (const [x,y] of scenario.boules) circle(x,y,3.7,'#e5e7eb','#555');
+        circle(0,0,1.5,'#c53030','#922');
+        const marker = document.createElementNS(ns,'path');
+        marker.setAttribute('d','M0 56 V47 M-3 50 L0 47 L3 50');
+        marker.setAttribute('stroke','#2464c5');
+        marker.setAttribute('fill','none');
+        diagram.append(marker);
+        this.setButtonsEnabled(!this.busy);
     }
 }
 

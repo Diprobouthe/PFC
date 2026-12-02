@@ -238,3 +238,164 @@ class PracticeLanguagePresentationTests(SimpleTestCase):
     def test_localized_practice_templates_compile(self):
         for name in ("practice_home", "pointing_practice", "shooting_practice", "session_summary", "session_history"):
             get_template(f"practice/{name}.html")
+
+
+class PointingTacticalPackTests(TestCase):
+    def post(self, view, payload, codename='TACTICAL_TEST'):
+        request = RequestFactory().post('/practice/api/test/', data=json.dumps(payload),
+                                        content_type='application/json')
+        request.session = {}
+        with patch('practice.views.CodenameSessionManager.is_logged_in', return_value=True), \
+             patch('practice.views.CodenameSessionManager.get_logged_in_codename', return_value=codename):
+            return view(request)
+
+    def start_pack(self):
+        from practice.views import start_session
+        response = self.post(start_session, {'practice_type': 'pointing', 'distance': '8m',
+                                            'drill_type': 'pointing_tactical', 'sequence_tracking': False})
+        self.assertEqual(response.status_code, 200, response.content)
+        session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
+        self.assertEqual(session.drill_type, 'pointing_tactical')
+        self.assertTrue(session.sequence_tracking)
+        return session
+
+    def test_pack_configuration(self):
+        from practice.pointing_scenarios import (SCENARIOS, TOTAL_ATTEMPTS, MAX_SCORE,
+                                               POINTS, scenario_for_attempt)
+        self.assertEqual(len(SCENARIOS), 5)
+        self.assertEqual(TOTAL_ATTEMPTS, 15)
+        self.assertEqual(MAX_SCORE, 75)
+        self.assertEqual(POINTS, {'perfect': 5, 'good': 3, 'fair': 1, 'far': 0})
+        self.assertEqual([scenario_for_attempt(n) for n in range(15)], [n for n in range(1, 6) for _ in range(3)])
+        self.assertIsNone(scenario_for_attempt(15))
+
+    def test_pack_records_full_order_and_rejects_sixteenth_attempt(self):
+        from practice.views import record_shot
+        from practice.pointing_scenarios import pack_breakdown
+        session = self.start_pack()
+        for i in range(15):
+            response = self.post(record_shot, {'session_id': str(session.pk),
+                                             'expected_shots': i, 'outcome': 'perfect'})
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], (i+1)*5)
+        shots = list(session.shots.order_by('sequence_number'))
+        self.assertEqual([s.atelier for s in shots], [n for n in range(1, 6) for _ in range(3)])
+        self.assertTrue(all(s.shot_distance == '8m' for s in shots))
+        self.assertEqual([row['score'] for row in pack_breakdown(shots)], [15]*5)
+        self.assertEqual(self.post(record_shot, {'session_id': str(session.pk),
+                         'expected_shots': 15, 'outcome': 'perfect'}).status_code, 409)
+        session.refresh_from_db()
+        self.assertEqual(session.total_shots, 15)
+        self.assertEqual(session.hit_percentage, 100.0)
+
+    def test_undo_reopens_previous_scenario_and_score(self):
+        from practice.views import record_shot, undo_last_shot
+        session = self.start_pack()
+        for i, outcome in enumerate(('perfect', 'good', 'fair', 'far', 'perfect')):
+            response = self.post(record_shot, {'session_id': str(session.pk),
+                                'expected_shots': i, 'outcome': outcome})
+            self.assertEqual(response.status_code, 200, response.content)
+        # Undo three times, crossing the boundary back into scenario 1.
+        for expected, score in ((4, 9), (3, 9), (2, 8)):
+            response = self.post(undo_last_shot, {'session_id': str(session.pk)})
+            self.assertEqual(response.status_code, 200, response.content)
+            stats = json.loads(response.content)['session_stats']
+            self.assertEqual(stats['total_shots'], expected)
+            self.assertEqual(stats['scenario_score'], score)
+        response = self.post(record_shot, {'session_id': str(session.pk),
+                              'expected_shots': 2, 'outcome': 'good'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(session.shots.last().atelier, 1)
+        self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], 11)
+
+    def test_reject_stale_wrong_type_and_other_player_attempts(self):
+        from practice.views import record_shot
+        session = self.start_pack()
+        payload = {'session_id': str(session.pk), 'expected_shots': 0, 'outcome': 'hit'}
+        self.assertEqual(self.post(record_shot, payload).status_code, 400)
+        payload['outcome'] = 'perfect'
+        self.assertEqual(self.post(record_shot, payload, codename='OTHER').status_code, 409)
+        self.assertEqual(self.post(record_shot, payload).status_code, 200)
+        self.assertEqual(self.post(record_shot, payload).status_code, 409)
+        self.assertEqual(session.shots.count(), 1)
+
+    def test_open_pointing_unchanged_and_pack_requires_measured_distance(self):
+        from practice.views import start_session, record_shot
+        payload = {'practice_type': 'pointing', 'distance': 'ing', 'drill_type': 'pointing_tactical'}
+        self.assertEqual(self.post(start_session, payload).status_code, 400)
+        payload['drill_type'] = ''
+        response = self.post(start_session, payload)
+        self.assertEqual(response.status_code, 200, response.content)
+        session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
+        self.assertEqual(session.drill_type, '')
+        response = self.post(record_shot, {'session_id': str(session.pk), 'outcome': 'good'})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(session.shots.last().atelier)
+        self.assertNotIn('scenario_score', json.loads(response.content)['session_stats'])
+
+    def test_shooting_cannot_activate_pointing_pack(self):
+        from practice.views import start_session
+        response = self.post(start_session, {'practice_type': 'shooting', 'distance': '7m',
+                                            'drill_type': 'pointing_tactical'})
+        self.assertEqual(response.status_code, 200, response.content)
+        session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
+        self.assertEqual(session.drill_type, '')
+
+
+class GuidedShootingBudgetTests(TestCase):
+    def post(self, view, payload, codename):
+        request = RequestFactory().post('/practice/api/test/', data=json.dumps(payload),
+                                        content_type='application/json')
+        request.session = {}
+        with patch('practice.views.CodenameSessionManager.is_logged_in', return_value=True), \
+             patch('practice.views.CodenameSessionManager.get_logged_in_codename', return_value=codename):
+            return view(request)
+
+    def test_three_boule_modes_record_fifteen_and_reject_sixteenth(self):
+        from practice.views import record_shot, undo_last_shot
+        from practice.guided_limits import THREE_BOULE_DRILLS, total_attempts, max_score
+        for drill in sorted(THREE_BOULE_DRILLS):
+            with self.subTest(drill=drill):
+                codename = 'BUDGET_' + drill
+                session = PracticeSession.objects.create(player_codename=codename,
+                    practice_type='shooting', drill_type=drill)
+                self.assertEqual(total_attempts(drill), 15)
+                self.assertEqual(max_score(drill), 75)
+                payload = {'session_id': str(session.pk), 'shot_distance': '7m',
+                           'outcome': 'tdp_carreau'}
+                wrong = {**payload, 'atelier': 2, 'expected_shots': 0}
+                self.assertEqual(self.post(record_shot, wrong, codename).status_code, 409)
+                for i in range(15):
+                    outcome = 'tdp_jack_reussi' if drill == 'tactical' and i >= 12 else 'tdp_carreau'
+                    data = {**payload, 'atelier': i // 3 + 1, 'expected_shots': i, 'outcome': outcome}
+                    response = self.post(record_shot, data, codename)
+                    self.assertEqual(response.status_code, 200, response.content)
+                    self.assertEqual(json.loads(response.content)['session_stats']['tdp_score'], (i+1)*5)
+                session.refresh_from_db()
+                self.assertEqual(session.total_shots, 15)
+                self.assertEqual(session.tdp_score, 75)
+                self.assertEqual(list(session.shots.values_list('atelier', flat=True)), [n for n in range(1,6) for _ in range(3)])
+                self.assertEqual(self.post(record_shot, {**payload, 'atelier': 5, 'expected_shots': 15}, codename).status_code, 409)
+                self.assertEqual(self.post(undo_last_shot, {'session_id': str(session.pk)}, codename).status_code, 200)
+                response = self.post(record_shot, {**payload, 'atelier': 5, 'expected_shots': 14, 'outcome': outcome}, codename)
+                self.assertEqual(response.status_code, 200, response.content)
+
+    def test_official_tdp_remains_twenty_shots(self):
+        from practice.views import record_shot
+        from practice.guided_limits import total_attempts, max_score
+        session = PracticeSession.objects.create(player_codename='BUDGET_TDP',
+            practice_type='shooting', drill_type='tir_de_precision')
+        self.assertEqual(total_attempts(session.drill_type), 20)
+        self.assertEqual(max_score(session.drill_type), 100)
+        for i in range(20):
+            outcome = 'tdp_jack_reussi' if i >= 16 else 'tdp_carreau'
+            response = self.post(record_shot, {'session_id': str(session.pk),
+                'atelier': i // 4 + 1, 'shot_distance': '7m', 'outcome': outcome}, 'BUDGET_TDP')
+            self.assertEqual(response.status_code, 200, response.content)
+        session.refresh_from_db()
+        self.assertEqual(session.total_shots, 20)
+        self.assertEqual(session.tdp_score, 100)
+
+    def test_guided_templates_compile(self):
+        get_template('practice/shooting_practice.html')
+        get_template('practice/session_summary.html')
