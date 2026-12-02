@@ -14,7 +14,7 @@ from pfc_core.pdf_reporting import header, heading, page_footer, table, text
 from practice.utils import calculate_session_summary
 
 
-GUIDED_DRILLS = {'tir_de_precision', 'tactical', 'sequence', 'hidden_target'}
+from practice.guided_limits import GUIDED_DRILLS, max_score
 
 
 def _shot_label(shot):
@@ -73,7 +73,7 @@ def render_practice_summary_pdf(session):
     if session.drill_type in GUIDED_DRILLS:
         rows = [
             ['Metric', 'Value'],
-            ['Score', f'{session.tdp_score} / 100'],
+            ['Score', f'{session.tdp_score} / {max_score(session.drill_type)}'],
             ['Shots', str(session.total_shots)],
         ]
     else:
