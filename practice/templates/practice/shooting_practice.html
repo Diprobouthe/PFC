@@ -2525,8 +2525,6 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
             allShots.push({
                 sequence_number: data.shot_number ?? allShots.length + 1,
                 outcome: mapped.outcome,
-                session_id: '{{ active_session.id }}',
-                expected_shots: allShots.length,
                 atelier: atelierNum,
                 shot_distance: selectedDist,
                 tdp_points: mapped.pts,
@@ -2814,8 +2812,6 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
             allShots.push({
                 sequence_number: data.shot_number ?? allShots.length + 1,
                 outcome: mapped.outcome,
-                session_id: '{{ active_session.id }}',
-                expected_shots: allShots.length,
                 atelier: atelierNum,
                 shot_distance: selectedDist,
                 tdp_points: mapped.pts,
