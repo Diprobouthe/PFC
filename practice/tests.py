@@ -263,29 +263,29 @@ class PointingTacticalPackTests(TestCase):
         from practice.pointing_scenarios import (SCENARIOS, TOTAL_ATTEMPTS, MAX_SCORE,
                                                POINTS, scenario_for_attempt)
         self.assertEqual(len(SCENARIOS), 5)
-        self.assertEqual(TOTAL_ATTEMPTS, 20)
-        self.assertEqual(MAX_SCORE, 100)
+        self.assertEqual(TOTAL_ATTEMPTS, 15)
+        self.assertEqual(MAX_SCORE, 75)
         self.assertEqual(POINTS, {'perfect': 5, 'good': 3, 'fair': 1, 'far': 0})
-        self.assertEqual([scenario_for_attempt(n) for n in range(20)], [n for n in range(1, 6) for _ in range(4)])
-        self.assertIsNone(scenario_for_attempt(20))
+        self.assertEqual([scenario_for_attempt(n) for n in range(15)], [n for n in range(1, 6) for _ in range(3)])
+        self.assertIsNone(scenario_for_attempt(15))
 
-    def test_pack_records_full_order_and_rejects_twenty_first_attempt(self):
+    def test_pack_records_full_order_and_rejects_sixteenth_attempt(self):
         from practice.views import record_shot
         from practice.pointing_scenarios import pack_breakdown
         session = self.start_pack()
-        for i in range(20):
+        for i in range(15):
             response = self.post(record_shot, {'session_id': str(session.pk),
                                              'expected_shots': i, 'outcome': 'perfect'})
             self.assertEqual(response.status_code, 200, response.content)
             self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], (i+1)*5)
         shots = list(session.shots.order_by('sequence_number'))
-        self.assertEqual([s.atelier for s in shots], [n for n in range(1, 6) for _ in range(4)])
+        self.assertEqual([s.atelier for s in shots], [n for n in range(1, 6) for _ in range(3)])
         self.assertTrue(all(s.shot_distance == '8m' for s in shots))
-        self.assertEqual([row['score'] for row in pack_breakdown(shots)], [20]*5)
+        self.assertEqual([row['score'] for row in pack_breakdown(shots)], [15]*5)
         self.assertEqual(self.post(record_shot, {'session_id': str(session.pk),
-                         'expected_shots': 20, 'outcome': 'perfect'}).status_code, 409)
+                         'expected_shots': 15, 'outcome': 'perfect'}).status_code, 409)
         session.refresh_from_db()
-        self.assertEqual(session.total_shots, 20)
+        self.assertEqual(session.total_shots, 15)
         self.assertEqual(session.hit_percentage, 100.0)
 
     def test_undo_reopens_previous_scenario_and_score(self):
@@ -295,18 +295,18 @@ class PointingTacticalPackTests(TestCase):
             response = self.post(record_shot, {'session_id': str(session.pk),
                                 'expected_shots': i, 'outcome': outcome})
             self.assertEqual(response.status_code, 200, response.content)
-        # Undo twice, crossing the boundary back into scenario 1.
-        for expected, score in ((4, 9), (3, 9)):
+        # Undo three times, crossing the boundary back into scenario 1.
+        for expected, score in ((4, 9), (3, 9), (2, 8)):
             response = self.post(undo_last_shot, {'session_id': str(session.pk)})
             self.assertEqual(response.status_code, 200, response.content)
             stats = json.loads(response.content)['session_stats']
             self.assertEqual(stats['total_shots'], expected)
             self.assertEqual(stats['scenario_score'], score)
         response = self.post(record_shot, {'session_id': str(session.pk),
-                              'expected_shots': 3, 'outcome': 'good'})
+                              'expected_shots': 2, 'outcome': 'good'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(session.shots.last().atelier, 1)
-        self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], 12)
+        self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], 11)
 
     def test_reject_stale_wrong_type_and_other_player_attempts(self):
         from practice.views import record_shot
