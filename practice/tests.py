@@ -238,3 +238,105 @@ class PracticeLanguagePresentationTests(SimpleTestCase):
     def test_localized_practice_templates_compile(self):
         for name in ("practice_home", "pointing_practice", "shooting_practice", "session_summary", "session_history"):
             get_template(f"practice/{name}.html")
+
+
+class PointingTacticalPackTests(TestCase):
+    def post(self, view, payload, codename='TACTICAL_TEST'):
+        request = RequestFactory().post('/practice/api/test/', data=json.dumps(payload),
+                                        content_type='application/json')
+        request.session = {}
+        with patch('practice.views.CodenameSessionManager.is_logged_in', return_value=True), \
+             patch('practice.views.CodenameSessionManager.get_logged_in_codename', return_value=codename):
+            return view(request)
+
+    def start_pack(self):
+        from practice.views import start_session
+        response = self.post(start_session, {'practice_type': 'pointing', 'distance': '8m',
+                                            'drill_type': 'pointing_tactical', 'sequence_tracking': False})
+        self.assertEqual(response.status_code, 200, response.content)
+        session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
+        self.assertEqual(session.drill_type, 'pointing_tactical')
+        self.assertTrue(session.sequence_tracking)
+        return session
+
+    def test_pack_configuration(self):
+        from practice.pointing_scenarios import (SCENARIOS, TOTAL_ATTEMPTS, MAX_SCORE,
+                                               POINTS, scenario_for_attempt)
+        self.assertEqual(len(SCENARIOS), 5)
+        self.assertEqual(TOTAL_ATTEMPTS, 20)
+        self.assertEqual(MAX_SCORE, 100)
+        self.assertEqual(POINTS, {'perfect': 5, 'good': 3, 'fair': 1, 'far': 0})
+        self.assertEqual([scenario_for_attempt(n) for n in range(20)], [n for n in range(1, 6) for _ in range(4)])
+        self.assertIsNone(scenario_for_attempt(20))
+
+    def test_pack_records_full_order_and_rejects_twenty_first_attempt(self):
+        from practice.views import record_shot
+        from practice.pointing_scenarios import pack_breakdown
+        session = self.start_pack()
+        for i in range(20):
+            response = self.post(record_shot, {'session_id': str(session.pk),
+                                             'expected_shots': i, 'outcome': 'perfect'})
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], (i+1)*5)
+        shots = list(session.shots.order_by('sequence_number'))
+        self.assertEqual([s.atelier for s in shots], [n for n in range(1, 6) for _ in range(4)])
+        self.assertTrue(all(s.shot_distance == '8m' for s in shots))
+        self.assertEqual([row['score'] for row in pack_breakdown(shots)], [20]*5)
+        self.assertEqual(self.post(record_shot, {'session_id': str(session.pk),
+                         'expected_shots': 20, 'outcome': 'perfect'}).status_code, 409)
+        session.refresh_from_db()
+        self.assertEqual(session.total_shots, 20)
+        self.assertEqual(session.hit_percentage, 100.0)
+
+    def test_undo_reopens_previous_scenario_and_score(self):
+        from practice.views import record_shot, undo_last_shot
+        session = self.start_pack()
+        for i, outcome in enumerate(('perfect', 'good', 'fair', 'far', 'perfect')):
+            response = self.post(record_shot, {'session_id': str(session.pk),
+                                'expected_shots': i, 'outcome': outcome})
+            self.assertEqual(response.status_code, 200, response.content)
+        # Undo twice, crossing the boundary back into scenario 1.
+        for expected, score in ((4, 9), (3, 9)):
+            response = self.post(undo_last_shot, {'session_id': str(session.pk)})
+            self.assertEqual(response.status_code, 200, response.content)
+            stats = json.loads(response.content)['session_stats']
+            self.assertEqual(stats['total_shots'], expected)
+            self.assertEqual(stats['scenario_score'], score)
+        response = self.post(record_shot, {'session_id': str(session.pk),
+                              'expected_shots': 3, 'outcome': 'good'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(session.shots.last().atelier, 1)
+        self.assertEqual(json.loads(response.content)['session_stats']['scenario_score'], 12)
+
+    def test_reject_stale_wrong_type_and_other_player_attempts(self):
+        from practice.views import record_shot
+        session = self.start_pack()
+        payload = {'session_id': str(session.pk), 'expected_shots': 0, 'outcome': 'hit'}
+        self.assertEqual(self.post(record_shot, payload).status_code, 400)
+        payload['outcome'] = 'perfect'
+        self.assertEqual(self.post(record_shot, payload, codename='OTHER').status_code, 409)
+        self.assertEqual(self.post(record_shot, payload).status_code, 200)
+        self.assertEqual(self.post(record_shot, payload).status_code, 409)
+        self.assertEqual(session.shots.count(), 1)
+
+    def test_open_pointing_unchanged_and_pack_requires_measured_distance(self):
+        from practice.views import start_session, record_shot
+        payload = {'practice_type': 'pointing', 'distance': 'ing', 'drill_type': 'pointing_tactical'}
+        self.assertEqual(self.post(start_session, payload).status_code, 400)
+        payload['drill_type'] = ''
+        response = self.post(start_session, payload)
+        self.assertEqual(response.status_code, 200, response.content)
+        session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
+        self.assertEqual(session.drill_type, '')
+        response = self.post(record_shot, {'session_id': str(session.pk), 'outcome': 'good'})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(session.shots.last().atelier)
+        self.assertNotIn('scenario_score', json.loads(response.content)['session_stats'])
+
+    def test_shooting_cannot_activate_pointing_pack(self):
+        from practice.views import start_session
+        response = self.post(start_session, {'practice_type': 'shooting', 'distance': '7m',
+                                            'drill_type': 'pointing_tactical'})
+        self.assertEqual(response.status_code, 200, response.content)
+        session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
+        self.assertEqual(session.drill_type, '')
