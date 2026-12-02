@@ -1,7 +1,7 @@
 """
 Hidden Target — Scenario Pack 1
 ================================
-5 ateliers × 4 shots = 20 shots, max 100 pts.
+5 ateliers × 3 shots = 15 shots, max 75 pts.
 
 Each atelier presents a boule cluster where the target boule (orange)
 is partially or fully hidden behind obstacle boules (grey).
