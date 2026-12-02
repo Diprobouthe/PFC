@@ -23,6 +23,10 @@ from .models import (
 )
 from .utils import calculate_session_summary, get_player_progress_summary
 from . import pointing_scenarios, guided_limits
+from .venue import practice_participants, resolve_practice_venue, register_practice_presence
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -314,20 +318,6 @@ def shooting_practice(request):
         is_active=False
     ).select_related('court_complex').order_by('-started_at')[:3]
 
-    # Court complexes for the selector — default Pedion tou Areos first
-    from courts.models import CourtComplex
-    court_complexes = list(CourtComplex.objects.all().order_by('name'))
-    # Move "Pedion" to the front if it exists
-    pedion = None
-    others = []
-    for cc in court_complexes:
-        if 'areos' in cc.name.lower() or 'πεδίο' in cc.name.lower() or 'pedion' in cc.name.lower():
-            pedion = cc
-        else:
-            others.append(cc)
-    if pedion:
-        court_complexes = [pedion] + others
-
     # Build TdP atelier info for the template
     tdp_ateliers = Shot.TDP_ATELIERS
     tdp_distances = Shot.TDP_DISTANCES
@@ -387,7 +377,6 @@ def shooting_practice(request):
         'delegated_practice_name': delegated_name,
         'active_session': active_session,
         'recent_sessions': recent_sessions,
-        'court_complexes': court_complexes,
         'guided_attempts': guided_limits.attempts_per_atelier(active_session.drill_type) if active_session else 3,
         'guided_total': guided_limits.total_attempts(active_session.drill_type) if active_session else 15,
         'guided_max_score': guided_limits.max_score(active_session.drill_type) if active_session else 75,
@@ -465,13 +454,12 @@ def start_session(request):
         distance = data.get('distance', '7m')
         sequence_tracking = data.get('sequence_tracking', True)
         drill_type = data.get('drill_type', '')
-        court_complex_id = data.get('court_complex_id', None)
     except Exception:
+        data = {}
         practice_type = 'shooting'
         distance = '7m'
         sequence_tracking = True
         drill_type = ''
-        court_complex_id = None
 
     if practice_type not in ['shooting', 'pointing']:
         return JsonResponse({'error': 'Invalid practice type'}, status=400)
@@ -513,15 +501,6 @@ def start_session(request):
     if drill_type in ('tir_de_precision', 'tactical', 'sequence', 'hidden_target'):
         sequence_tracking = True
 
-    # Resolve court complex
-    court_complex_obj = None
-    if court_complex_id:
-        try:
-            from courts.models import CourtComplex
-            court_complex_obj = CourtComplex.objects.get(id=court_complex_id)
-        except Exception:
-            court_complex_obj = None
-
     existing_session = PracticeSession.objects.filter(
         player_codename=codename,
         practice_type=practice_type,
@@ -534,6 +513,18 @@ def start_session(request):
             'session_id': str(existing_session.id)
         }, status=400)
 
+    # Resolve once at start; a location failure must never prevent practice.
+    operator = CodenameSessionManager.get_logged_in_codename(request)
+    participants = practice_participants(request, codename, operator)
+    try:
+        court_complex_obj, location_status, candidates, verification = resolve_practice_venue(participants, data)
+    except Exception:
+        logger.exception('Could not resolve Practice location')
+        court_complex_obj, location_status, candidates, verification = None, 'unknown', [], ''
+    if location_status in ('location_required', 'ambiguous'):
+        return JsonResponse({'success': False, 'location_status': location_status,
+                             'venues': candidates})
+
     try:
         with transaction.atomic():
             session = PracticeSession.objects.create(
@@ -545,8 +536,12 @@ def start_session(request):
                 court_complex=court_complex_obj,
             )
 
+        if location_status == 'physical':
+            register_practice_presence(court_complex_obj, participants, verification)
+
         response = {
             'success': True,
+            'location_status': location_status,
             'session_id': str(session.id),
             'message': 'Practice session started!',
             'drill_type': session.drill_type,
