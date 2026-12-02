@@ -630,20 +630,6 @@
             </div>
             <div class="card-body">
 
-                <!-- Court Complex -->
-                <div class="mb-3">
-                    <div class="court-selector-label">
-                        <i class="fas fa-map-marker-alt text-danger"></i>{% if UI_LANGUAGE == 'el' %}Εγκαταστάσεις{% else %}Court Complex{% endif %}
-                    </div>
-                    <select id="courtComplex" class="form-select form-select-lg">
-                        <option value="">{% if UI_LANGUAGE == 'el' %}-- Χωρίς συγκεκριμένο γήπεδο --{% else %}-- No specific court --{% endif %}</option>
-                        {% for cc in court_complexes %}
-                            <option value="{{ cc.id }}" {% if forloop.first and court_complexes %}selected{% endif %}>{{ cc.name }}</option>
-                        {% endfor %}
-                    </select>
-                    <div class="court-selector-note">{% if UI_LANGUAGE == 'el' %}Πού προπονείσαι σήμερα;{% else %}Where are you practicing today?{% endif %}</div>
-                </div>
-
                 <!-- Drill Type -->
                 <div class="mb-3">
                     <label for="drillType" class="form-label fw-bold">
@@ -1522,6 +1508,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% include 'practice/_venue_start.html' %}
 
 <script>
 window.QR_RESOLVE_URL = "{% url 'qr_resolve_match' %}";
@@ -1640,16 +1627,14 @@ if (startBtn) {
         const drillType = document.getElementById('drillType')?.value || '';
         const distance  = document.getElementById('sessionDistance')?.value || '7m';
         const seq       = document.getElementById('sequenceTracking')?.checked ?? true;
-        const courtId   = document.getElementById('courtComplex')?.value || '';
 
         startBtn.disabled = true;
         startBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Starting…';
         try {
-            const data = await postJSON('{% url "practice:start_session" %}', {
+            const data = await startPracticeWithVenue(body => postJSON('{% url "practice:start_session" %}', body), {
                 practice_type: 'shooting',
                 distance, sequence_tracking: seq,
                 drill_type: drillType,
-                court_complex_id: courtId || null,
             });
             if (data.success) {
                 window.location.reload();
