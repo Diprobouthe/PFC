@@ -1,0 +1,47 @@
+name: Pointing tactical regression
+
+on:
+  push:
+    branches:
+      - pointing-tactical-pack
+  pull_request:
+    paths:
+      - 'practice/**'
+      - '.github/workflows/pointing-tactical-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pointing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_pointing_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfc_pointing_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_pointing_ci
+      SECRET_KEY: isolated-pointing-ci-not-production
+      DEBUG: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test practice.tests.PointingTacticalPackTests practice.tests.PointingFairSemanticsTests practice.tests.PracticeTemplatePresentationTests practice.test_history_progress practice.test_history_mobile --verbosity 2
