@@ -473,7 +473,7 @@
                                 <option value="">{% if UI_LANGUAGE == 'el' %}Ελεύθερο πλασέ{% else %}Open Pointing{% endif %}</option>
                                 <option value="pointing_tactical">{% if UI_LANGUAGE == 'el' %}Τακτικά σενάρια{% else %}Tactical Scenarios{% endif %}</option>
                             </select>
-                            <div id="pointingPackIntro" class="form-text" hidden>{% if UI_LANGUAGE == 'el' %}5 σενάρια, 4 ανεξάρτητες προσπάθειες ανά σενάριο. Επαναφορά της διάταξης μετά από κάθε βολή.{% else %}5 scenarios, 4 independent attempts each. Reset the layout after every throw.{% endif %}</div>
+                            <div id="pointingPackIntro" class="form-text" hidden>{% if UI_LANGUAGE == 'el' %}{{ pointing_pack.scenarios|length }} σενάρια, {{ pointing_pack.attempts }} ανεξάρτητες προσπάθειες ανά σενάριο. Επαναφορά της διάταξης μετά από κάθε βολή.{% else %}{{ pointing_pack.scenarios|length }} scenarios, {{ pointing_pack.attempts }} independent attempts each. Reset the layout after every throw.{% endif %}</div>
                         </div>
                         <!-- Distance Selection -->
                         <div class="mb-3">
@@ -555,6 +555,7 @@
                         </div>
                     </div>
                 </section>
+                    <div class="small text-center text-muted mb-2">{% if UI_LANGUAGE == 'el' %}Τέλειο{% else %}Perfect{% endif %} {{ pointing_pack.points.perfect }} · {% if UI_LANGUAGE == 'el' %}Καλό{% else %}Good{% endif %} {{ pointing_pack.points.good }} · {% if UI_LANGUAGE == 'el' %}Μέτριο{% else %}Fair{% endif %} {{ pointing_pack.points.fair }} · {% if UI_LANGUAGE == 'el' %}Μακρινό{% else %}Far{% endif %} {{ pointing_pack.points.far }}</div>
                 {% endif %}
                 <!-- Four preserved Pointing outcomes, presented as a compact touch grid -->
                 <div class="pointing-outcome-grid" aria-label="Pointing outcomes">
@@ -635,6 +636,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% get_current_language as UI_LANGUAGE %}
 {{ pointing_pack|json_script:"pointing-pack-data" }}
 <script>
 window.QR_RESOLVE_URL = "{% url 'qr_resolve_match' %}";
