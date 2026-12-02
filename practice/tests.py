@@ -340,3 +340,62 @@ class PointingTacticalPackTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         session = PracticeSession.objects.get(pk=json.loads(response.content)['session_id'])
         self.assertEqual(session.drill_type, '')
+
+
+class GuidedShootingBudgetTests(TestCase):
+    def post(self, view, payload, codename):
+        request = RequestFactory().post('/practice/api/test/', data=json.dumps(payload),
+                                        content_type='application/json')
+        request.session = {}
+        with patch('practice.views.CodenameSessionManager.is_logged_in', return_value=True), \
+             patch('practice.views.CodenameSessionManager.get_logged_in_codename', return_value=codename):
+            return view(request)
+
+    def test_three_boule_modes_record_fifteen_and_reject_sixteenth(self):
+        from practice.views import record_shot, undo_last_shot
+        from practice.guided_limits import THREE_BOULE_DRILLS, total_attempts, max_score
+        for drill in sorted(THREE_BOULE_DRILLS):
+            with self.subTest(drill=drill):
+                codename = 'BUDGET_' + drill
+                session = PracticeSession.objects.create(player_codename=codename,
+                    practice_type='shooting', drill_type=drill)
+                self.assertEqual(total_attempts(drill), 15)
+                self.assertEqual(max_score(drill), 75)
+                payload = {'session_id': str(session.pk), 'shot_distance': '7m',
+                           'outcome': 'tdp_carreau'}
+                wrong = {**payload, 'atelier': 2, 'expected_shots': 0}
+                self.assertEqual(self.post(record_shot, wrong, codename).status_code, 409)
+                for i in range(15):
+                    outcome = 'tdp_jack_reussi' if drill == 'tactical' and i >= 12 else 'tdp_carreau'
+                    data = {**payload, 'atelier': i // 3 + 1, 'expected_shots': i, 'outcome': outcome}
+                    response = self.post(record_shot, data, codename)
+                    self.assertEqual(response.status_code, 200, response.content)
+                    self.assertEqual(json.loads(response.content)['session_stats']['tdp_score'], (i+1)*5)
+                session.refresh_from_db()
+                self.assertEqual(session.total_shots, 15)
+                self.assertEqual(session.tdp_score, 75)
+                self.assertEqual(list(session.shots.values_list('atelier', flat=True)), [n for n in range(1,6) for _ in range(3)])
+                self.assertEqual(self.post(record_shot, {**payload, 'atelier': 5, 'expected_shots': 15}, codename).status_code, 409)
+                self.assertEqual(self.post(undo_last_shot, {'session_id': str(session.pk)}, codename).status_code, 200)
+                response = self.post(record_shot, {**payload, 'atelier': 5, 'expected_shots': 14, 'outcome': outcome}, codename)
+                self.assertEqual(response.status_code, 200, response.content)
+
+    def test_official_tdp_remains_twenty_shots(self):
+        from practice.views import record_shot
+        from practice.guided_limits import total_attempts, max_score
+        session = PracticeSession.objects.create(player_codename='BUDGET_TDP',
+            practice_type='shooting', drill_type='tir_de_precision')
+        self.assertEqual(total_attempts(session.drill_type), 20)
+        self.assertEqual(max_score(session.drill_type), 100)
+        for i in range(20):
+            outcome = 'tdp_jack_reussi' if i >= 16 else 'tdp_carreau'
+            response = self.post(record_shot, {'session_id': str(session.pk),
+                'atelier': i // 4 + 1, 'shot_distance': '7m', 'outcome': outcome}, 'BUDGET_TDP')
+            self.assertEqual(response.status_code, 200, response.content)
+        session.refresh_from_db()
+        self.assertEqual(session.total_shots, 20)
+        self.assertEqual(session.tdp_score, 100)
+
+    def test_guided_templates_compile(self):
+        get_template('practice/shooting_practice.html')
+        get_template('practice/session_summary.html')
