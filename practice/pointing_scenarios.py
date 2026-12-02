@@ -6,7 +6,7 @@ The diagrams are plan views, not ball trajectories.
 """
 
 PACK_ID = 'pointing_tactical'
-ATTEMPTS_PER_SCENARIO = 4
+ATTEMPTS_PER_SCENARIO = 3
 POINTS = {'perfect': 5, 'good': 3, 'fair': 1, 'far': 0}
 
 # Five starting layouts, keeping the same target and existing pointing outcomes.
