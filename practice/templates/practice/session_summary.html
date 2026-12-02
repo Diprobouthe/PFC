@@ -374,6 +374,23 @@
             </div>
         </header>
 
+        {% if pointing_pack_breakdown %}
+        <section class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>{% if UI_LANGUAGE == 'el' %}Τακτικά σενάρια πλασέ{% else %}Pointing Tactical Scenarios{% endif %}</strong>
+                <strong>{{ pointing_pack_score }} / {{ pointing_pack_max_score }}</strong>
+            </div>
+            <div class="card-body">
+                {% for row in pointing_pack_breakdown %}
+                <div class="d-flex justify-content-between gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                    <span>{{ row.scenario.number }}. {% if UI_LANGUAGE == 'el' %}{{ row.scenario.label_el }}{% else %}{{ row.scenario.label }}{% endif %}<small class="d-block text-muted">{{ row.attempts }} {% if UI_LANGUAGE == 'el' %}προσπάθειες{% else %}attempts{% endif %}</small></span>
+                    <strong>{{ row.score }} / {{ row.max_score }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
         {% if session.drill_type == 'tir_de_precision' or session.drill_type == 'tactical' or session.drill_type == 'sequence' or session.drill_type == 'hidden_target' %}
         <!-- =====================================================
              TIR DE PRÉCISION / TACTICAL SUMMARY
