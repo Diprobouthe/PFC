@@ -702,7 +702,7 @@
 
                 <!-- Tactical info box -->
                 <div id="tacticalInfoBox" class="d-none" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:0.5rem;padding:0.75rem;">
-                    <div class="fw-bold mb-1" style="color:#065f46;font-size:0.9rem;"><i class="fas fa-chess me-1"></i>Tactical Situations &mdash; 5 scenarios &bull; 20 shots &bull; max 100 pts</div>
+                    <div class="fw-bold mb-1" style="color:#065f46;font-size:0.9rem;"><i class="fas fa-chess me-1"></i>Tactical Situations &mdash; 5 scenarios &bull; 15 shots &bull; max 75 pts</div>
                     <div style="font-size:0.8rem;color:#374151;">
                         Real match situations. You play for the <strong>&#9679; Black team</strong>.
                         Each scenario shows a tactical position &mdash; read the objective and shoot.
@@ -711,7 +711,7 @@
 
                 <!-- Sequence Drill info box -->
                 <div id="sequenceInfoBox" class="d-none" style="background:#fffbeb;border:1px solid #fde68a;border-radius:0.5rem;padding:0.75rem;">
-                    <div class="fw-bold mb-1" style="color:#92400e;font-size:0.9rem;"><i class="fas fa-list-ol me-1"></i>Sequence Drill &mdash; 5 ateliers &bull; 20 shots &bull; max 100 pts</div>
+                    <div class="fw-bold mb-1" style="color:#92400e;font-size:0.9rem;"><i class="fas fa-list-ol me-1"></i>Sequence Drill &mdash; 5 ateliers &bull; 15 shots &bull; max 75 pts</div>
                     <div style="font-size:0.8rem;color:#374151;">
                         Follow the visual guide &mdash; arrows, numbered targets, and directional cues
                         tell you <strong>which boule to hit</strong> and <strong>in what order</strong>.
@@ -720,7 +720,7 @@
 
                 <!-- Hidden Target info box -->
                 <div id="hiddenTargetInfoBox" class="d-none" style="background:#f5f3ff;border:1px solid #c4b5fd;border-radius:0.5rem;padding:0.75rem;">
-                    <div class="fw-bold mb-1" style="color:#5b21b6;font-size:0.9rem;"><i class="fas fa-eye-slash me-1"></i>Hidden Target &mdash; 5 ateliers &bull; 20 shots &bull; max 100 pts</div>
+                    <div class="fw-bold mb-1" style="color:#5b21b6;font-size:0.9rem;"><i class="fas fa-eye-slash me-1"></i>Hidden Target &mdash; 5 ateliers &bull; 15 shots &bull; max 75 pts</div>
                     <div style="font-size:0.8rem;color:#374151;">
                         The <strong>orange target boule</strong> is hidden behind obstacles.
                         Identify the angle, read the diagram, and shoot through the cluster.
@@ -817,7 +817,7 @@
                         <div class="tdp-overall-bar-inner" id="tdpOverallBar" style="width:0%;background:linear-gradient(90deg,#6d28d9,#a78bfa);"></div>
                     </div>
                     <span class="tdp-overall-pct" id="tdpOverallPct" style="color:#5b21b6;">0%</span>
-                    <span class="tdp-overall-shots" id="tdpOverallShots">0 / 20 shots</span>
+                    <span class="tdp-overall-shots" id="tdpOverallShots">0 / {{ guided_total }} shots</span>
                 </div>
             </div>
 
@@ -826,7 +826,7 @@
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore" style="color:#6d28d9;">{{ active_session.tdp_score }}</div>
-                    <div class="tdp-stat-sub">/100 pts</div>
+                    <div class="tdp-stat-sub">/{{ guided_max_score }} pts</div>
                 </div>
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
@@ -838,7 +838,7 @@
                 </div>
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
-                    <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
+                    <div class="tdp-stat-val" id="tdpStatShot">1 of {{ guided_attempts }}</div>
                 </div>
             </div>
 
@@ -966,7 +966,7 @@
                         <div class="tdp-overall-bar-inner" id="tdpOverallBar" style="width:0%;background:linear-gradient(90deg,#b45309,#f59e0b);"></div>
                     </div>
                     <span class="tdp-overall-pct" id="tdpOverallPct" style="color:#92400e;">0%</span>
-                    <span class="tdp-overall-shots" id="tdpOverallShots">0 / 20 shots</span>
+                    <span class="tdp-overall-shots" id="tdpOverallShots">0 / {{ guided_total }} shots</span>
                 </div>
             </div>
 
@@ -975,7 +975,7 @@
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore" style="color:#b45309;">{{ active_session.tdp_score }}</div>
-                    <div class="tdp-stat-sub">/100 pts</div>
+                    <div class="tdp-stat-sub">/{{ guided_max_score }} pts</div>
                 </div>
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
@@ -987,7 +987,7 @@
                 </div>
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
-                    <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
+                    <div class="tdp-stat-val" id="tdpStatShot">1 of {{ guided_attempts }}</div>
                 </div>
             </div>
 
@@ -1083,7 +1083,7 @@
             <!-- 10. Hint bar -->
             <div class="tdp-hint-bar" id="tdpHintBar" style="background:#fffbeb;border-color:#fde68a;color:#92400e;">
                 <i class="fas fa-info-circle"></i>
-                <span id="tdpHintText">Complete 4 shots for this atelier to proceed to the next one.</span>
+                <span id="tdpHintText">Complete {{ guided_attempts }} shots for this atelier to proceed to the next one.</span>
             </div>
 
         </div><!-- /.tdp-session-wrapper (Sequence) -->
@@ -1119,7 +1119,7 @@
                         <div class="tdp-overall-bar-inner" id="tdpOverallBar" style="width:0%;background:linear-gradient(90deg,#2d6a4f,#52b788);"></div>
                     </div>
                     <span class="tdp-overall-pct" id="tdpOverallPct" style="color:#2d6a4f;">0%</span>
-                    <span class="tdp-overall-shots" id="tdpOverallShots">0 / 20 shots</span>
+                    <span class="tdp-overall-shots" id="tdpOverallShots">0 / {{ guided_total }} shots</span>
                 </div>
             </div>
 
@@ -1128,7 +1128,7 @@
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Σκορ{% else %}Score{% endif %}</div>
                     <div class="tdp-stat-val score-val" id="tdpStatScore" style="color:#2d6a4f;">{{ active_session.tdp_score }}</div>
-                    <div class="tdp-stat-sub">/100 pts</div>
+                    <div class="tdp-stat-sub">/{{ guided_max_score }} pts</div>
                 </div>
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Απόσταση{% else %}Distance{% endif %}</div>
@@ -1140,7 +1140,7 @@
                 </div>
                 <div class="tdp-stat-cell">
                     <div class="tdp-stat-key">{% if UI_LANGUAGE == 'el' %}Προσπάθεια{% else %}Shot{% endif %}</div>
-                    <div class="tdp-stat-val" id="tdpStatShot">1 of 4</div>
+                    <div class="tdp-stat-val" id="tdpStatShot">1 of {{ guided_attempts }}</div>
                 </div>
             </div>
 
@@ -1236,7 +1236,7 @@
             <!-- 10. Hint bar -->
             <div class="tdp-hint-bar" id="tdpHintBar" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
                 <i class="fas fa-info-circle"></i>
-                <span id="tdpHintText">Complete 4 shots for this scenario to proceed to the next one.</span>
+                <span id="tdpHintText">Complete {{ guided_attempts }} shots for this scenario to proceed to the next one.</span>
             </div>
 
         </div><!-- /.tdp-session-wrapper (Tactical) -->
@@ -1624,7 +1624,7 @@ function onDrillTypeChange(val) {
     const hint = document.getElementById('drillTypeHint');
     if (hint) {
         if (isTdp)              hint.textContent = 'Guided 20-shot session across 5 official ateliers.';
-        else if (isTactical)    hint.textContent = 'Scenario-based session — 5 real match situations, 4 shots each.';
+        else if (isTactical)    hint.textContent = 'Scenario-based session — 5 real match situations, 3 shots each.';
         else if (isSequence)    hint.textContent = 'Sequence-based session — 5 ateliers, follow the visual guide.';
         else if (isHiddenTarget) hint.textContent = 'Hidden Target — 5 ateliers, shoot through obstacles to hit the orange target.';
         else                    hint.textContent = 'Choose the type of shooting drill for this session.';
@@ -1866,34 +1866,34 @@ let selectedDist = TDP_DISTANCES[0] || '6m';
 function getTotalShots()    { return allShots.length; }
 function currentAtelierNum() {
     const t = getTotalShots();
-    if (t >= 20) return null;
-    return Math.floor(t / 4) + 1;
+    if (t >= {{ guided_total }}) return null;
+    return Math.floor(t / {{ guided_attempts }}) + 1;
 }
 
 // ── Render: overall progress ──
 function renderOverallProgress() {
     const t = getTotalShots();
-    const pct = Math.round((t / 20) * 100);
+    const pct = Math.min(100, Math.round((t / {{ guided_total }}) * 100));
     const bar = document.getElementById('tdpOverallBar');
     const pctEl = document.getElementById('tdpOverallPct');
     const shotsEl = document.getElementById('tdpOverallShots');
     if (bar) bar.style.width = pct + '%';
     if (pctEl) pctEl.textContent = pct + '%';
-    if (shotsEl) shotsEl.textContent = t + ' / 20 shots';
+    if (shotsEl) shotsEl.textContent = t + ' / {{ guided_total }} shots';
 }
 
 // ── Render: stats strip ──
 function renderStatsStrip() {
     const a = currentAtelierNum();
     const t = getTotalShots();
-    const shotsInAtelier = a ? (t - (a - 1) * 4) : 4;
-    const nextShot = a ? (shotsInAtelier + 1) : 4;
+    const shotsInAtelier = a ? (t - (a - 1) * {{ guided_attempts }}) : {{ guided_attempts }};
+    const nextShot = a ? (shotsInAtelier + 1) : {{ guided_attempts }};
 
     const el = id => document.getElementById(id);
     if (el('tdpStatScore'))   el('tdpStatScore').textContent   = tdpScore;
     if (el('tdpStatDist'))    el('tdpStatDist').textContent    = selectedDist;
     if (el('tdpStatAtelier')) el('tdpStatAtelier').textContent = a ? `${a} of 5` : 'Done';
-    if (el('tdpStatShot'))    el('tdpStatShot').textContent    = a ? `${nextShot} of 4` : '4 of 4';
+    if (el('tdpStatShot'))    el('tdpStatShot').textContent    = a ? `${nextShot} of {{ guided_attempts }}` : '{{ guided_attempts }} of {{ guided_attempts }}';
 }
 
 // ── Render: stepper ──
@@ -1908,8 +1908,8 @@ function renderStepper() {
         node.classList.remove('complete', 'active');
         circle.classList.remove('complete', 'active');
 
-        const atelierStart = (i - 1) * 4;
-        const atelierEnd   = i * 4;
+        const atelierStart = (i - 1) * {{ guided_attempts }};
+        const atelierEnd   = i * {{ guided_attempts }};
 
         if (t >= atelierEnd) {
             node.classList.add('complete');
@@ -1953,12 +1953,12 @@ function renderGuideCard(animate) {
 
     const def = TDP_ATELIERS[a - 1];
     const t = getTotalShots();
-    const shotsThisAtelier = t - (a - 1) * 4;
+    const shotsThisAtelier = t - (a - 1) * {{ guided_attempts }};
     const nextShotNum = shotsThisAtelier + 1;
 
     // Shot dots
     let dotsHtml = '<div class="tdp-shot-dots">';
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= {{ guided_attempts }}; i++) {
         if (i < nextShotNum)        dotsHtml += '<div class="tdp-shot-dot filled" style="background:#2d6a4f;border-color:#2d6a4f;"></div>';
         else if (i === nextShotNum) dotsHtml += '<div class="tdp-shot-dot current" style="border-color:#2d6a4f;"></div>';
         else                        dotsHtml += '<div class="tdp-shot-dot"></div>';
@@ -2017,7 +2017,7 @@ function renderGuideCard(animate) {
     // Update hint
     const hint = document.getElementById('tdpHintText');
     if (hint) {
-        const remaining = 4 - shotsThisAtelier;
+        const remaining = {{ guided_attempts }} - shotsThisAtelier;
         hint.textContent = remaining > 0
             ? `${remaining} shot${remaining > 1 ? 's' : ''} remaining in Scenario ${a}.`
             : 'Scenario complete \u2014 advancing to next scenario\u2026';
@@ -2111,6 +2111,8 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
         try {
             const data = await postJSON('{% url "practice:record_shot" %}', {
                 outcome: mapped.outcome,
+                session_id: '{{ active_session.id }}',
+                expected_shots: allShots.length,
                 atelier: scenarioNum,
                 shot_distance: selectedDist,
             });
@@ -2126,6 +2128,8 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
             allShots.push({
                 sequence_number: data.sequence_number ?? allShots.length + 1,
                 outcome: mapped.outcome,
+                session_id: '{{ active_session.id }}',
+                expected_shots: allShots.length,
                 atelier: scenarioNum,
                 shot_distance: selectedDist,
                 tdp_points: mapped.pts,
@@ -2317,34 +2321,34 @@ let selectedDist = TDP_DISTANCES[0] || '6m';
 function getTotalShots()    { return allShots.length; }
 function currentAtelierNum() {
     const t = getTotalShots();
-    if (t >= 20) return null;
-    return Math.floor(t / 4) + 1;
+    if (t >= {{ guided_total }}) return null;
+    return Math.floor(t / {{ guided_attempts }}) + 1;
 }
 
 // ── Render: overall progress ──
 function renderOverallProgress() {
     const t = getTotalShots();
-    const pct = Math.round((t / 20) * 100);
+    const pct = Math.min(100, Math.round((t / {{ guided_total }}) * 100));
     const bar = document.getElementById('tdpOverallBar');
     const pctEl = document.getElementById('tdpOverallPct');
     const shotsEl = document.getElementById('tdpOverallShots');
     if (bar) bar.style.width = pct + '%';
     if (pctEl) pctEl.textContent = pct + '%';
-    if (shotsEl) shotsEl.textContent = t + ' / 20 shots';
+    if (shotsEl) shotsEl.textContent = t + ' / {{ guided_total }} shots';
 }
 
 // ── Render: stats strip ──
 function renderStatsStrip() {
     const a = currentAtelierNum();
     const t = getTotalShots();
-    const shotsInAtelier = a ? (t - (a - 1) * 4) : 4;
-    const nextShot = a ? (shotsInAtelier + 1) : 4;
+    const shotsInAtelier = a ? (t - (a - 1) * {{ guided_attempts }}) : {{ guided_attempts }};
+    const nextShot = a ? (shotsInAtelier + 1) : {{ guided_attempts }};
 
     const el = id => document.getElementById(id);
     if (el('tdpStatScore'))   el('tdpStatScore').textContent   = tdpScore;
     if (el('tdpStatDist'))    el('tdpStatDist').textContent    = selectedDist;
     if (el('tdpStatAtelier')) el('tdpStatAtelier').textContent = a ? `${a} of 5` : 'Done';
-    if (el('tdpStatShot'))    el('tdpStatShot').textContent    = a ? `${nextShot} of 4` : '4 of 4';
+    if (el('tdpStatShot'))    el('tdpStatShot').textContent    = a ? `${nextShot} of {{ guided_attempts }}` : '{{ guided_attempts }} of {{ guided_attempts }}';
 }
 
 // ── Render: stepper ──
@@ -2359,8 +2363,8 @@ function renderStepper() {
         node.classList.remove('complete', 'active');
         circle.classList.remove('complete', 'active');
 
-        const atelierStart = (i - 1) * 4;
-        const atelierEnd   = i * 4;
+        const atelierStart = (i - 1) * {{ guided_attempts }};
+        const atelierEnd   = i * {{ guided_attempts }};
 
         if (t >= atelierEnd) {
             node.classList.add('complete');
@@ -2403,12 +2407,12 @@ function renderGuideCard(animate) {
 
     const def = TDP_ATELIERS[a - 1];
     const t = getTotalShots();
-    const shotsThisAtelier = t - (a - 1) * 4;
+    const shotsThisAtelier = t - (a - 1) * {{ guided_attempts }};
     const nextShotNum = shotsThisAtelier + 1;
 
     // Shot dots
     let dotsHtml = '<div class="tdp-shot-dots">';
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= {{ guided_attempts }}; i++) {
         if (i < nextShotNum)        dotsHtml += '<div class="tdp-shot-dot filled" style="background:#b45309;border-color:#b45309;"></div>';
         else if (i === nextShotNum) dotsHtml += '<div class="tdp-shot-dot current" style="border-color:#b45309;"></div>';
         else                        dotsHtml += '<div class="tdp-shot-dot"></div>';
@@ -2464,7 +2468,7 @@ function renderGuideCard(animate) {
     // Update hint
     const hint = document.getElementById('tdpHintText');
     if (hint) {
-        const remaining = 4 - shotsThisAtelier;
+        const remaining = {{ guided_attempts }} - shotsThisAtelier;
         hint.textContent = remaining > 0
             ? `${remaining} shot${remaining > 1 ? 's' : ''} remaining in Atelier ${a}.`
             : 'Atelier complete \u2014 advancing to next atelier\u2026';
@@ -2512,6 +2516,8 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
         try {
             const data = await postJSON('{% url "practice:record_shot" %}', {
                 outcome: mapped.outcome,
+                session_id: '{{ active_session.id }}',
+                expected_shots: allShots.length,
                 atelier: atelierNum,
                 shot_distance: selectedDist,
             });
@@ -2527,6 +2533,8 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
             allShots.push({
                 sequence_number: data.shot_number ?? allShots.length + 1,
                 outcome: mapped.outcome,
+                session_id: '{{ active_session.id }}',
+                expected_shots: allShots.length,
                 atelier: atelierNum,
                 shot_distance: selectedDist,
                 tdp_points: mapped.pts,
@@ -2608,34 +2616,34 @@ let selectedDist = TDP_DISTANCES[0] || '6m';
 function getTotalShots()    { return allShots.length; }
 function currentAtelierNum() {
     const t = getTotalShots();
-    if (t >= 20) return null;
-    return Math.floor(t / 4) + 1;
+    if (t >= {{ guided_total }}) return null;
+    return Math.floor(t / {{ guided_attempts }}) + 1;
 }
 
 // ── Render: overall progress ──
 function renderOverallProgress() {
     const t = getTotalShots();
-    const pct = Math.round((t / 20) * 100);
+    const pct = Math.min(100, Math.round((t / {{ guided_total }}) * 100));
     const bar = document.getElementById('tdpOverallBar');
     const pctEl = document.getElementById('tdpOverallPct');
     const shotsEl = document.getElementById('tdpOverallShots');
     if (bar) bar.style.width = pct + '%';
     if (pctEl) pctEl.textContent = pct + '%';
-    if (shotsEl) shotsEl.textContent = t + ' / 20 shots';
+    if (shotsEl) shotsEl.textContent = t + ' / {{ guided_total }} shots';
 }
 
 // ── Render: stats strip ──
 function renderStatsStrip() {
     const a = currentAtelierNum();
     const t = getTotalShots();
-    const shotsInAtelier = a ? (t - (a - 1) * 4) : 4;
-    const nextShot = a ? (shotsInAtelier + 1) : 4;
+    const shotsInAtelier = a ? (t - (a - 1) * {{ guided_attempts }}) : {{ guided_attempts }};
+    const nextShot = a ? (shotsInAtelier + 1) : {{ guided_attempts }};
 
     const el = id => document.getElementById(id);
     if (el('tdpStatScore'))   el('tdpStatScore').textContent   = tdpScore;
     if (el('tdpStatDist'))    el('tdpStatDist').textContent    = selectedDist;
     if (el('tdpStatAtelier')) el('tdpStatAtelier').textContent = a ? `${a} of 5` : 'Done';
-    if (el('tdpStatShot'))    el('tdpStatShot').textContent    = a ? `${nextShot} of 4` : '4 of 4';
+    if (el('tdpStatShot'))    el('tdpStatShot').textContent    = a ? `${nextShot} of {{ guided_attempts }}` : '{{ guided_attempts }} of {{ guided_attempts }}';
 }
 
 // ── Render: stepper ──
@@ -2650,8 +2658,8 @@ function renderStepper() {
         node.classList.remove('complete', 'active');
         circle.classList.remove('complete', 'active');
 
-        const atelierStart = (i - 1) * 4;
-        const atelierEnd   = i * 4;
+        const atelierStart = (i - 1) * {{ guided_attempts }};
+        const atelierEnd   = i * {{ guided_attempts }};
 
         if (t >= atelierEnd) {
             node.classList.add('complete');
@@ -2694,12 +2702,12 @@ function renderGuideCard(animate) {
 
     const def = TDP_ATELIERS[a - 1];
     const t = getTotalShots();
-    const shotsThisAtelier = t - (a - 1) * 4;
+    const shotsThisAtelier = t - (a - 1) * {{ guided_attempts }};
     const nextShotNum = shotsThisAtelier + 1;
 
     // Shot dots
     let dotsHtml = '<div class="tdp-shot-dots">';
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= {{ guided_attempts }}; i++) {
         if (i < nextShotNum)        dotsHtml += '<div class="tdp-shot-dot filled" style="background:#6d28d9;border-color:#6d28d9;"></div>';
         else if (i === nextShotNum) dotsHtml += '<div class="tdp-shot-dot current" style="border-color:#6d28d9;"></div>';
         else                        dotsHtml += '<div class="tdp-shot-dot"></div>';
@@ -2749,7 +2757,7 @@ function renderGuideCard(animate) {
     // Update hint
     const hint = document.getElementById('tdpHintText');
     if (hint) {
-        const remaining = 4 - shotsThisAtelier;
+        const remaining = {{ guided_attempts }} - shotsThisAtelier;
         hint.textContent = remaining > 0
             ? `${remaining} shot${remaining > 1 ? 's' : ''} remaining in Atelier ${a}.`
             : 'Atelier complete \u2014 advancing to next atelier\u2026';
@@ -2797,6 +2805,8 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
         try {
             const data = await postJSON('{% url "practice:record_shot" %}', {
                 outcome: mapped.outcome,
+                session_id: '{{ active_session.id }}',
+                expected_shots: allShots.length,
                 atelier: atelierNum,
                 shot_distance: selectedDist,
             });
@@ -2812,6 +2822,8 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
             allShots.push({
                 sequence_number: data.shot_number ?? allShots.length + 1,
                 outcome: mapped.outcome,
+                session_id: '{{ active_session.id }}',
+                expected_shots: allShots.length,
                 atelier: atelierNum,
                 shot_distance: selectedDist,
                 tdp_points: mapped.pts,
