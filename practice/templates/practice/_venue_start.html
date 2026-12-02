@@ -1,0 +1,56 @@
+{% load i18n %}
+{% get_current_language as PRACTICE_LANG %}
+<script>
+window.startPracticeWithVenue = async function(send, payload) {
+    const greek = "{{ PRACTICE_LANG|escapejs }}" === "el";
+    const body = {...payload, resolve_location: true};
+    let result = await send(body);
+    if (result.location_status === 'location_required') {
+        body.location = await new Promise(resolve => {
+            if (!navigator.geolocation) { resolve(null); return; }
+            try {
+                navigator.geolocation.getCurrentPosition(
+                    p => resolve({latitude:p.coords.latitude, longitude:p.coords.longitude, accuracy:p.coords.accuracy}),
+                    () => resolve(null),
+                    {enableHighAccuracy:true, timeout:8000, maximumAge:0}
+                );
+            } catch (_) { resolve(null); }
+        });
+        result = await send(body);
+    }
+    if (result.location_status === 'ambiguous') {
+        const venues = result.venues || [];
+        const choice = window.prompt((greek ? 'Σε ποιο συγκρότημα βρίσκεσαι; ' : 'Which Court Complex are you at? ') +
+            venues.map((v,i) => '\n'+(i+1)+'. '+v.name).join(''));
+        const selected = venues[Number(choice)-1];
+        body.location = selected && body.location ? {...body.location, confirmed_court_id:selected.id} : null;
+        result = await send(body);
+        if (result.location_status === 'ambiguous') {
+            body.location = null;
+            result = await send(body);
+        }
+    }
+    if (result.success && ['virtual','unknown'].includes(result.location_status)) {
+        try {
+            sessionStorage.setItem('pfc.practice.locationNotice', result.location_status);
+        } catch (_) {}
+    }
+    return result;
+};
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        const status = sessionStorage.getItem('pfc.practice.locationNotice');
+        if (!status) return;
+        sessionStorage.removeItem('pfc.practice.locationNotice');
+        const banner = document.createElement('div');
+        banner.className = 'alert alert-info py-2 mb-2';
+        banner.setAttribute('role','status');
+        const greek = "{{ PRACTICE_LANG|escapejs }}" === "el";
+        banner.textContent = status === 'virtual'
+            ? (greek ? 'Δεν βρίσκεσαι κοντά σε καταχωρισμένο συγκρότημα γηπέδων. Η προπόνηση συνεχίζεται κανονικά.' : 'You are not near a registered Court Complex. Practice continues normally.')
+            : (greek ? 'Δεν ήταν δυνατός ο εντοπισμός της θέσης. Η προπόνηση συνεχίζεται κανονικά.' : 'Location unavailable. Practice continues normally.');
+        const anchor = document.querySelector('.pointing-page, .container');
+        if (anchor) anchor.prepend(banner);
+    } catch (_) {}
+});
+</script>
