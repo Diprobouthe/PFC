@@ -636,6 +636,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% include 'practice/_venue_start.html' %}
 {% get_current_language as UI_LANGUAGE %}
 {{ pointing_pack|json_script:"pointing-pack-data" }}
 <script>
@@ -745,6 +746,8 @@ class PointingPractice {
     }
     
     async startSession() {
+        if (this.starting) return;
+        this.starting = true;
         this.showLoading();
         
         // Get session attributes from form
@@ -752,21 +755,19 @@ class PointingPractice {
         const sequenceTracking = document.getElementById('sequenceTracking').checked;
         
         try {
-            const response = await fetch('{% url "practice:start_session" %}', {
+            const data = await startPracticeWithVenue(body => fetch('{% url "practice:start_session" %}', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': this.csrfToken
                 },
-                body: JSON.stringify({
-                    practice_type: 'pointing',
-                    drill_type: document.getElementById('pointingDrill').value,
-                    distance: distance,
-                    sequence_tracking: sequenceTracking
-                })
+                body: JSON.stringify(body)
+            }).then(response => response.json()), {
+                practice_type: 'pointing',
+                drill_type: document.getElementById('pointingDrill').value,
+                distance: distance,
+                sequence_tracking: sequenceTracking
             });
-            
-            const data = await response.json();
             
             if (data.success) {
                 this.sessionId = data.session_id;
@@ -778,6 +779,7 @@ class PointingPractice {
         } catch (error) {
             this.showError('Network error occurred');
         } finally {
+            this.starting = false;
             this.hideLoading();
         }
     }
