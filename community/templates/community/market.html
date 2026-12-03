@@ -1,35 +1,37 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Community Market" %} — PFC{% endblock %}
 {% block content %}
-<div class="container py-3" style="max-width:860px">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="h4 mb-0">{% translate "Community Market" %}</h1>
-        {% if balance != None %}<span class="fw-bold"><i class="fas fa-wallet me-1"></i>{{ balance|floatformat:"-3" }} CB</span>{% endif %}
+<link rel="stylesheet" href="{% static 'community/wallet.css' %}">
+<div class="cb-shell">
+    <a class="cb-back" href="{% url 'community:wallet' %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "My Wallet" %}</a>
+    <div class="cb-hero mb-3">
+        <h1>{% translate "Community Market" %}</h1>
+        {% if balance != None %}<div class="cb-balance"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt=""><div><div class="cb-muted-light">{% translate "Balance" %}</div><div class="cb-amount">{{ balance|floatformat:"-3" }} CB</div></div></div>{% endif %}
     </div>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
-    <div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="cb-nav">
         <a class="btn btn-outline-primary" href="{% url 'community:market_orders' %}">{% translate "My Purchases" %}</a>
         <a class="btn btn-outline-secondary" href="{% url 'community:tasks' %}">{% translate "Community Tasks" %}</a>
         {% if manager %}<a class="btn btn-primary" href="{% url 'community:market_manage' %}">{% translate "Manage Market" %}</a>{% endif %}
     </div>
-    <div class="d-flex flex-wrap gap-1 mb-3">
+    <div class="cb-filters">
         <a class="btn btn-sm {% if not category %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="{% url 'community:market' %}">{% translate "All" %}</a>
         {% for key, name in categories %}<a class="btn btn-sm {% if category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?category={{ key }}">{{ name }}</a>{% endfor %}
     </div>
-    <div class="row g-3">
+    <div class="cb-grid">
         {% for row in rows %}
-        <div class="col-12 col-sm-6">
-            <article class="card h-100">
-                {% if row.offer.image %}<img src="{{ row.offer.image.url }}" class="card-img-top" style="height:180px;object-fit:contain" loading="lazy" alt="{{ row.offer.title }}">{% endif %}
-                <div class="card-body d-flex flex-column">
-                    <div class="small text-muted">{{ row.offer.get_category_display }} · {{ row.offer.available_quantity }} {% translate "available" %}</div>
-                    <h2 class="h5 mt-1">{{ row.offer.title }}</h2>
-                    <p class="mb-2" style="white-space:pre-wrap">{{ row.offer.description }}</p>
+            <article class="cb-offer">
+                {% if row.offer.image %}<img src="{{ row.offer.image.url }}" class="cb-photo" loading="lazy" alt="{{ row.offer.title }}">{% else %}<div class="cb-photo cb-placeholder" aria-hidden="true"><i class="fas fa-gift"></i></div>{% endif %}
+                <div class="cb-offer-body">
+                    <div class="cb-meta">{{ row.offer.get_category_display }} · {{ row.offer.available_quantity }} {% translate "available" %}</div>
+                    <h2>{{ row.offer.title }}</h2>
+                    <div class="cb-price"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt="">{{ row.price|floatformat:"-3" }} CB</div>
                     {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
                     <div class="mt-auto pt-3">
                         <details>
-                            <summary class="btn {% if balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "Buy" %} · {{ row.price|floatformat:"-3" }} CB</summary>
+                            <summary class="btn {% if balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "View offer" %}</summary>
+                            <p class="cb-desc">{{ row.offer.description }}</p>
                             <form method="post" class="mt-2" action="{% url 'community:market_buy' row.offer.pk %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="order_id" value="{{ row.order_id }}">
@@ -41,7 +43,6 @@
                     </div>
                 </div>
             </article>
-        </div>
         {% empty %}<p class="text-muted">{% translate "No offers are currently available." %}</p>{% endfor %}
     </div>
     <div class="card mt-4"><div class="card-body">
