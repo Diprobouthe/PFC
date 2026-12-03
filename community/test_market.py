@@ -197,6 +197,23 @@ class MarketTests(MarketFixture, TestCase):
         self.login(self.ca)
         self.assertContains(self.client.get(reverse("community:market_manage")), "Club jersey")
 
+    def test_standalone_wallet_private_and_read_only(self):
+        url = reverse("community:wallet")
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.login(self.cb)
+        self.buy()
+        count = LedgerTransaction.objects.count()
+        response = self.client.get(url)
+        self.assertContains(response, "My Wallet")
+        self.assertContains(response, "60 CB")
+        self.assertContains(response, "-40 CB")
+        self.assertEqual(LedgerTransaction.objects.count(), count)
+        self.login(self.cc)
+        self.assertNotContains(self.client.get(url), "-40 CB")
+        self.assertEqual(LedgerTransaction.objects.count(), count)
+        with override_settings(COMMUNITY_ECONOMY_ENABLED=False):
+            self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_manager_create_and_edit_offer_stale_stock(self):
         self.login(self.ca)
         r = self.client.post(reverse("community:offer_create"), {
