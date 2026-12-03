@@ -83,6 +83,13 @@ class IntegrationTests(TestCase):
                       submitter_codename=self.ca, validator_codename=self.cb)
         fields.update(kw)
         FriendlyGameResult.objects.create(**fields)
+        # FriendlyGame.save() resets the initial status when allocating its
+        # match number. Persist the final state after creation, as the real
+        # validation flow does; otherwise this fixture is still waiting.
+        game.status = "COMPLETED"
+        game.save(update_fields=["status"])
+        game.refresh_from_db()
+        self.assertEqual(game.status, "COMPLETED")
         return game
 
     def test_friendly_roles_and_replay(self):
