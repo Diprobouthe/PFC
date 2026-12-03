@@ -1,0 +1,144 @@
+"""Single-community pilot Market. Every monetary action posts balanced entries.
+
+Lock order: offer -> issuer for purchases; order -> offer -> issuer for refunds.
+All treasury writers serialize through the same issuer lock. Pending orders are
+refund liabilities, unavailable for funding tasks or burning.
+"""
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Sum
+from django.utils import timezone
+
+from .models import LedgerTransaction, MarketOffer, MarketOrder, TreasuryBurn, Wallet
+from .services import (EconomyError, EventConflict, InsufficientFunds, _amount,
+                       _lock_issuer, _post, award_reward, player_wallet,
+                       treasury_wallet)
+from .task_services import require_pilot
+
+S = MarketOrder.Status
+
+
+def is_manager(player_id):
+    try:
+        roster = {int(x.strip()) for x in settings.COMMUNITY_MARKET_MANAGER_IDS.split(",") if x.strip()}
+        require_pilot(player_id)
+        return player_id in roster
+    except (AttributeError, TypeError, ValueError, EconomyError):
+        return False
+
+
+def require_manager(player_id):
+    if not is_manager(player_id):
+        raise EconomyError("Community manager authorization required")
+
+
+def pending_liability_units():
+    return MarketOrder.objects.filter(status=S.PENDING).aggregate(
+        total=Sum("price_units"))["total"] or 0
+
+
+def available_treasury_units(wallet):
+    """Call under issuer lock before any treasury spending."""
+    wallet.refresh_from_db(fields=["balance_units"])
+    return wallet.balance_units - pending_liability_units()
+
+
+@transaction.atomic
+def purchase(*, buyer_id, order_id, offer_id, revision):
+    require_pilot(buyer_id)
+    offer = MarketOffer.objects.select_for_update().filter(pk=offer_id).first()
+    if not offer:
+        raise EconomyError("Offer not found")
+    _lock_issuer()
+    prior = MarketOrder.objects.filter(pk=order_id).first()
+    if prior:
+        if prior.buyer_id != buyer_id or prior.offer_id != offer_id or prior.offer_revision != revision:
+            raise EventConflict("Purchase reference already used")
+        return prior
+    now = timezone.now()
+    if offer.updated_at != revision:
+        raise EconomyError("Offer changed; review its current terms")
+    if not offer.is_active or not offer.available_quantity or (
+            offer.expires_at and offer.expires_at <= now):
+        raise EconomyError("Offer no longer available")
+    units = _amount(offer.price_units)
+    award_reward(player_id=buyer_id, reward="initial", source_type="player", source_id=buyer_id)
+    order = MarketOrder.objects.create(
+        id=order_id, buyer_id=buyer_id, offer=offer, title_snapshot=offer.title,
+        description_snapshot=offer.description, price_units=units, offer_revision=revision)
+    _post(event_key=f"market:{order.pk}:purchase", kind=LedgerTransaction.Kind.TRANSFER,
+          reason="market_purchase", source_type="market_order", source_id=order.pk,
+          changes=[(player_wallet(buyer_id), -units), (treasury_wallet(), units)])
+    offer.available_quantity -= 1
+    # Stock movement does not change commercial terms or invalidate other buyers.
+    offer.save(update_fields=["available_quantity"])
+    return order
+
+
+@transaction.atomic
+def close_order(*, actor_id, order_id, action, reason=""):
+    require_manager(actor_id)
+    order = MarketOrder.objects.select_for_update().filter(pk=order_id).first()
+    if not order:
+        raise EconomyError("Order not found")
+    target = {"deliver": S.DELIVERED, "refund": S.REFUNDED}.get(action)
+    if not target:
+        raise EconomyError("Unknown order action")
+    if order.status == target:
+        return order
+    if order.status != S.PENDING:
+        raise EconomyError("Order already closed")
+    if action == "refund":
+        if not reason.strip():
+            raise EconomyError("Refund reason required")
+        offer = MarketOffer.objects.select_for_update().get(pk=order.offer_id)
+    _lock_issuer()
+    if action == "refund":
+        _post(event_key=f"market:{order.pk}:refund", kind=LedgerTransaction.Kind.REFUND,
+              reason="market_refund", source_type="market_order", source_id=order.pk,
+              changes=[(treasury_wallet(), -order.price_units),
+                       (player_wallet(order.buyer_id), order.price_units)])
+        offer.available_quantity += 1
+        offer.save(update_fields=["available_quantity"])
+    order.status = target
+    order.closed_by_id = actor_id
+    order.closed_at = timezone.now()
+    order.close_reason = reason[:200]
+    order.save(update_fields=["status", "closed_by", "closed_at", "close_reason"])
+    return order
+
+
+@transaction.atomic
+def burn_credits(*, actor_id, burn_id, units, reason):
+    require_manager(actor_id)
+    units = _amount(units)
+    reason = reason.strip()
+    if not reason or len(reason) > 200:
+        raise EconomyError("Burn reason required")
+    issuer = _lock_issuer()
+    prior = TreasuryBurn.objects.filter(pk=burn_id).first()
+    if prior:
+        if (prior.actor_id, prior.units, prior.reason) != (actor_id, units, reason):
+            raise EventConflict("Burn reference already used")
+        return prior
+    treasury = treasury_wallet()
+    if available_treasury_units(treasury) < units:
+        raise InsufficientFunds("Insufficient uncommitted treasury credits")
+    burn = TreasuryBurn.objects.create(id=burn_id, actor_id=actor_id, units=units, reason=reason)
+    _post(event_key=f"treasury:{burn.pk}:burn", kind=LedgerTransaction.Kind.BURN,
+          reason="treasury_burn", source_type="treasury_burn", source_id=burn.pk,
+          changes=[(treasury, -units), (issuer, units)])
+    return burn
+
+
+def treasury_summary():
+    # One SQL statement for balances; pending liability is a separate read.
+    totals = {r["kind"]: r["total"] for r in
+              Wallet.objects.values("kind").annotate(total=Sum("balance_units"))}
+    treasury = totals.get(Wallet.Kind.TREASURY, 0)
+    pending = pending_liability_units()
+    return {"outstanding": -totals.get(Wallet.Kind.ISSUER, 0),
+            "players": totals.get(Wallet.Kind.PLAYER, 0),
+            "escrow": totals.get(Wallet.Kind.ESCROW, 0),
+            "treasury": treasury, "pending": pending,
+            "available": treasury-pending}

@@ -76,6 +76,10 @@ def issuer_wallet():
     return _wallet("issuer", Wallet.Kind.ISSUER)
 
 
+def treasury_wallet():
+    return _wallet("treasury:pilot", Wallet.Kind.TREASURY)
+
+
 def escrow_wallet(task_id):
     if not task_id or len(str(task_id)) > 90:
         raise EconomyError("Invalid escrow reference")
@@ -207,12 +211,19 @@ def award_reward(*, player_id, reward, source_type, source_id, at=None, daily_ke
 
 
 @transaction.atomic
-def reserve_task(*, task_id, player_id, units):
+def reserve_task(*, task_id, player_id, units, treasury_funded=False):
     """Reserve one budget per task. Task authorization lives in the future app."""
     require_enabled()
     units = _amount(units)
     _lock_issuer()
-    payer = player_wallet(player_id)
+    if treasury_funded:
+        from .market_services import require_manager, available_treasury_units
+        require_manager(player_id)
+        payer = treasury_wallet()
+        if available_treasury_units(payer) < units:
+            raise InsufficientFunds("Insufficient uncommitted treasury credits")
+    else:
+        payer = player_wallet(player_id)
     escrow = escrow_wallet(task_id)
     return _post(
         event_key=f"task:{task_id}:reserve", kind=LedgerTransaction.Kind.RESERVE,
@@ -281,6 +292,8 @@ def reverse_transaction(*, transaction_id, reason):
     """
     require_enabled()
     original = LedgerTransaction.objects.get(pk=transaction_id)
+    if original.source_type in {"market_order", "treasury_burn"}:
+        raise EconomyError("Use the lifecycle-aware market refund workflow")
     if original.kind not in (LedgerTransaction.Kind.MINT,
                              LedgerTransaction.Kind.TRANSFER,
                              LedgerTransaction.Kind.BURN):

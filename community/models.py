@@ -10,6 +10,7 @@ class Wallet(models.Model):
         PLAYER = "player", "Player"
         ESCROW = "escrow", "Escrow"
         ISSUER = "issuer", "Issuer"
+        TREASURY = "treasury", "Community Treasury"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     key = models.CharField(max_length=100, unique=True)
@@ -29,7 +30,7 @@ class Wallet(models.Model):
             ),
             models.CheckConstraint(
                 condition=(Q(kind="player", player__isnull=False) |
-                           Q(kind__in=["escrow", "issuer"], player__isnull=True)),
+                           Q(kind__in=["escrow", "issuer", "treasury"], player__isnull=True)),
                 name="community_wallet_owner_kind",
             ),
         ]
@@ -134,6 +135,7 @@ class CommunityTask(models.Model):
     reward_units = models.PositiveBigIntegerField()
     policy = models.ForeignKey(RewardPolicy, on_delete=models.PROTECT)
     bonus_bps = models.PositiveSmallIntegerField()
+    treasury_funded = models.BooleanField(default=False)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -197,3 +199,77 @@ class HelperEvent(models.Model):
                                     name="community_unique_helper_event"),
         ]
         indexes = [models.Index(fields=["kind", "source_id"], name="community_helper_source_idx")]
+
+
+def offer_image_path(instance, filename):
+    # Image form validates and re-encodes before storing.
+    return f"community/offers/{instance.pk}/{uuid.uuid4().hex}.jpg"
+
+
+class MarketOffer(models.Model):
+    class Category(models.TextChoices):
+        PRODUCT = "product", "Item"
+        SERVICE = "service", "Service"
+        PARTICIPATION = "participation", "Tournament participation"
+        TRAVEL = "travel", "Travel / subsidy"
+        OTHER = "other", "Other"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    title = models.CharField(max_length=100)
+    description = models.TextField(max_length=2000)
+    category = models.CharField(max_length=20, choices=Category.choices)
+    price_units = models.PositiveBigIntegerField()
+    available_quantity = models.PositiveIntegerField()
+    image = models.ImageField(upload_to=offer_image_path, blank=True)
+    is_active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
+                                   related_name="market_offers_created")
+    updated_by = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
+                                   related_name="market_offers_updated")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.CheckConstraint(condition=Q(price_units__gt=0),
+                                               name="community_offer_price_positive")]
+
+
+class MarketOrder(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting delivery"
+        DELIVERED = "delivered", "Delivered"
+        REFUNDED = "refunded", "Refunded"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    buyer = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
+                              related_name="community_orders")
+    offer = models.ForeignKey(MarketOffer, on_delete=models.PROTECT, related_name="orders")
+    title_snapshot = models.CharField(max_length=100)
+    description_snapshot = models.TextField(max_length=2000)
+    price_units = models.PositiveBigIntegerField()
+    offer_revision = models.DateTimeField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey("teams.Player", null=True, blank=True,
+                                  on_delete=models.PROTECT, related_name="community_orders_closed")
+    close_reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.CheckConstraint(condition=Q(price_units__gt=0),
+                                               name="community_order_price_positive")]
+        indexes = [models.Index(fields=["status", "created_at"], name="community_order_status_idx")]
+
+
+class TreasuryBurn(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    units = models.PositiveBigIntegerField()
+    reason = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(units__gt=0),
+                                               name="community_burn_positive")]

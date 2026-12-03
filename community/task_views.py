@@ -32,12 +32,18 @@ class TaskForm(forms.Form):
     deadline = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
     team_size = forms.TypedChoiceField(choices=[(n, str(n)) for n in range(2, 7)], coerce=int, initial=4)
     credits = forms.DecimalField(min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
+    treasury_funded = forms.BooleanField(required=False, label="Use community treasury")
 
     def __init__(self, *args, **kwargs):
+        manager = kwargs.pop("manager", False)
         super().__init__(*args, **kwargs)
+        if not manager:
+            self.fields.pop("treasury_funded")
         for field in self.fields.values():
             if not field.widget.is_hidden:
-                field.widget.attrs["class"] = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
+                field.widget.attrs["class"] = ("form-select" if isinstance(field.widget, forms.Select)
+                    else "form-check-input" if isinstance(field.widget, forms.CheckboxInput)
+                    else "form-control")
 
 
 def _pilot_player(request):
@@ -64,8 +70,9 @@ def task_for_builder(request, player):
 def tasks(request):
     player = _pilot_player(request)
     config = pilot_config()
+    from .market_services import is_manager
     form = TaskForm(request.POST if request.method == "POST" else None,
-                    initial={"task_id": uuid.uuid4()})
+                    initial={"task_id": uuid.uuid4()}, manager=is_manager(player.pk))
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
@@ -74,6 +81,7 @@ def tasks(request):
                 description=data["description"], category=data["category"],
                 deadline=datetime.combine(data["deadline"], time.max, tzinfo=config[2]),
                 team_size=data["team_size"], reward_units=int(data["credits"] * UNITS_PER_CREDIT),
+                treasury_funded=data.get("treasury_funded", False),
             )
             return redirect("community:task", task_id=task.pk)
         except (EconomyError, IntegrityError) as exc:
