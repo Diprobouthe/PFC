@@ -141,8 +141,13 @@ def process_training(session_id):
            session.pk, session.ended_at, daily=True)
 
 
+def process_crowd(event_id):
+    from .crowd_rewards import process_crowd_report
+    return process_crowd_report(event_id)
+
+
 PROCESSORS = {"presence": process_presence, "friendly": process_friendly,
-              "training": process_training}
+              "training": process_training, "crowd": process_crowd}
 
 
 def schedule_reward(kind, source_id):

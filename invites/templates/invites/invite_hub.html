@@ -45,11 +45,14 @@
   <!-- ── Send invite ───────────────────────────────────────────────── -->
   <section class="ih-section">
     <div class="ih-section-head">
-      <span class="ih-section-title">Send Invite</span>
+      <span class="ih-section-title">{% if task_build %}{% translate "Create Team for Task" %}{% else %}Send Invite{% endif %}</span>
     </div>
 
+    {% if task_build %}
+    <div class="alert alert-info"><strong>{{ task_build.title }}</strong> · {{ task_build.team_size }} {% translate "players" %}<br>{% translate "Select your teammates. You are included automatically." %}</div>
+    {% endif %}
     <!-- Type toggle -->
-    <div class="ih-type-row">
+    <div class="ih-type-row" {% if task_build %}style="display:none"{% endif %}>
       <button class="ih-type-btn ih-type-active" data-type="play" id="btn-type-play">
         <i class="fas fa-play-circle"></i> Play
       </button>
@@ -79,7 +82,7 @@
     </div>
 
     <!-- PLAY INVITE extras -->
-    <div id="ih-play-extras">
+    <div id="ih-play-extras" {% if task_build %}style="display:none"{% endif %}>
       <div class="ih-field">
         <label class="ih-label">Proposed time <span class="ih-optional">(optional)</span></label>
         <input type="datetime-local" id="ih-play-time" class="ih-input">
@@ -485,8 +488,10 @@
 
   // ── State ──────────────────────────────────────────────────────────
   let selectedPlayers = [];   // [{id, name, team_name}]
-  let currentType     = "play";
-  let currentBuild    = "normal";
+  const taskId = "{% if task_build %}{{ task_build.pk }}{% endif %}";
+  const taskSize = {% if task_build %}{{ task_build.team_size }}{% else %}0{% endif %};
+  let currentType     = taskId ? "team_build" : "play";
+  let currentBuild    = taskId ? "task" : "normal";
   let activeSessionToken = null;
   let ws = null;
 
@@ -609,7 +614,7 @@
   }
 
   function updateSendBtn() {
-    sendBtn.disabled = selectedPlayers.length === 0;
+    sendBtn.disabled = taskId ? selectedPlayers.length !== taskSize - 1 : selectedPlayers.length === 0;
   }
 
   // ── Send invite ────────────────────────────────────────────────────
@@ -628,8 +633,9 @@
       if (pt) body.play_time = pt;
       if (pc) body.play_court_id = parseInt(pc);
     } else {
-      body.target_size    = parseInt(document.getElementById("ih-target-size").value);
+      body.target_size    = taskId ? taskSize : parseInt(document.getElementById("ih-target-size").value);
       body.build_type     = currentBuild;
+      if (taskId) body.task_id = taskId;
       body.proposed_name  = document.getElementById("ih-team-name").value.trim();
       const tid = document.getElementById("ih-tournament").value;
       if (tid) body.tournament_id = parseInt(tid);
@@ -795,9 +801,13 @@
         if (data.ok) {
           loadInbox();
           loadAcceptedHistory();
+          if (data.task_ready) alert("Your task team is ready!");
           if (data.team_created) {
             alert(`Team created!\nName: ${data.team_name}\nPIN: ${data.team_pin}`);
           }
+        } else {
+          btn.disabled = false;
+          alert(data.error || "Unable to respond to invitation.");
         }
       })
       .catch(() => { btn.disabled = false; });
@@ -826,6 +836,9 @@
         <span class="ih-session-status ${i.status}">${i.status}</span>
       </div>`
     ).join("");
+    if (data.build_type === "task" && data.status === "complete") {
+      html += '<div class="ih-session-team-created">Task team ready. Open Community Tasks from your profile.</div>';
+    }
     if (data.team_id) {
       html += `<div class="ih-session-team-created">
         <strong>Team created: ${escHtml(data.team_name)}</strong>
@@ -861,7 +874,11 @@
         if (activeSessionToken) pollSession();
       } else if (msg.type === "session.ready") {
         if (activeSessionToken) pollSession();
-        alert(`Your team is ready!\nName: ${msg.team_name}\nPIN: ${msg.team_pin}`);
+        if (msg.task_id) {
+          alert("Your task team is ready!");
+        } else {
+          alert(`Your team is ready!\nName: ${msg.team_name}\nPIN: ${msg.team_pin}`);
+        }
       } else if (msg.type === "session.update") {
         if (activeSessionToken) pollSession();
       }

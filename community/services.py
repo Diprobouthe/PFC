@@ -24,6 +24,7 @@ REWARD_FIELDS = {
     "result_submission": "result_submission_units",
     "result_validation": "result_validation_units",
     "training": "training_units",
+    "crowd_report": "crowd_report_units",
 }
 
 

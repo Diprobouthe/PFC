@@ -35,6 +35,7 @@ urlpatterns = [
     path('friendly-games/', include('friendly_games.urls')),  # New parallel friendly games system
     path('billboard/', include('billboard.urls')),  # Billboard module for player activity declarations
     path('invites/', include('invites.urls')),  # Targeted invitation system
+    path('community/', include('community.urls')),
 
     # Shot Accuracy Tracker API
     path('api/shoot/', include('shooting.urls')),

@@ -1,0 +1,173 @@
+import uuid
+from datetime import timedelta
+from decimal import Decimal
+
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from django.urls import reverse
+
+from billboard.community_presence import CommunityPresenceReport
+from courts.models import CourtComplex
+from friendly_games.models import PlayerCodename
+from invites.models import TeamBuildSession, Invitation
+from teams.models import Team
+from .crowd_rewards import record_report, process_crowd_report
+from .models import CommunityTask, CrowdReportEvent, LedgerTransaction, TaskAction, Wallet
+from .services import EconomyError, InsufficientFunds
+from .task_services import create_task, start_build, respond_invite, transition
+from .tests import make_players
+
+
+class TaskTests(TestCase):
+    def setUp(self):
+        self.a, self.b, self.c = make_players()
+        self.ca, self.cb, self.cc = [
+            PlayerCodename.objects.get_or_create(player=p)[0].codename
+            for p in (self.a, self.b, self.c)]
+        self.config = override_settings(
+            COMMUNITY_ECONOMY_ENABLED=True,
+            COMMUNITY_PILOT_PLAYER_IDS=",".join(str(p.pk) for p in (self.a, self.b, self.c)),
+            COMMUNITY_PILOT_START=(timezone.now()-timedelta(days=1)).isoformat(),
+            COMMUNITY_PILOT_TIMEZONE="Europe/Athens",
+        )
+        self.config.enable()
+        self.addCleanup(self.config.disable)
+        self.deadline = timezone.now() + timedelta(days=2)
+
+    def create(self, **kw):
+        fields = dict(actor_id=self.a.pk, task_id=uuid.uuid4(), title="Court gravel",
+                      description="Restore court", category="maintenance",
+                      deadline=self.deadline, team_size=2, reward_units=50001)
+        fields.update(kw)
+        return create_task(**fields)
+
+    def build(self, task):
+        s, invites = start_build(task_id=task.pk, actor_id=self.b.pk, recipients=[self.c.pk])
+        return s, invites[0]
+
+    def ready(self):
+        task = self.create()
+        s, inv = self.build(task)
+        respond_invite(token=inv.token, actor_id=self.c.pk, accept=True)
+        return task, s
+
+    def balance(self, p):
+        return Wallet.objects.get(player=p).balance_units
+
+    def test_create_reserve_and_duplicate(self):
+        pk = uuid.uuid4()
+        t = self.create(task_id=pk)
+        self.assertEqual(self.create(task_id=pk).pk, t.pk)
+        self.assertEqual(self.balance(self.a), 49999)
+        self.assertEqual(CommunityTask.objects.count(), 1)
+        with self.assertRaises(InsufficientFunds):
+            self.create(reward_units=60000)
+        self.assertEqual(CommunityTask.objects.count(), 1)
+
+    def test_task_team_no_sport_mutation_and_settlement(self):
+        teams_before = Team.objects.count()
+        original_team = self.b.team_id
+        task, session = self.ready()
+        session.refresh_from_db()
+        self.assertEqual(session.status, TeamBuildSession.SESSION_COMPLETE)
+        self.assertIsNone(session.created_team_id)
+        self.assertIsNone(session.create_team())
+        self.b.refresh_from_db()
+        self.c.refresh_from_db()
+        self.assertEqual(self.b.team_id, original_team)
+        self.assertEqual(self.c.team_id, original_team)
+        self.assertEqual(Team.objects.count(), teams_before)
+        transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
+        with self.assertRaises(EconomyError):
+            transition(task_id=task.pk, actor_id=self.b.pk, action="agree")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(self.balance(self.a), 54999)
+        self.assertEqual(self.balance(self.b)+self.balance(self.c), 250001)
+        self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 0)
+        with self.assertRaises(EconomyError):
+            transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(LedgerTransaction.objects.filter(kind="settle").count(), 1)
+
+    def test_reject_result_and_resubmit(self):
+        task, _ = self.ready()
+        transition(task_id=task.pk, actor_id=self.c.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="disagree")
+        self.assertFalse(LedgerTransaction.objects.filter(kind="settle").exists())
+        transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(list(TaskAction.objects.filter(task=task).values_list("action", flat=True))[-4:],
+                         ["submit", "disagree", "submit", "agree"])
+
+    def test_decline_reopens_and_stale_invitation_cannot_accept(self):
+        task = self.create()
+        _, inv = self.build(task)
+        respond_invite(token=inv.token, actor_id=self.c.pk, accept=False)
+        task.refresh_from_db()
+        self.assertEqual(task.status, "open")
+        self.build(task)
+        with self.assertRaises(EconomyError):
+            respond_invite(token=inv.token, actor_id=self.c.pk, accept=True)
+
+    def test_cancel_refunds_and_closes_invites(self):
+        task = self.create()
+        _, inv = self.build(task)
+        transition(task_id=task.pk, actor_id=self.a.pk, action="cancel")
+        self.assertEqual(self.balance(self.a), 100000)
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, Invitation.STATUS_EXPIRED)
+
+    def test_owner_cannot_execute_and_wrong_recipient_cannot_accept(self):
+        task = self.create()
+        with self.assertRaises(EconomyError):
+            start_build(task_id=task.pk, actor_id=self.a.pk, recipients=[self.b.pk])
+        _, inv = self.build(task)
+        with self.assertRaises(EconomyError):
+            respond_invite(token=inv.token, actor_id=self.a.pk, accept=True)
+
+    def login(self, code):
+        session = self.client.session
+        session["player_codename"] = code
+        session.save()
+
+    def test_existing_invitation_hub_and_accept_route(self):
+        task = self.create()
+        self.login(self.cb)
+        r = self.client.get(reverse("invites:hub"), {"task": str(task.pk)})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Create Team for Task")
+        r = self.client.post(reverse("invites:send"), data={
+            "invite_type": "team_build", "build_type": "task", "task_id": str(task.pk),
+            "target_size": 2, "recipient_ids": [self.c.pk]}, content_type="application/json")
+        self.assertTrue(r.json()["ok"], r.content)
+        inv = Invitation.objects.get(session_id=r.json()["session_id"])
+        self.login(self.cc)
+        r = self.client.post(reverse("invites:accept", args=[inv.token]))
+        self.assertTrue(r.json()["task_ready"], r.content)
+        r = self.client.get(reverse("community:task", args=[task.pk]))
+        self.assertContains(r, "Submit Result")
+
+    def test_disabled_has_no_task_ui(self):
+        self.login(self.ca)
+        with override_settings(COMMUNITY_ECONOMY_ENABLED=False):
+            self.assertEqual(self.client.get(reverse("community:tasks")).status_code, 404)
+            with self.assertRaises(EconomyError):
+                self.create()
+
+    def test_crowd_reports_repeated_updates_and_source_history(self):
+        court = CourtComplex.objects.create(name="Pilot")
+        report = CommunityPresenceReport.create_or_update(court, 6, self.ca)
+        with self.captureOnCommitCallbacks(execute=True):
+            record_report(report, self.ca, 6)
+        first = CrowdReportEvent.objects.get()
+        self.assertTrue(first.rewarded)
+        report.update_count(7, self.ca)
+        with self.captureOnCommitCallbacks(execute=True):
+            record_report(report, self.ca, 7)
+        self.assertEqual(self.balance(self.a), 100500)
+        self.assertEqual(set(CrowdReportEvent.objects.values_list("reported_count", flat=True)), {6, 7})
+        CrowdReportEvent.objects.filter(pk=first.pk).update(created_at=timezone.now()-timedelta(minutes=16))
+        with self.captureOnCommitCallbacks(execute=True):
+            record_report(report, self.ca, 7)
+        self.assertEqual(self.balance(self.a), 101000)
+        process_crowd_report(first.pk)
+        self.assertEqual(self.balance(self.a), 101000)
