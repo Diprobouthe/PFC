@@ -1,0 +1,259 @@
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from threading import Barrier
+
+from django.db import close_old_connections, connection
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from friendly_games.models import PlayerCodename
+from .models import CommunityTask, LedgerTransaction, MarketOffer, MarketOrder, Wallet
+from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
+from .market_services import purchase, close_order, burn_credits, treasury_summary
+from .task_services import create_task, start_build, respond_invite, transition
+from .tests import make_players, balance, award
+
+
+class MarketFixture:
+    def setup_market(self):
+        self.a, self.b, self.c = make_players()
+        self.ca, self.cb, self.cc = [
+            PlayerCodename.objects.get_or_create(player=p)[0].codename
+            for p in (self.a, self.b, self.c)]
+        config = override_settings(
+            COMMUNITY_ECONOMY_ENABLED=True,
+            COMMUNITY_PILOT_PLAYER_IDS=",".join(str(p.pk) for p in (self.a, self.b, self.c)),
+            COMMUNITY_PILOT_START=(timezone.now()-timedelta(days=1)).isoformat(),
+            COMMUNITY_PILOT_TIMEZONE="Europe/Athens",
+            COMMUNITY_MARKET_MANAGER_IDS=str(self.a.pk),
+        )
+        config.enable()
+        self.addCleanup(config.disable)
+        self.offer = MarketOffer.objects.create(title="Club jersey", description="Size M",
+            category="product", price_units=40000, available_quantity=2,
+            created_by=self.a, updated_by=self.a)
+
+    def buy(self, player=None, order_id=None, revision=None):
+        return purchase(buyer_id=(player or self.b).pk, order_id=order_id or uuid.uuid4(),
+                        offer_id=self.offer.pk, revision=revision or self.offer.updated_at)
+
+    def close(self, order, action="deliver"):
+        return close_order(actor_id=self.a.pk, order_id=order.pk, action=action,
+                           reason="Unavailable" if action=="refund" else "")
+
+    def treasury(self):
+        return Wallet.objects.get(kind="treasury").balance_units
+
+
+class MarketTests(MarketFixture, TestCase):
+    def setUp(self):
+        self.setup_market()
+
+    def login(self, code, client=None):
+        client = client or self.client
+        session = client.session
+        session["player_codename"] = code
+        session.save()
+
+    def create_treasury_task(self, actor=None, units=30000):
+        return create_task(actor_id=(actor or self.a).pk, task_id=uuid.uuid4(),
+            title="Court gravel", description="Restore court", category="maintenance",
+            deadline=timezone.now()+timedelta(days=1), team_size=2,
+            reward_units=units, treasury_funded=True)
+
+    def test_purchase_replay_stock_and_supply(self):
+        pk = uuid.uuid4()
+        order = self.buy(order_id=pk)
+        self.assertEqual(self.buy(order_id=pk).pk, order.pk)
+        with self.assertRaises(EventConflict):
+            self.buy(player=self.c, order_id=pk)
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.available_quantity, 1)
+        self.assertEqual(balance(self.b), 60000)
+        self.assertEqual(self.treasury(), 40000)
+        self.assertEqual(treasury_summary(), {"outstanding": 100000, "players": 60000,
+            "escrow": 0, "treasury": 40000, "pending": 40000, "available": 0})
+
+    def test_refund_releases_stock_once_even_after_price_change(self):
+        order = self.buy()
+        self.offer.refresh_from_db()
+        self.offer.price_units = 90000
+        self.offer.save()
+        self.close(order, "refund")
+        self.close(order, "refund")
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.available_quantity, 2)
+        self.assertEqual(balance(self.b), 100000)
+        self.assertEqual(self.treasury(), 0)
+        self.assertEqual(MarketOrder.objects.get(pk=order.pk).status, "refunded")
+        with self.assertRaises(EconomyError):
+            self.close(order, "deliver")
+
+    def test_insufficient_credit_rolls_back_order_stock_and_initial(self):
+        self.offer.price_units = 101000
+        self.offer.save()
+        with self.assertRaises(InsufficientFunds):
+            self.buy()
+        self.assertFalse(MarketOrder.objects.exists())
+        self.assertFalse(Wallet.objects.exists())
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.available_quantity, 2)
+
+    def test_stale_expired_unpublished_and_sold_out_offer(self):
+        old = self.offer.updated_at
+        self.offer.price_units = 45000
+        self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.buy(revision=old)
+        self.offer.expires_at = timezone.now()-timedelta(seconds=1)
+        self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.buy()
+        self.offer.expires_at = None
+        self.offer.is_active = False
+        self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.buy()
+        self.offer.is_active = True
+        self.offer.available_quantity = 0
+        self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.buy()
+        self.assertFalse(MarketOrder.objects.exists())
+
+    def test_refund_liability_cannot_be_burned_or_spent(self):
+        order = self.buy()
+        with self.assertRaises(InsufficientFunds):
+            burn_credits(actor_id=self.a.pk, burn_id=uuid.uuid4(), units=1, reason="test")
+        with self.assertRaises(InsufficientFunds):
+            self.create_treasury_task()
+        self.assertFalse(CommunityTask.objects.exists())
+        self.close(order)
+        self.assertEqual(treasury_summary()["available"], 40000)
+        bid = uuid.uuid4()
+        burn_credits(actor_id=self.a.pk, burn_id=bid, units=10000, reason="Retirement")
+        burn_credits(actor_id=self.a.pk, burn_id=bid, units=10000, reason="Retirement")
+        self.assertEqual(self.treasury(), 30000)
+        self.assertEqual(treasury_summary()["outstanding"], 90000)
+        with self.assertRaises(EconomyError):
+            self.close(order, "refund")
+
+    def test_treasury_task_settle_without_minting_bonus(self):
+        self.close(self.buy())
+        task = self.create_treasury_task()
+        self.assertTrue(task.treasury_funded)
+        self.assertEqual(task.bonus_bps, 0)
+        self.assertEqual(self.treasury(), 10000)
+        self.assertEqual(treasury_summary()["escrow"], 30000)
+        # Both recipient initial wallets are initialized before settlement.
+        award(self.c)
+        outstanding = treasury_summary()["outstanding"]
+        _, invites = start_build(task_id=task.pk, actor_id=self.b.pk, recipients=[self.c.pk])
+        respond_invite(token=invites[0].token, actor_id=self.c.pk, accept=True)
+        transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(balance(self.b), 75000)
+        self.assertEqual(balance(self.c), 115000)
+        self.assertEqual(treasury_summary()["outstanding"], outstanding)
+        self.assertEqual(treasury_summary()["escrow"], 0)
+
+    def test_treasury_task_cancel_returns_treasury_not_manager(self):
+        self.close(self.buy())
+        task = self.create_treasury_task()
+        transition(task_id=task.pk, actor_id=self.a.pk, action="cancel")
+        self.assertEqual(self.treasury(), 40000)
+        self.assertFalse(Wallet.objects.filter(player=self.a).exists())
+
+    def test_authorization_and_no_generic_market_reversal(self):
+        order = self.buy()
+        with self.assertRaises(EconomyError):
+            close_order(actor_id=self.b.pk, order_id=order.pk, action="deliver")
+        with self.assertRaises(EconomyError):
+            burn_credits(actor_id=self.b.pk, burn_id=uuid.uuid4(), units=1, reason="test")
+        with self.assertRaises(EconomyError):
+            self.create_treasury_task(actor=self.b)
+        txn = LedgerTransaction.objects.get(source_type="market_order", kind="transfer")
+        with self.assertRaises(EconomyError):
+            reverse_transaction(transaction_id=txn.pk, reason="bypass")
+        with override_settings(COMMUNITY_MARKET_MANAGER_IDS=""):
+            with self.assertRaises(EconomyError):
+                self.close(order)
+
+    def test_market_ui_permission_buy_and_private_orders(self):
+        self.login(self.cb)
+        r = self.client.get(reverse("community:market"))
+        self.assertContains(r, "Club jersey")
+        self.assertNotContains(r, "Manage Market")
+        self.assertEqual(self.client.get(reverse("community:market_manage")).status_code, 404)
+        r = self.client.post(reverse("community:market_buy", args=[self.offer.pk]), {
+            "order_id": uuid.uuid4(), "revision": self.offer.updated_at.isoformat()})
+        self.assertRedirects(r, reverse("community:market_orders"))
+        self.assertContains(self.client.get(reverse("community:market_orders")), "Club jersey")
+        self.login(self.cc)
+        self.assertNotContains(self.client.get(reverse("community:market_orders")), "Club jersey")
+        self.login(self.ca)
+        self.assertContains(self.client.get(reverse("community:market_manage")), "Club jersey")
+
+    def test_manager_create_and_edit_offer_stale_stock(self):
+        self.login(self.ca)
+        r = self.client.post(reverse("community:offer_create"), {
+            "title": "Tournament fee", "category": "participation", "description": "One registration",
+            "price": "25.5", "quantity": 3, "is_active": "on"})
+        self.assertRedirects(r, reverse("community:market_manage"))
+        offer = MarketOffer.objects.get(title="Tournament fee")
+        self.assertEqual(offer.price_units, 25500)
+        old_qty = self.offer.available_quantity
+        self.buy()
+        r = self.client.post(reverse("community:offer_edit", args=[self.offer.pk]), {
+            "title": "Club jersey", "category": "product", "description": "Size M",
+            "price": "40", "quantity": 2, "is_active": "on",
+            "revision": self.offer.updated_at.isoformat(), "old_quantity": old_qty})
+        self.assertContains(r, "Offer or stock changed")
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.available_quantity, 1)
+
+    def test_disabled_and_csrf(self):
+        self.login(self.ca)
+        with override_settings(COMMUNITY_ECONOMY_ENABLED=False):
+            self.assertEqual(self.client.get(reverse("community:market")).status_code, 404)
+            self.assertEqual(self.client.get(reverse("community:market_manage")).status_code, 404)
+            with self.assertRaises(EconomyError):
+                self.buy()
+        client = Client(enforce_csrf_checks=True)
+        self.login(self.cb, client)
+        r = client.post(reverse("community:market_buy", args=[self.offer.pk]), {
+            "order_id": uuid.uuid4(), "revision": self.offer.updated_at.isoformat()})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(MarketOrder.objects.exists())
+
+
+class MarketConcurrencyTests(MarketFixture, TransactionTestCase):
+    def setUp(self):
+        self.setup_market()
+
+    def test_last_unit_only_one_buyer(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL locking test")
+        self.offer.available_quantity = 1
+        self.offer.save()
+        barrier = Barrier(2)
+        def run(pid):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                purchase(buyer_id=pid, order_id=uuid.uuid4(),
+                         offer_id=self.offer.pk, revision=self.offer.updated_at)
+                return "bought"
+            except EconomyError:
+                return "rejected"
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(run, [self.b.pk, self.c.pk]))
+        self.assertCountEqual(result, ["bought", "rejected"])
+        self.assertEqual(MarketOrder.objects.count(), 1)
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.available_quantity, 0)
+        self.assertEqual(self.treasury(), 40000)

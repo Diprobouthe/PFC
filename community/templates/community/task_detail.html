@@ -10,6 +10,7 @@
             <h1 class="h4 mt-2">{{ task.title }}</h1>
             <p style="white-space:pre-wrap">{{ task.description }}</p>
             <div>{% translate "Initiator" %}: {{ task.initiator.name }}</div>
+            {% if task.treasury_funded %}<div class="small text-muted">{% translate "Funded by the community treasury" %}</div>{% endif %}
             <div>{% translate "Deadline" %}: {% localtime off %}{{ deadline_local|date:"d/m/Y H:i T" }}{% endlocaltime %}</div>
             <div class="my-3"><strong class="fs-4">{{ reward|floatformat:"-3" }} CC</strong> · {{ task.team_size }} {% translate "players" %}</div>
             {% if members %}

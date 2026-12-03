@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Community Market" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:860px">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 mb-0">{% translate "Community Market" %}</h1>
+        {% if balance != None %}<span class="fw-bold"><i class="fas fa-wallet me-1"></i>{{ balance|floatformat:"-3" }} CC</span>{% endif %}
+    </div>
+    {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-outline-primary" href="{% url 'community:market_orders' %}">{% translate "My Purchases" %}</a>
+        <a class="btn btn-outline-secondary" href="{% url 'community:tasks' %}">{% translate "Community Tasks" %}</a>
+        {% if manager %}<a class="btn btn-primary" href="{% url 'community:market_manage' %}">{% translate "Manage Market" %}</a>{% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-1 mb-3">
+        <a class="btn btn-sm {% if not category %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="{% url 'community:market' %}">{% translate "All" %}</a>
+        {% for key, name in categories %}<a class="btn btn-sm {% if category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?category={{ key }}">{{ name }}</a>{% endfor %}
+    </div>
+    <div class="row g-3">
+        {% for row in rows %}
+        <div class="col-12 col-sm-6">
+            <article class="card h-100">
+                {% if row.offer.image %}<img src="{{ row.offer.image.url }}" class="card-img-top" style="height:180px;object-fit:contain" loading="lazy" alt="{{ row.offer.title }}">{% endif %}
+                <div class="card-body d-flex flex-column">
+                    <div class="small text-muted">{{ row.offer.get_category_display }} · {{ row.offer.available_quantity }} {% translate "available" %}</div>
+                    <h2 class="h5 mt-1">{{ row.offer.title }}</h2>
+                    <p class="mb-2" style="white-space:pre-wrap">{{ row.offer.description }}</p>
+                    {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
+                    <div class="mt-auto pt-3">
+                        <details>
+                            <summary class="btn {% if balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "Buy" %} · {{ row.price|floatformat:"-3" }} CC</summary>
+                            <form method="post" class="mt-2" action="{% url 'community:market_buy' row.offer.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="order_id" value="{{ row.order_id }}">
+                                <input type="hidden" name="revision" value="{{ row.revision }}">
+                                <p class="small">{% translate "Confirm purchase of one unit. The community will arrange delivery." %}</p>
+                                <button class="btn btn-success w-100" {% if balance != None and balance < row.price %}disabled{% endif %}>{% translate "Confirm purchase" %} · {{ row.price|floatformat:"-3" }} CC</button>
+                            </form>
+                        </details>
+                    </div>
+                </div>
+            </article>
+        </div>
+        {% empty %}<p class="text-muted">{% translate "No offers are currently available." %}</p>{% endfor %}
+    </div>
+    <div class="card mt-4"><div class="card-body">
+        <h2 class="h6"><i class="fas fa-heart me-1"></i>{% translate "Support your Community" %}</h2>
+        <p class="mb-0">{% translate "Community Market rewards participation and contribution. If you wish to obtain an item by supporting your club financially, please contact the club directly." %}</p>
+    </div></div>
+</div>
+{% endblock %}

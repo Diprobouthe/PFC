@@ -106,3 +106,38 @@ review. No new sporting rules or team membership changes.
 HelperEvent retains actual operator attribution and source evidence separately
 from the delegated participant. Targeted replay actions: score_helper
 (EVENT ID), training_helpers (session UUID), super_melee (tournament ID).
+
+## Phase 4 — Community Market and Treasury
+
+The existing PFC rating Market is unchanged. The new Community Market is
+linked from the private wallet and is visible only to the configured pilot.
+Configure COMMUNITY_MARKET_MANAGER_IDS as comma-separated stable Player IDs,
+also in the pilot roster. Manager authorization is checked server-side on
+every offer, order and treasury action. No new identity or payment provider.
+
+Offer manager: title, category, description, CC price, finite remaining stock,
+optional photo, optional expiry date, publish/unpublish. Photos are re-encoded
+to JPEG and stored via existing media storage. Separate offers for variants
+(e.g. clothing sizes). No EUR fields, conversions, cash purchase, checkout,
+shipping, automatic voucher issue, or automatic tournament registration.
+Purchases are manually fulfilled by the community. One unit per purchase,
+confirmed terms and UUID request ID, atomic stock and wallet changes. Order
+snapshot preserves price and description. Pending orders can be delivered or
+refunded once; delivery is terminal. Refund restores stock and original CC.
+
+Treasury: single pilot institution wallet, treasury:pilot, not a player.
+Market purchase credits enter Treasury immediately but remain committed to
+possible refunds until delivered. Only uncommitted balance may fund tasks or
+be burned. Treasury tasks reuse existing task workflow, no 10% minted bonus;
+cancellation refunds Treasury. Manager remains task initiator/validator.
+Burn is irreversible, requires confirmation and reason, with actor audit.
+All treasury writes use existing ledger issuer lock. Direct generic reversal
+of a market purchase or treasury burn is disallowed. Outstanding supply =
+players + treasury + task escrow. Dashboard reads current balances and pending
+orders, not a historical snapshot. No cross-community claims or transfers.
+
+Pilot remains off by default. Before enabling: select roster and managers,
+set timezone-aware pilot start, verify media persistence and migration, agree
+stock/prices, initialize wallets via existing community_pilot command and run
+a real purchase/refund/task test with controlled accounts. No production
+configuration changed by this PR.

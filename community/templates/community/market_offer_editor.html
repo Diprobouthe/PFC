@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Market Offer" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:600px">
+    <a href="{% url 'community:market_manage' %}">← {% translate "Manage Market" %}</a>
+    <h1 class="h4 my-3">{% if offer %}{% translate "Edit Offer" %}{% else %}{% translate "Add Offer" %}{% endif %}</h1>
+    {% if offer.image %}<img src="{{ offer.image.url }}" class="img-thumbnail mb-3" style="max-height:160px" alt="{{ offer.title }}">{% endif %}
+    <form method="post" enctype="multipart/form-data" class="card"><div class="card-body">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button class="btn btn-primary w-100">{% translate "Save Offer" %}</button>
+    </div></form>
+    <p class="small text-muted mt-2">{% translate "Quantity means remaining available units. Use separate offers for sizes or different services. Unpublish an offer rather than deleting it." %}</p>
+</div>
+{% endblock %}

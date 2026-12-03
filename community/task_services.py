@@ -46,13 +46,17 @@ def member_ids(build):
 
 
 @transaction.atomic
-def create_task(*, actor_id, task_id, title, description, category, deadline, team_size, reward_units):
+def create_task(*, actor_id, task_id, title, description, category, deadline, team_size, reward_units,
+                treasury_funded=False):
     require_pilot(actor_id)
+    if treasury_funded:
+        from .market_services import require_manager
+        require_manager(actor_id)
     prior = CommunityTask.objects.select_for_update().filter(pk=task_id).first()
     if prior:
         if (prior.initiator_id, prior.title, prior.description, prior.category,
-            prior.deadline, prior.team_size, prior.reward_units) != (
-            actor_id, title, description, category, deadline, team_size, reward_units):
+            prior.deadline, prior.team_size, prior.reward_units, prior.treasury_funded) != (
+            actor_id, title, description, category, deadline, team_size, reward_units, treasury_funded):
             raise EconomyError("Task identifier already used")
         return prior
     if not title or not description or category not in CommunityTask.Category.values:
@@ -60,13 +64,16 @@ def create_task(*, actor_id, task_id, title, description, category, deadline, te
     if not 2 <= team_size <= 6 or reward_units < max(6, team_size) or deadline <= timezone.now():
         raise EconomyError("Invalid budget, team size or deadline")
     policy = active_policy()
-    award_reward(player_id=actor_id, reward="initial", source_type="player", source_id=actor_id)
+    if not treasury_funded:
+        award_reward(player_id=actor_id, reward="initial", source_type="player", source_id=actor_id)
     task = CommunityTask.objects.create(
         id=task_id, initiator_id=actor_id, title=title, description=description,
         category=category, deadline=deadline, team_size=team_size, reward_units=reward_units,
-        policy=policy, bonus_bps=policy.task_initiator_bps,
+        policy=policy, bonus_bps=0 if treasury_funded else policy.task_initiator_bps,
+        treasury_funded=treasury_funded,
     )
-    reserve_task(task_id=task.pk, player_id=actor_id, units=reward_units)
+    reserve_task(task_id=task.pk, player_id=actor_id, units=reward_units,
+                 treasury_funded=treasury_funded)
     _log(task, actor_id, "created")
     return task
 
