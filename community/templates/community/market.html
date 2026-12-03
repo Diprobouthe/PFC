@@ -5,7 +5,7 @@
 <div class="container py-3" style="max-width:860px">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h4 mb-0">{% translate "Community Market" %}</h1>
-        {% if balance != None %}<span class="fw-bold"><i class="fas fa-wallet me-1"></i>{{ balance|floatformat:"-3" }} CC</span>{% endif %}
+        {% if balance != None %}<span class="fw-bold"><i class="fas fa-wallet me-1"></i>{{ balance|floatformat:"-3" }} CB</span>{% endif %}
     </div>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="d-flex flex-wrap gap-2 mb-3">
@@ -29,13 +29,13 @@
                     {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
                     <div class="mt-auto pt-3">
                         <details>
-                            <summary class="btn {% if balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "Buy" %} · {{ row.price|floatformat:"-3" }} CC</summary>
+                            <summary class="btn {% if balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "Buy" %} · {{ row.price|floatformat:"-3" }} CB</summary>
                             <form method="post" class="mt-2" action="{% url 'community:market_buy' row.offer.pk %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="order_id" value="{{ row.order_id }}">
                                 <input type="hidden" name="revision" value="{{ row.revision }}">
                                 <p class="small">{% translate "Confirm purchase of one unit. The community will arrange delivery." %}</p>
-                                <button class="btn btn-success w-100" {% if balance != None and balance < row.price %}disabled{% endif %}>{% translate "Confirm purchase" %} · {{ row.price|floatformat:"-3" }} CC</button>
+                                <button class="btn btn-success w-100" {% if balance != None and balance < row.price %}disabled{% endif %}>{% translate "Confirm purchase" %} · {{ row.price|floatformat:"-3" }} CB</button>
                             </form>
                         </details>
                     </div>

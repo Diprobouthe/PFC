@@ -12,7 +12,7 @@
             <div>{% translate "Initiator" %}: {{ task.initiator.name }}</div>
             {% if task.treasury_funded %}<div class="small text-muted">{% translate "Funded by the community treasury" %}</div>{% endif %}
             <div>{% translate "Deadline" %}: {% localtime off %}{{ deadline_local|date:"d/m/Y H:i T" }}{% endlocaltime %}</div>
-            <div class="my-3"><strong class="fs-4">{{ reward|floatformat:"-3" }} CC</strong> · {{ task.team_size }} {% translate "players" %}</div>
+            <div class="my-3"><strong class="fs-4">{{ reward|floatformat:"-3" }} CB</strong> · {{ task.team_size }} {% translate "players" %}</div>
             {% if members %}
             <h2 class="h6">{% translate "Task Team" %}</h2>
             <ul>{% for player in members %}<li>{{ player.name }}</li>{% endfor %}</ul>
@@ -29,7 +29,7 @@
                 <button class="btn btn-outline-danger" name="action" value="disagree"><i class="fas fa-thumbs-down me-1"></i>{% translate "Reject" %}</button>
                 {% endif %}
                 {% if can_release %}<button class="btn btn-outline-secondary" name="action" value="release">{% translate "Release Task Team" %}</button>{% endif %}
-                {% if can_cancel %}<button class="btn btn-outline-danger" name="action" value="cancel">{% translate "Cancel Task and refund Credits" %}</button>{% endif %}
+                {% if can_cancel %}<button class="btn btn-outline-danger" name="action" value="cancel">{% translate "Cancel Task and refund CB" %}</button>{% endif %}
             </form>
             {% endif %}
         </div>

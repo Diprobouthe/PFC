@@ -58,7 +58,7 @@ class OfferForm(StyledForm):
     title = forms.CharField(max_length=100)
     category = forms.ChoiceField(choices=MarketOffer.Category.choices)
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
-    price = forms.DecimalField(label="Price (CC)", min_value=Decimal("0.001"),
+    price = forms.DecimalField(label="Price (CB)", min_value=Decimal("0.001"),
                                max_digits=12, decimal_places=3)
     quantity = forms.IntegerField(label="Available quantity", min_value=0, max_value=100000)
     expiry = forms.DateField(required=False, label="Last available day",
@@ -96,10 +96,10 @@ class BuyForm(forms.Form):
 
 class BurnForm(StyledForm):
     burn_id = forms.UUIDField(widget=forms.HiddenInput)
-    amount = forms.DecimalField(label="Credits to retire", min_value=Decimal("0.001"),
+    amount = forms.DecimalField(label="CB to retire", min_value=Decimal("0.001"),
                                 max_digits=12, decimal_places=3)
     reason = forms.CharField(max_length=200)
-    confirm = forms.BooleanField(label="I understand that these Credits will be permanently retired.")
+    confirm = forms.BooleanField(label="I understand that these Chinese Boules will be permanently retired.")
 
 
 def offer_rows(qs):
@@ -241,7 +241,7 @@ def burn(request):
             data = form.cleaned_data
             burn_credits(actor_id=player.pk, burn_id=data["burn_id"],
                          units=int(data["amount"] * UNITS_PER_CREDIT), reason=data["reason"])
-            messages.success(request, "Credits permanently retired.")
+            messages.success(request, "Chinese Boules permanently retired.")
         except EconomyError as exc:
             messages.error(request, str(exc))
     return redirect("community:market_manage")

@@ -7,12 +7,12 @@
     <h1 class="h4 my-3">{% translate "Community Treasury" %}</h1>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="row g-2 mb-3">
-        <div class="col-6"><div class="card card-body"><small>{% translate "Outstanding Credits" %}</small><strong class="fs-4">{{ totals.outstanding|floatformat:"-3" }} CC</strong></div></div>
-        <div class="col-6"><div class="card card-body"><small>{% translate "Player wallets" %}</small><strong class="fs-4">{{ totals.players|floatformat:"-3" }} CC</strong></div></div>
-        <div class="col-6"><div class="card card-body"><small>{% translate "Treasury balance" %}</small><strong class="fs-4">{{ totals.treasury|floatformat:"-3" }} CC</strong></div></div>
-        <div class="col-6"><div class="card card-body"><small>{% translate "Task escrow" %}</small><strong class="fs-4">{{ totals.escrow|floatformat:"-3" }} CC</strong></div></div>
-        <div class="col-6"><div class="card card-body"><small>{% translate "Reserved for refunds" %}</small><strong>{{ totals.pending|floatformat:"-3" }} CC</strong></div></div>
-        <div class="col-6"><div class="card card-body"><small>{% translate "Available treasury" %}</small><strong>{{ totals.available|floatformat:"-3" }} CC</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Outstanding CB" %}</small><strong class="fs-4">{{ totals.outstanding|floatformat:"-3" }} CB</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Player wallets" %}</small><strong class="fs-4">{{ totals.players|floatformat:"-3" }} CB</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Treasury balance" %}</small><strong class="fs-4">{{ totals.treasury|floatformat:"-3" }} CB</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Task escrow" %}</small><strong class="fs-4">{{ totals.escrow|floatformat:"-3" }} CB</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Reserved for refunds" %}</small><strong>{{ totals.pending|floatformat:"-3" }} CB</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Available treasury" %}</small><strong>{{ totals.available|floatformat:"-3" }} CB</strong></div></div>
     </div>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:tasks' %}">{% translate "Fund Community Tasks" %}</a>
     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -21,14 +21,14 @@
     </div>
     {% for row in offers %}
     <a class="card text-decoration-none text-reset mb-2" href="{% url 'community:offer_edit' row.offer.pk %}"><div class="card-body">
-        <strong>{{ row.offer.title }}</strong> · {{ row.price|floatformat:"-3" }} CC
+        <strong>{{ row.offer.title }}</strong> · {{ row.price|floatformat:"-3" }} CB
         <div class="small text-muted">{{ row.offer.available_quantity }} {% translate "remaining" %} · {% if row.offer.is_active %}{% translate "Published" %}{% else %}{% translate "Unpublished" %}{% endif %}</div>
     </div></a>
     {% empty %}<p class="text-muted">{% translate "No offers yet." %}</p>{% endfor %}
     <h2 class="h5 mt-4">{% translate "Pending purchases" %}</h2>
     {% for row in pending %}
     <article class="card mb-2"><div class="card-body">
-        <strong>{{ row.order.title_snapshot }}</strong> · {{ row.price|floatformat:"-3" }} CC
+        <strong>{{ row.order.title_snapshot }}</strong> · {{ row.price|floatformat:"-3" }} CB
         <div>{{ row.order.buyer.name }} · {{ row.order.created_at|date:"d/m/Y H:i" }}</div>
         <small class="text-muted">{{ row.order.pk }}</small>
         <form method="post" action="{% url 'community:order_action' row.order.pk %}" class="mt-2">
@@ -45,16 +45,16 @@
     </div></article>
     {% empty %}<p class="text-muted">{% translate "No pending purchases." %}</p>{% endfor %}
     <details class="card mt-3"><summary class="card-header">{% translate "Recent closed purchases" %}</summary><div class="card-body">
-        {% for row in closed %}<div class="border-bottom py-2"><strong>{{ row.order.title_snapshot }}</strong> · {{ row.order.buyer.name }} · {{ row.price|floatformat:"-3" }} CC<br><small>{{ row.order.get_status_display }} · {{ row.order.closed_at|date:"d/m/Y H:i" }} · {{ row.order.closed_by.name }} {{ row.order.close_reason }}</small></div>
+        {% for row in closed %}<div class="border-bottom py-2"><strong>{{ row.order.title_snapshot }}</strong> · {{ row.order.buyer.name }} · {{ row.price|floatformat:"-3" }} CB<br><small>{{ row.order.get_status_display }} · {{ row.order.closed_at|date:"d/m/Y H:i" }} · {{ row.order.closed_by.name }} {{ row.order.close_reason }}</small></div>
         {% empty %}<p>{% translate "No closed purchases." %}</p>{% endfor %}
     </div></details>
-    <details class="card mt-3"><summary class="card-header">{% translate "Retire Credits (Burn)" %}</summary><div class="card-body">
-        <p class="small">{% translate "Only uncommitted treasury Credits can be retired. This cannot be undone." %}</p>
+    <details class="card mt-3"><summary class="card-header">{% translate "Retire CB (Burn)" %}</summary><div class="card-body">
+        <p class="small">{% translate "Only uncommitted treasury CB can be retired. This cannot be undone." %}</p>
         <form method="post" action="{% url 'community:treasury_burn' %}">
             {% csrf_token %}{{ burn_form.as_p }}
-            <button class="btn btn-outline-danger">{% translate "Permanently retire Credits" %}</button>
+            <button class="btn btn-outline-danger">{% translate "Permanently retire CB" %}</button>
         </form>
-        {% for row in burns %}<div class="border-top mt-2 pt-2 small">{{ row.amount|floatformat:"-3" }} CC · {{ row.burn.reason }} · {{ row.burn.actor.name }} · {{ row.burn.created_at|date:"d/m/Y" }}</div>{% endfor %}
+        {% for row in burns %}<div class="border-top mt-2 pt-2 small">{{ row.amount|floatformat:"-3" }} CB · {{ row.burn.reason }} · {{ row.burn.actor.name }} · {{ row.burn.created_at|date:"d/m/Y" }}</div>{% endfor %}
     </div></details>
 </div>
 {% endblock %}

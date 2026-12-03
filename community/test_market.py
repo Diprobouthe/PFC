@@ -185,6 +185,7 @@ class MarketTests(MarketFixture, TestCase):
         self.login(self.cb)
         r = self.client.get(reverse("community:market"))
         self.assertContains(r, "Club jersey")
+        self.assertContains(r, " CB")
         self.assertNotContains(r, "Manage Market")
         self.assertEqual(self.client.get(reverse("community:market_manage")).status_code, 404)
         r = self.client.post(reverse("community:market_buy", args=[self.offer.pk]), {

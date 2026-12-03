@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container py-3" style="max-width:760px">
     <h1 class="h4 mb-3">{% translate "Community Tasks" %}</h1>
-    {% if balance != None %}<p>{% translate "Available Credits" %}: <strong>{{ balance|floatformat:"-3" }}</strong></p>{% endif %}
+    {% if balance != None %}<p>{% translate "Available CB" %}: <strong>{{ balance|floatformat:"-3" }} CB</strong></p>{% endif %}
     {% for task in tasks %}
     <a class="card text-decoration-none text-reset mb-2" href="{% url 'community:task' task.pk %}">
         <div class="card-body">
@@ -22,7 +22,7 @@
             <form method="post">
                 {% csrf_token %}
                 {{ form.as_p }}
-                <button class="btn btn-primary w-100" type="submit">{% translate "Create Task and reserve Credits" %}</button>
+                <button class="btn btn-primary w-100" type="submit">{% translate "Create Task and reserve CB" %}</button>
             </form>
         </div>
     </details>
