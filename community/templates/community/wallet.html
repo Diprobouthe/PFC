@@ -6,6 +6,14 @@
 <div class="cb-shell">
 <a class="cb-back" href="{% url 'player_profile' player.pk %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "My Profile" %}</a>
 {% include "community/partials/wallet_summary.html" %}
+<section class="cb-panel cb-collection mt-3" aria-label="{% translate 'Chinese Boules banknotes' %}">
+<div class="cb-collection-head"><h2 class="h6 mb-0">{% translate "Chinese Boules banknotes" %}</h2><small class="text-muted">{% translate "Christmas Edition 2024" %}</small></div>
+<div class="cb-notes">
+<figure><img src="{% static 'community/chinese-boule-1.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="1 CB"><figcaption>1 CB</figcaption></figure>
+<figure><img src="{% static 'community/chinese-boule-5.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="5 CB"><figcaption>5 CB</figcaption></figure>
+<figure><img src="{% static 'community/chinese-boule-10.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="10 CB"><figcaption>10 CB</figcaption></figure>
+</div>
+</section>
 <section class="cb-panel mt-3">
 <h2 class="h5">{% translate "Transaction History" %}</h2>
 <p class="small text-muted">{% translate "Latest 30 transactions" %}</p>
