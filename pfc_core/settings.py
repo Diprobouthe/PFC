@@ -131,6 +131,7 @@ INSTALLED_APPS = [
     "invites",       # Targeted invitation system (play + team build)
     'match_tracking',  # Match Tracking page (new, isolated)
     'cert_ratings',     # Certifying Entity independent Elo ratings
+    'community',        # Dormant internal community economy foundation
 ]
 
 # ---------------------------------------------------------------------------
@@ -444,3 +445,6 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20
 }
+
+# Community Credits: no issuance or transfers unless explicitly enabled.
+COMMUNITY_ECONOMY_ENABLED = os.environ.get('COMMUNITY_ECONOMY_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
