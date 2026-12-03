@@ -108,6 +108,7 @@ def task_detail(request, task_id):
         "can_release": leader and task.status in (S.BUILDING, S.ASSIGNED),
         "can_cancel": owner and (task.status in (S.OPEN, S.BUILDING) or
                                  (expired and task.status == S.ASSIGNED)),
+        "deadline_local": task.deadline.astimezone(pilot_config()[2]),
         "reward": Decimal(task.reward_units) / UNITS_PER_CREDIT,
         "bonus": Decimal(task.bonus_bps) / 100,
     })
@@ -156,7 +157,8 @@ def respond_task_invite(request, token, accept):
         return JsonResponse({"error": str(exc)}, status=400)
     _notify(session.creator_id, "invite.accepted" if accept else "invite.rejected",
             {"invite_id": inv.pk, "token": str(inv.token), "recipient_name": player.name,
-             "session_id": session.pk, "target_size": session.target_size})
+             "session_id": session.pk, "target_size": session.target_size,
+             "accepted_count": session.accepted_count})
     if task.status == S.ASSIGNED:
         ids = set(session.accepted_players.values_list("pk", flat=True)) | {session.creator_id}
         for pid in ids:

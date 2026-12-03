@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n tz %}
 {% block title %}{{ task.title }} — PFC{% endblock %}
 {% block content %}
 <div class="container py-3" style="max-width:540px">
@@ -10,7 +10,7 @@
             <h1 class="h4 mt-2">{{ task.title }}</h1>
             <p style="white-space:pre-wrap">{{ task.description }}</p>
             <div>{% translate "Initiator" %}: {{ task.initiator.name }}</div>
-            <div>{% translate "Deadline" %}: {{ task.deadline|date:"d/m/Y H:i" }} UTC</div>
+            <div>{% translate "Deadline" %}: {% localtime off %}{{ deadline_local|date:"d/m/Y H:i T" }}{% endlocaltime %}</div>
             <div class="my-3"><strong class="fs-4">{{ reward|floatformat:"-3" }} CC</strong> · {{ task.team_size }} {% translate "players" %}</div>
             {% if members %}
             <h2 class="h6">{% translate "Task Team" %}</h2>

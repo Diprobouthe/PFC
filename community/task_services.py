@@ -57,7 +57,7 @@ def create_task(*, actor_id, task_id, title, description, category, deadline, te
         return prior
     if not title or not description or category not in CommunityTask.Category.values:
         raise EconomyError("Task title, description and category required")
-    if not 2 <= team_size <= 6 or reward_units < team_size or deadline <= timezone.now():
+    if not 2 <= team_size <= 6 or reward_units < max(6, team_size) or deadline <= timezone.now():
         raise EconomyError("Invalid budget, team size or deadline")
     policy = active_policy()
     award_reward(player_id=actor_id, reward="initial", source_type="player", source_id=actor_id)

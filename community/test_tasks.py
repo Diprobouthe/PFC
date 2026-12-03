@@ -2,7 +2,7 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from django.urls import reverse
 
@@ -145,6 +145,18 @@ class TaskTests(TestCase):
         self.assertTrue(r.json()["task_ready"], r.content)
         r = self.client.get(reverse("community:task", args=[task.pk]))
         self.assertContains(r, "Submit Result")
+
+    def test_task_invitation_requires_csrf_even_on_legacy_route(self):
+        client = Client(enforce_csrf_checks=True)
+        session = client.session
+        session["player_codename"] = self.cb
+        session.save()
+        task = self.create()
+        response = client.post(reverse("invites:send"), data={
+            "invite_type": "team_build", "build_type": "task", "task_id": str(task.pk),
+            "target_size": 2, "recipient_ids": [self.c.pk]}, content_type="application/json")
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(task.builds.exists())
 
     def test_disabled_has_no_task_ui(self):
         self.login(self.ca)

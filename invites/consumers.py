@@ -160,7 +160,13 @@ class InviteConsumer(AsyncWebsocketConsumer):
         }))
 
     async def session_ready(self, event):
-        """Push 'team created' notification to all session participants."""
+        """Push team readiness; task teams have no athletic Team ID or PIN."""
+        if event.get("task_id"):
+            await self.send(text_data=json.dumps({
+                "type": "session.ready", "session_id": event["session_id"],
+                "task_id": event["task_id"], "team_name": event["team_name"],
+            }))
+            return
         await self.send(text_data=json.dumps({
             "type":       "session.ready",
             "session_id": event["session_id"],
