@@ -24,6 +24,15 @@ def pilot_config():
     if not getattr(settings, "COMMUNITY_ECONOMY_ENABLED", False):
         return None
     try:
+        if getattr(settings, "COMMUNITY_HISTORICAL_LAUNCH", False):
+            from .models import RewardPolicy
+            from .historical_launch import eligible_players
+            from teams.models import Player
+            policy = RewardPolicy.objects.filter(pk=2, initial_units=0).first()
+            if not policy:
+                return None
+            roster = frozenset(eligible_players(Player).values_list("pk", flat=True))
+            return roster, policy.effective_at, ZoneInfo(settings.COMMUNITY_PILOT_TIMEZONE)
         roster = frozenset(int(x.strip()) for x in
                            settings.COMMUNITY_PILOT_PLAYER_IDS.split(",") if x.strip())
         start = parse_datetime(settings.COMMUNITY_PILOT_START)
@@ -187,6 +196,8 @@ def private_wallet_summary(player_id):
     try:
         wallet = Wallet.objects.filter(player_id=player_id).first()
         if not wallet:
+            if getattr(settings, "COMMUNITY_HISTORICAL_LAUNCH", False):
+                return {"balance": 0, "earned": 0, "reinvested": 0}
             return {"pending": True}
         entries = LedgerEntry.objects.filter(wallet=wallet)
         earned = entries.filter(delta_units__gt=0).filter(
