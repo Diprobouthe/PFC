@@ -25,6 +25,9 @@ REWARD_FIELDS = {
     "result_validation": "result_validation_units",
     "training": "training_units",
     "crowd_report": "crowd_report_units",
+    "third_party_score": "third_party_score_units",
+    "super_melee": "super_melee_units",
+    "delegated_training": "delegated_training_units",
 }
 
 

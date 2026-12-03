@@ -12,6 +12,7 @@ from .services import _lock_issuer
 logger = logging.getLogger(__name__)
 # Multiple updates in a day are encouraged; rapid repeat submissions are not.
 COOLDOWN_MINUTES = 15
+MAX_REWARDED_PER_DAY = 4
 
 
 @transaction.atomic
@@ -28,6 +29,15 @@ def process_crowd_report(event_id):
         created_at__gte=event.created_at - timedelta(minutes=COOLDOWN_MINUTES),
         created_at__lte=event.created_at + timedelta(minutes=COOLDOWN_MINUTES),
     ).exists():
+        return
+    from datetime import datetime, time
+    day = event.created_at.astimezone(config[2]).date()
+    start = datetime.combine(day, time.min, tzinfo=config[2])
+    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=config[2])
+    if CrowdReportEvent.objects.filter(
+        player_id=event.player_id, rewarded=True,
+        created_at__gte=start, created_at__lt=end,
+    ).count() >= MAX_REWARDED_PER_DAY:
         return
     _grant(config, event.player_id, "crowd_report", "crowd_report_event",
            event.pk, event.created_at)

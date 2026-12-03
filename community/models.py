@@ -47,6 +47,9 @@ class RewardPolicy(models.Model):
     result_validation_units = models.PositiveBigIntegerField(default=500)
     training_units = models.PositiveBigIntegerField(default=500)
     crowd_report_units = models.PositiveBigIntegerField(default=500)
+    third_party_score_units = models.PositiveBigIntegerField(default=500)
+    super_melee_units = models.PositiveBigIntegerField(default=3000)
+    delegated_training_units = models.PositiveBigIntegerField(default=500)
     task_initiator_bps = models.PositiveSmallIntegerField(default=1000)
 
     class Meta:
@@ -178,3 +181,19 @@ class CrowdReportEvent(models.Model):
     class Meta:
         indexes = [models.Index(fields=["player", "-created_at"],
                                 name="community_crowd_player_idx")]
+
+
+class HelperEvent(models.Model):
+    """Server-attested actor identity, separate from delegated participant."""
+    kind = models.CharField(max_length=24)
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    source_id = models.CharField(max_length=100)
+    evidence_id = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "player", "source_id", "evidence_id"],
+                                    name="community_unique_helper_event"),
+        ]
+        indexes = [models.Index(fields=["kind", "source_id"], name="community_helper_source_idx")]

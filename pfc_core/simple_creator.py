@@ -510,6 +510,8 @@ def create_simple_tournament(request):
             'status': 'created',
         }
         
+        from community.helper_rewards import capture_super_melee_creator
+        capture_super_melee_creator(request, tournament)
         messages.success(request, f'Tournament "{tournament_name}" created successfully with {num_courts} courts from {scenario_obj.default_court_complex.name}!')
         return redirect('simple_creator_success')
         

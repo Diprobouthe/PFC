@@ -60,6 +60,8 @@ def record_finalized_tournament_history(tournament, *, include_melee_awards=Fals
             if include_melee_awards and locked_tournament.is_melee and melee_frozen
             else 0
         )
+    from community.integration import schedule_reward
+    schedule_reward("super_melee", tournament.pk)
     return {
         "recorded": True,
         "history_rows_created": rows_created,

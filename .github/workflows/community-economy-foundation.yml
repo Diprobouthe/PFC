@@ -11,6 +11,9 @@ on:
       - 'teams/**'
       - 'invites/**'
       - 'pfc_core/urls.py'
+      - 'matches/**'
+      - 'tournaments/**'
+      - 'pfc_core/simple_creator.py'
       - '.github/workflows/community-economy-foundation.yml'
   workflow_dispatch:
 permissions:

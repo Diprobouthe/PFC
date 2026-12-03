@@ -146,8 +146,25 @@ def process_crowd(event_id):
     return process_crowd_report(event_id)
 
 
+def process_training_helpers(session_id):
+    from .helper_rewards import reward_training_helpers
+    return reward_training_helpers(session_id)
+
+
+def process_super_melee(tournament_id):
+    from .helper_rewards import reward_super_melee
+    return reward_super_melee(tournament_id)
+
+
+def process_score_helper(event_id):
+    from .helper_rewards import reward_score_helper
+    return reward_score_helper(event_id)
+
+
 PROCESSORS = {"presence": process_presence, "friendly": process_friendly,
-              "training": process_training, "crowd": process_crowd}
+              "training": process_training, "crowd": process_crowd,
+              "training_helpers": process_training_helpers,
+              "super_melee": process_super_melee, "score_helper": process_score_helper}
 
 
 def schedule_reward(kind, source_id):
