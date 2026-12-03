@@ -25,7 +25,7 @@ task workflow. Bonus issuance uses integer basis points (1000 = 10%).
 Reversals are compensating entries, not deletes; spent balances and task
 corrections require a later explicit audit workflow.
 
-All writes are serialized on the issuer row for correctness and simplicity
+All posting services lock the issuer before creating or locking other wallets. Writes are serialized on the issuer row for correctness and simplicity
 in the small pilot. Revisit scalability before broader rollout. Database
 constraints and PostgreSQL concurrency tests cover duplicate awards and
 double spending; the system is not tamper-proof against database operators.

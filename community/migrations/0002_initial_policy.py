@@ -7,7 +7,7 @@ def seed(apps, schema_editor):
     apps.get_model("community", "RewardPolicy").objects.using(
         schema_editor.connection.alias
     ).get_or_create(version=1, defaults={
-        "effective_at": datetime(2026, 12, 3, tzinfo=timezone.utc),
+        "effective_at": datetime(2000, 1, 1, tzinfo=timezone.utc),
     })
 
 

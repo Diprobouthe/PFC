@@ -87,6 +87,11 @@ def active_policy(at=None):
     return policy
 
 
+def _lock_issuer():
+    issuer = issuer_wallet()
+    return Wallet.objects.select_for_update().get(pk=issuer.pk)
+
+
 def _existing(event_key, fingerprint):
     prior = LedgerTransaction.objects.filter(event_key=event_key).first()
     if prior and prior.fingerprint != fingerprint:
@@ -130,8 +135,7 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
     ).hexdigest()
 
     # Lock issuer first in every transaction, then the remaining wallets.
-    issuer = issuer_wallet()
-    Wallet.objects.select_for_update().get(pk=issuer.pk)
+    issuer = _lock_issuer()
     prior = _existing(event_key, fingerprint)
     if prior:
         return prior
@@ -177,8 +181,7 @@ def award_reward(*, player_id, reward, source_type, source_id, at=None):
         source_type, source_id = "player", player_id
     event_key = f"reward:{reward}:{player_id}:{source_type}:{source_id}"
     # A retry after a policy change must retain the original amount.
-    issuer = issuer_wallet()
-    Wallet.objects.select_for_update().get(pk=issuer.pk)
+    issuer = _lock_issuer()
     prior = LedgerTransaction.objects.filter(event_key=event_key).first()
     if prior:
         return prior
@@ -199,6 +202,7 @@ def reserve_task(*, task_id, player_id, units):
     """Reserve one budget per task. Task authorization lives in the future app."""
     require_enabled()
     units = _amount(units)
+    _lock_issuer()
     payer = player_wallet(player_id)
     escrow = escrow_wallet(task_id)
     return _post(
@@ -229,6 +233,7 @@ def settle_task(*, task_id, recipient_units, bonus_bps, policy=None):
     require_enabled()
     if type(bonus_bps) is not int or not 0 <= bonus_bps <= 10000:
         raise EconomyError("Invalid bonus rate")
+    _lock_issuer()
     payer, budget = _reservation(task_id)
     allocations = [(pid, _amount(units)) for pid, units in recipient_units.items()]
     if not allocations or sum(units for _, units in allocations) != budget:
@@ -249,6 +254,7 @@ def settle_task(*, task_id, recipient_units, bonus_bps, policy=None):
 @transaction.atomic
 def refund_task(*, task_id):
     require_enabled()
+    _lock_issuer()
     payer, budget = _reservation(task_id)
     return _post(
         event_key=f"task:{task_id}:close", kind=LedgerTransaction.Kind.REFUND,
