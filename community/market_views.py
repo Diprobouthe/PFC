@@ -17,10 +17,10 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
 from PIL import Image, ImageOps
 
-from .integration import pilot_config
+from .integration import pilot_config, private_wallet_summary
 from .market_services import (is_manager, require_manager, purchase, close_order,
                               burn_credits, treasury_summary)
-from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn
+from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
 
@@ -110,6 +110,21 @@ def offer_rows(qs):
 
 def order_rows(qs):
     return [{"order": order, "price": credits(order.price_units)} for order in qs]
+
+
+@require_GET
+def wallet(request):
+    player = _pilot_player(request)
+    summary = private_wallet_summary(player.pk)
+    if summary is None:
+        raise Http404
+    entries = LedgerEntry.objects.filter(wallet__player=player).select_related(
+        "transaction").order_by("-transaction__created_at", "-pk")[:30]
+    history = [{"entry": entry, "amount": credits(entry.delta_units)}
+               for entry in entries]
+    return render(request, "community/wallet.html", {
+        "player": player, "community_wallet": summary, "history": history,
+    })
 
 
 @require_GET
