@@ -611,6 +611,7 @@ a.mh-card::after {
             <a href="{% url 'ai_coach_report' player.id %}" class="pp-ai-report-btn" title="Download your full performance dossier for AI coaching analysis"><i class="fas fa-robot"></i> {% translate "AI Coach Report" %}</a>
             <a href="{% url 'player_qr_card' player.id %}" class="pp-qr-btn" title="View and print your QR card for game participation"><i class="fas fa-qrcode"></i> {% translate "My QR Card" %}</a>
             <a href="{% url 'cert_ratings:player_cert_ratings' player.id %}" class="pp-cert-btn" title="View your Certifying Entity ratings"><i class="fas fa-certificate"></i> {% translate "Certifying Entities" %}</a>
+            {% if community_wallet %}<a href="{% url 'community:wallet' %}" class="pp-cert-btn" style="border-color:#b72026!important;color:#b72026!important;background:#fff2f2!important"><img src="{% static 'community/chinese-boule.svg' %}" width="20" height="20" alt="" aria-hidden="true"> {% translate "My Wallet" %}</a>{% endif %}
         </nav>
         {% endif %}
     </div>
@@ -640,9 +641,6 @@ a.mh-card::after {
     </section>
     {% endif %}
 
-    {% if is_own_profile and community_wallet %}
-        {% include 'community/partials/wallet_summary.html' %}
-    {% endif %}
 
     <!-- ===== QUICK STATS ===== -->
     {% if show_public_statistics %}
