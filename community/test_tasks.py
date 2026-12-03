@@ -183,3 +183,26 @@ class TaskTests(TestCase):
         self.assertEqual(self.balance(self.a), 101000)
         process_crowd_report(first.pk)
         self.assertEqual(self.balance(self.a), 101000)
+
+    def test_crowd_cap_four_per_pilot_day(self):
+        from datetime import datetime, time
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo("Europe/Athens")
+        day = timezone.now().astimezone(zone).date() - timedelta(days=1)
+        noon = datetime.combine(day, time(12), tzinfo=zone)
+        with override_settings(COMMUNITY_PILOT_START=(noon-timedelta(days=1)).isoformat()):
+            for i in range(5):
+                row = CrowdReportEvent.objects.create(player=self.a, court_id_snapshot=1,
+                    report_id_snapshot=1, reported_count=6+i)
+                CrowdReportEvent.objects.filter(pk=row.pk).update(
+                    created_at=noon+timedelta(minutes=16*i))
+                process_crowd_report(row.pk)
+            self.assertEqual(self.balance(self.a), 102000)
+            self.assertEqual(CrowdReportEvent.objects.filter(rewarded=True).count(), 4)
+            self.assertEqual(CrowdReportEvent.objects.count(), 5)
+            row = CrowdReportEvent.objects.create(player=self.a, court_id_snapshot=1,
+                report_id_snapshot=1, reported_count=7)
+            CrowdReportEvent.objects.filter(pk=row.pk).update(
+                created_at=noon+timedelta(hours=12))
+            process_crowd_report(row.pk)
+            self.assertEqual(self.balance(self.a), 102500)
