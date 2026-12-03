@@ -157,9 +157,9 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
         if abs(new_balance) > MAX_UNITS:
             raise EconomyError("Wallet capacity exceeded")
         if w.kind != Wallet.Kind.ISSUER and new_balance < 0:
-            raise InsufficientFunds("Insufficient available credits")
+            raise InsufficientFunds("Insufficient available CB")
         if w.kind == Wallet.Kind.ISSUER and new_balance > 0:
-            raise EconomyError("Cannot burn more credits than issued")
+            raise EconomyError("Cannot burn more CB than issued")
         w.balance_units = new_balance
     posted = LedgerTransaction.objects.create(
         event_key=event_key, fingerprint=fingerprint, kind=kind, reason=reason,
@@ -221,7 +221,7 @@ def reserve_task(*, task_id, player_id, units, treasury_funded=False):
         require_manager(player_id)
         payer = treasury_wallet()
         if available_treasury_units(payer) < units:
-            raise InsufficientFunds("Insufficient uncommitted treasury credits")
+            raise InsufficientFunds("Insufficient uncommitted treasury CB")
     else:
         payer = player_wallet(player_id)
     escrow = escrow_wallet(task_id)

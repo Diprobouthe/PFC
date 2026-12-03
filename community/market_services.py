@@ -123,7 +123,7 @@ def burn_credits(*, actor_id, burn_id, units, reason):
         return prior
     treasury = treasury_wallet()
     if available_treasury_units(treasury) < units:
-        raise InsufficientFunds("Insufficient uncommitted treasury credits")
+        raise InsufficientFunds("Insufficient uncommitted treasury CB")
     burn = TreasuryBurn.objects.create(id=burn_id, actor_id=actor_id, units=units, reason=reason)
     _post(event_key=f"treasury:{burn.pk}:burn", kind=LedgerTransaction.Kind.BURN,
           reason="treasury_burn", source_type="treasury_burn", source_id=burn.pk,

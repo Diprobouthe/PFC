@@ -59,3 +59,12 @@ class HistoricalLaunchTests(TestCase):
         with self.assertRaises(RuntimeError):
             self.launch()
         self.assertFalse(RewardPolicy.objects.filter(pk=2).exists())
+
+    def test_wallet_currency_brand(self):
+        from django.template.loader import render_to_string
+        self.launch()
+        html = render_to_string("community/partials/wallet_summary.html",
+            {"community_wallet": private_wallet_summary(self.a.pk)})
+        self.assertIn("Chinese Boules", html)
+        self.assertIn("319 CB", html)
+        self.assertNotIn("Community Credits", html)

@@ -31,7 +31,7 @@ class TaskForm(forms.Form):
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 3}))
     deadline = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
     team_size = forms.TypedChoiceField(choices=[(n, str(n)) for n in range(2, 7)], coerce=int, initial=4)
-    credits = forms.DecimalField(min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
+    credits = forms.DecimalField(label="Reward (CB)", min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
     treasury_funded = forms.BooleanField(required=False, label="Use community treasury")
 
     def __init__(self, *args, **kwargs):
