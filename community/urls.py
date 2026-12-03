@@ -3,6 +3,7 @@ from . import task_views, market_views
 
 app_name = "community"
 urlpatterns = [
+    path("wallet/", market_views.wallet, name="wallet"),
     path("market/", market_views.market, name="market"),
     path("market/offers/<uuid:offer_id>/buy/", market_views.buy, name="market_buy"),
     path("market/orders/", market_views.orders, name="market_orders"),
