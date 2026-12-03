@@ -167,7 +167,7 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
 
 
 @transaction.atomic
-def award_reward(*, player_id, reward, source_type, source_id, at=None):
+def award_reward(*, player_id, reward, source_type, source_id, at=None, daily_key=None):
     """One award per player, reward type and canonical source.
 
     Integrations must use the authoritative server-derived local date for
@@ -179,7 +179,12 @@ def award_reward(*, player_id, reward, source_type, source_id, at=None):
         raise EconomyError("Unknown reward type")
     if reward == "initial":
         source_type, source_id = "player", player_id
-    event_key = f"reward:{reward}:{player_id}:{source_type}:{source_id}"
+    if daily_key is not None:
+        if reward not in {'presence', 'training'} or len(str(daily_key)) != 10:
+            raise EconomyError('Invalid daily reward key')
+        event_key = f'reward:{reward}:{player_id}:day:{daily_key}'
+    else:
+        event_key = f"reward:{reward}:{player_id}:{source_type}:{source_id}"
     # A retry after a policy change must retain the original amount.
     issuer = _lock_issuer()
     prior = LedgerTransaction.objects.filter(event_key=event_key).first()

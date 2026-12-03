@@ -448,3 +448,7 @@ REST_FRAMEWORK = {
 
 # Community Credits: no issuance or transfers unless explicitly enabled.
 COMMUNITY_ECONOMY_ENABLED = os.environ.get('COMMUNITY_ECONOMY_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
+# Explicit pilot roster and start time; no automatic global rollout or backfill.
+COMMUNITY_PILOT_PLAYER_IDS = os.environ.get('COMMUNITY_PILOT_PLAYER_IDS', '')
+COMMUNITY_PILOT_START = os.environ.get('COMMUNITY_PILOT_START', '')
+COMMUNITY_PILOT_TIMEZONE = os.environ.get('COMMUNITY_PILOT_TIMEZONE', 'Europe/Athens')

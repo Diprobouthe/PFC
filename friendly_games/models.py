@@ -796,6 +796,9 @@ class FriendlyGameResult(models.Model):
                 logger.error(f"Rating system error for friendly game {self.game.id}: {e}")
                 # Continue with normal game completion - rating failures don't break games
             # ===== END RATING SYSTEM INTEGRATION =====
+            # Only the existing successful validation path schedules rewards.
+            from community.integration import schedule_reward
+            schedule_reward('friendly', self.game_id)
             
     
     def _update_three_tier_validation_status(self):
