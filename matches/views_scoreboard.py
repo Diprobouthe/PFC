@@ -539,6 +539,11 @@ def update_scoreboard(request, scoreboard_id):
             scorekeeper_codename=scorekeeper_codename,
             update_type=update_type
         )
+        # Existing Match Tracking authorization is the proof; the logged-in
+        # operator is distinct from the participant whose QR authorized scoring.
+        if tracking_delegated and is_normal_increment:
+            from community.helper_rewards import capture_score_helper
+            capture_score_helper(request, scoreboard, score_update)
         score_update_data = _score_update_payload(score_update)
         
         # Prepare response

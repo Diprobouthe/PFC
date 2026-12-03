@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n tz %}
+{% block title %}{{ task.title }} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:540px">
+    <a href="{% url 'community:tasks' %}">← {% translate "Community Tasks" %}</a>
+    <div class="card mt-3">
+        <div class="card-body">
+            <div class="text-muted small">{{ task.get_category_display }} · {{ task.get_status_display }}</div>
+            <h1 class="h4 mt-2">{{ task.title }}</h1>
+            <p style="white-space:pre-wrap">{{ task.description }}</p>
+            <div>{% translate "Initiator" %}: {{ task.initiator.name }}</div>
+            <div>{% translate "Deadline" %}: {% localtime off %}{{ deadline_local|date:"d/m/Y H:i T" }}{% endlocaltime %}</div>
+            <div class="my-3"><strong class="fs-4">{{ reward|floatformat:"-3" }} CC</strong> · {{ task.team_size }} {% translate "players" %}</div>
+            {% if members %}
+            <h2 class="h6">{% translate "Task Team" %}</h2>
+            <ul>{% for player in members %}<li>{{ player.name }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if can_build %}
+            <a class="btn btn-primary w-100" href="{% url 'invites:hub' %}?task={{ task.pk }}">{% translate "Create Team for Task" %}</a>
+            {% endif %}
+            {% if can_submit or can_validate or can_release or can_cancel %}
+            <form method="post" class="d-grid gap-2 mt-3">
+                {% csrf_token %}
+                {% if can_submit %}<button class="btn btn-primary" name="action" value="submit">{% translate "Submit Result" %}</button>{% endif %}
+                {% if can_validate %}
+                <button class="btn btn-success" name="action" value="agree"><i class="fas fa-thumbs-up me-1"></i>{% translate "Validate" %}</button>
+                <button class="btn btn-outline-danger" name="action" value="disagree"><i class="fas fa-thumbs-down me-1"></i>{% translate "Reject" %}</button>
+                {% endif %}
+                {% if can_release %}<button class="btn btn-outline-secondary" name="action" value="release">{% translate "Release Task Team" %}</button>{% endif %}
+                {% if can_cancel %}<button class="btn btn-outline-danger" name="action" value="cancel">{% translate "Cancel Task and refund Credits" %}</button>{% endif %}
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -77,6 +77,8 @@ def api_community_report(request):
         return JsonResponse({"ok": False, "error": "count must be between 1 and 999"}, status=400)
 
     report = CommunityPresenceReport.create_or_update(court, count, codename)
+    from community.crowd_rewards import record_report
+    record_report(report, codename, count)
     return JsonResponse({"ok": True, "report": _report_to_dict(report)})
 
 

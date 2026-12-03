@@ -46,6 +46,10 @@ class RewardPolicy(models.Model):
     result_submission_units = models.PositiveBigIntegerField(default=500)
     result_validation_units = models.PositiveBigIntegerField(default=500)
     training_units = models.PositiveBigIntegerField(default=500)
+    crowd_report_units = models.PositiveBigIntegerField(default=500)
+    third_party_score_units = models.PositiveBigIntegerField(default=500)
+    super_melee_units = models.PositiveBigIntegerField(default=3000)
+    delegated_training_units = models.PositiveBigIntegerField(default=500)
     task_initiator_bps = models.PositiveSmallIntegerField(default=1000)
 
     class Meta:
@@ -102,3 +106,94 @@ class LedgerEntry(models.Model):
             models.CheckConstraint(condition=~Q(delta_units=0),
                                    name="community_nonzero_entry"),
         ]
+
+class CommunityTask(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        BUILDING = "building", "Building team"
+        ASSIGNED = "assigned", "In progress"
+        SUBMITTED = "submitted", "Awaiting validation"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Category(models.TextChoices):
+        MAINTENANCE = "maintenance", "Court maintenance"
+        CLEANING = "cleaning", "Cleaning"
+        EVENT = "event", "Event organization"
+        COMMUNITY = "community", "Community support"
+        OTHER = "other", "Other"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    initiator = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
+                                  related_name="community_tasks_created")
+    title = models.CharField(max_length=100)
+    description = models.TextField(max_length=2000)
+    category = models.CharField(max_length=20, choices=Category.choices)
+    deadline = models.DateTimeField()
+    team_size = models.PositiveSmallIntegerField()
+    reward_units = models.PositiveBigIntegerField()
+    policy = models.ForeignKey(RewardPolicy, on_delete=models.PROTECT)
+    bonus_bps = models.PositiveSmallIntegerField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(team_size__gte=2, team_size__lte=6),
+                                   name="community_task_team_size"),
+            models.CheckConstraint(condition=Q(reward_units__gte=6), name="community_task_budget"),
+        ]
+
+
+class TaskTeam(models.Model):
+    task = models.ForeignKey(CommunityTask, on_delete=models.PROTECT, related_name="builds")
+    session = models.OneToOneField("invites.TeamBuildSession", on_delete=models.PROTECT,
+                                   related_name="community_task_team")
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["task"], condition=Q(active=True),
+                                               name="community_one_active_build")]
+
+
+class TaskAction(models.Model):
+    task = models.ForeignKey(CommunityTask, on_delete=models.PROTECT, related_name="actions")
+    actor = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    action = models.CharField(max_length=24)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+
+class CrowdReportEvent(models.Model):
+    """Snapshot of a mutable Billboard report at the moment it was submitted."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    court_id_snapshot = models.PositiveBigIntegerField()
+    report_id_snapshot = models.PositiveBigIntegerField()
+    reported_count = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    rewarded = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [models.Index(fields=["player", "-created_at"],
+                                name="community_crowd_player_idx")]
+
+
+class HelperEvent(models.Model):
+    """Server-attested actor identity, separate from delegated participant."""
+    kind = models.CharField(max_length=24)
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    source_id = models.CharField(max_length=100)
+    evidence_id = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "player", "source_id", "evidence_id"],
+                                    name="community_unique_helper_event"),
+        ]
+        indexes = [models.Index(fields=["kind", "source_id"], name="community_helper_source_idx")]

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Community Tasks" %}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+    <h1 class="h4 mb-3">{% translate "Community Tasks" %}</h1>
+    {% if balance != None %}<p>{% translate "Available Credits" %}: <strong>{{ balance|floatformat:"-3" }}</strong></p>{% endif %}
+    {% for task in tasks %}
+    <a class="card text-decoration-none text-reset mb-2" href="{% url 'community:task' task.pk %}">
+        <div class="card-body">
+            <div class="d-flex justify-content-between gap-2"><strong>{{ task.title }}</strong><span class="badge bg-secondary">{{ task.get_status_display }}</span></div>
+            <small>{{ task.get_category_display }} · {{ task.initiator.name }} · {{ task.team_size }} {% translate "players" %}</small>
+            <p class="mb-0 mt-1">{{ task.description|truncatechars:160 }}</p>
+        </div>
+    </a>
+    {% empty %}
+    <p>{% translate "No community tasks yet." %}</p>
+    {% endfor %}
+    <details class="card mt-3" {% if form.errors %}open{% endif %}>
+        <summary class="card-header fw-bold">{% translate "Create Task" %}</summary>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button class="btn btn-primary w-100" type="submit">{% translate "Create Task and reserve Credits" %}</button>
+            </form>
+        </div>
+    </details>
+</div>
+{% endblock %}

@@ -631,6 +631,8 @@ def record_shot(request):
                 shot_kwargs['shot_distance'] = session.distance
 
             shot = Shot.objects.create(**shot_kwargs)
+            from community.helper_rewards import capture_practice_helper
+            capture_practice_helper(request, session, shot)
 
             session.refresh_from_db()
 
@@ -805,6 +807,7 @@ def end_session(request):
             summary = calculate_session_summary(session)
             from community.integration import schedule_reward
             schedule_reward('training', session.pk)
+            schedule_reward('training_helpers', session.pk)
 
         return JsonResponse({
             'success': True,

@@ -67,3 +67,42 @@ inspect source IDs/logs and explicitly replay using
 current pilot scope/start and persisted eligibility. No automatic backfill.
 The current roster and pilot timezone should remain fixed for the initial
 pilot; changing them can change replay eligibility/daily boundaries.
+
+## Phase 3 — Tasks and crowd reports
+
+Task lifecycle: create and reserve; one task-specific TeamBuildSession claims
+the task; accepted invitations freeze a roster; any member submits; initiator
+validates/rejects; settle exactly once, equal allocation with integer remainder
+distributed by stable Player ID. Initiator is not on the executing team in v0.3.
+Declined invitations release the build; the leader can release an unfinished
+team. Initiator can cancel before assignment or after deadline if not
+submitted. Submitted work can be validated after deadline. No automatic expiry
+job; overdue unsubmitted tasks must be cancelled by initiator. No attachments.
+Existing Invitation Hub is reused with task context; QR direct-build disabled
+for task teams until a dedicated authorization path is implemented.
+
+Crowd reports reward 0.5 CC per eligible new estimate/update with a temporary
+15-minute per-player cooldown across courts and a maximum of four rewarded reports per pilot-local day (2 CC at baseline). The source remains an estimate,
+not GPS verification. Confirmations are not rewarded yet. Each pilot report
+is snapshotted for audit, including unrewarded rapid updates; original
+Billboard public display unchanged. Replay: community_pilot crowd --source-id
+EVENT_UUID --apply. No automatic replay queue.
+Economy remains disabled; do not activate until Market/Treasury and pilot
+review. No new sporting rules or team membership changes.
+
+### Additional community rewards
+
+- Third-party scorekeeper: 0.5 CC once per scoreboard and eligible logged-in
+  operator, after a real increment through existing Match Tracking delegation.
+  The operator must be outside the match roster. No reward per button press.
+- Super Mêlée: 3 CC once for the authenticated Simple Creator organizer, only
+  after the existing authoritative finalization/history predicate succeeds.
+  Anonymous creations and other creation paths do not establish attribution.
+- Delegated training: 0.5 CC once per helper and completed measured guided
+  pack; at least one of the helper's QR-authorized recorded shots must survive.
+  Ordinary/open practice and in-game tracking do not qualify in this version.
+- No referee or petA UMP reward. Wallet remains hidden until pilot activation.
+
+HelperEvent retains actual operator attribution and source evidence separately
+from the delegated participant. Targeted replay actions: score_helper
+(EVENT ID), training_helpers (session UUID), super_melee (tournament ID).

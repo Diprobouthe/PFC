@@ -10,4 +10,5 @@
         <div class="pp-stat-box"><span class="pp-stat-val">{{ community_wallet.reinvested|floatformat:"-3" }}</span><span class="pp-stat-lbl">{% translate "Reinvested" %}</span></div>
     </div>
     {% endif %}
+    <a class="btn btn-outline-primary mt-3" href="{% url 'community:tasks' %}"><i class="fas fa-users me-1"></i>{% translate "Community Tasks" %}</a>
 </section>
