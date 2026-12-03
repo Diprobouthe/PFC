@@ -1,15 +1,23 @@
-{% load i18n %}
-<section class="pp-section" aria-label="{% translate 'Community wallet' %}">
-    <h3 class="h6 mb-3"><i class="fas fa-wallet me-1" aria-hidden="true"></i> {% translate "Chinese Boules" %}</h3>
-    {% if community_wallet.pending %}
-    <p class="mb-0 text-muted">{% translate "Your community wallet is awaiting initialization." %}</p>
-    {% else %}
-    <div class="pp-stats-strip mb-0">
-        <div class="pp-stat-box"><span class="pp-stat-val">{{ community_wallet.balance|floatformat:"-3" }} CB</span><span class="pp-stat-lbl">{% translate "Balance" %}</span></div>
-        <div class="pp-stat-box"><span class="pp-stat-val">{{ community_wallet.earned|floatformat:"-3" }} CB</span><span class="pp-stat-lbl">{% translate "Earned" %}</span></div>
-        <div class="pp-stat-box"><span class="pp-stat-val">{{ community_wallet.reinvested|floatformat:"-3" }} CB</span><span class="pp-stat-lbl">{% translate "Reinvested" %}</span></div>
-    </div>
-    {% endif %}
-    <a class="btn btn-primary mt-3" href="{% url 'community:market' %}"><i class="fas fa-store me-1"></i>{% translate "Community Market" %}</a>
-    <a class="btn btn-outline-primary mt-3" href="{% url 'community:tasks' %}"><i class="fas fa-users me-1"></i>{% translate "Community Tasks" %}</a>
+{% load i18n static %}
+<section aria-label="{% translate 'Community wallet' %}">
+<div class="cb-hero">
+<h1>{% translate "My Wallet" %}</h1>
+<p>{% translate "Chinese Boules" %}</p>
+{% if community_wallet.pending %}
+<p class="mt-3">{% translate "Your community wallet is awaiting initialization." %}</p>
+{% else %}
+<div class="cb-balance"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt=""><div><div class="cb-muted-light">{% translate "Balance" %}</div><div class="cb-amount">{{ community_wallet.balance|floatformat:"-3" }} CB</div></div></div>
+{% endif %}
+</div>
+{% if not community_wallet.pending %}
+<div class="cb-metrics">
+<div class="cb-metric"><small>{% translate "Earned" %}</small><strong>{{ community_wallet.earned|floatformat:"-3" }} CB</strong></div>
+<div class="cb-metric"><small>{% translate "Reinvested" %}</small><strong>{{ community_wallet.reinvested|floatformat:"-3" }} CB</strong></div>
+</div>
+{% endif %}
+<nav class="cb-nav" aria-label="{% translate 'Community wallet' %}">
+<a class="btn btn-primary" href="{% url 'community:market' %}"><i class="fas fa-store" aria-hidden="true"></i> {% translate "Community Market" %}</a>
+<a class="btn btn-outline-primary" href="{% url 'community:tasks' %}"><i class="fas fa-users" aria-hidden="true"></i> {% translate "Community Tasks" %}</a>
+<a class="btn btn-outline-primary" href="{% url 'community:market_orders' %}"><i class="fas fa-shopping-bag" aria-hidden="true"></i> {% translate "My Purchases" %}</a>
+</nav>
 </section>
