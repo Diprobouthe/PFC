@@ -1370,6 +1370,10 @@ def player_profile(request, player_id):
         'peta_travel_series': peta_travel_series,
     }
     
+    # The wallet is private and profile rendering never mints credits.
+    if is_own_profile:
+        from community.integration import private_wallet_summary
+        context['community_wallet'] = private_wallet_summary(player.pk)
     return render(request, 'teams/player_profile.html', context)
 
 

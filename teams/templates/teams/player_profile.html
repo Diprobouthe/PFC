@@ -640,6 +640,10 @@ a.mh-card::after {
     </section>
     {% endif %}
 
+    {% if is_own_profile and community_wallet %}
+        {% include 'community/partials/wallet_summary.html' %}
+    {% endif %}
+
     <!-- ===== QUICK STATS ===== -->
     {% if show_public_statistics %}
     <div class="pp-stats-strip">

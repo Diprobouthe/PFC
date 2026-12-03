@@ -38,3 +38,32 @@ existing sporting ratings, team memberships, presence or practice rules.
 Task Teams must not reuse TeamBuildSession.create_team's player.team mutation.
 
 Run: python manage.py test community --verbosity 2
+
+## Phase 2 — reward integration
+
+Still disabled by default. Activation requires all of:
+- COMMUNITY_ECONOMY_ENABLED=true
+- COMMUNITY_PILOT_PLAYER_IDS=comma-separated stable Player IDs (not team IDs)
+- COMMUNITY_PILOT_START=timezone-aware ISO timestamp
+- COMMUNITY_PILOT_TIMEZONE=Europe/Athens (default, shared pilot day boundary)
+
+Do not configure activation until phase 3 is reviewed. Initialize all eligible
+wallets explicitly with `python manage.py community_pilot initialize --apply`.
+No minting on profile reads. Otherwise first eligible activity grants initial
+capital once. The existing private profile shows balance/earned/reinvested.
+
+Rewards use persisted source IDs; daily presence and guided training use a
+separate canonical daily event key. Only successful manual verified GPS
+presence; only fully verified agreed Friendly results with opposite-side
+verified score actors; only individually verified roster participants;
+only completed measured guided packs. Rematches use their own game ID/host.
+No rewards for tournament matches in this phase.
+
+Callbacks run after commit and catch errors to preserve sporting functionality.
+If a process crashes before a callback, or a reward fails, the operator can
+inspect source IDs/logs and explicitly replay using
+`python manage.py community_pilot presence|friendly|training --source-id ID --apply`
+(select one action). No automatic replay queue in this phase. Replays enforce
+current pilot scope/start and persisted eligibility. No automatic backfill.
+The current roster and pilot timezone should remain fixed for the initial
+pilot; changing them can change replay eligibility/daily boundaries.

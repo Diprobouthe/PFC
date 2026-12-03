@@ -5,6 +5,10 @@ on:
     paths:
       - 'community/**'
       - 'pfc_core/settings.py'
+      - 'friendly_games/**'
+      - 'billboard/**'
+      - 'practice/**'
+      - 'teams/**'
       - '.github/workflows/community-economy-foundation.yml'
   workflow_dispatch:
 permissions:

@@ -803,6 +803,8 @@ def end_session(request):
                 _remove_practice_grant(request, selected)
             PracticeStatistics.update_for_player(codename)
             summary = calculate_session_summary(session)
+            from community.integration import schedule_reward
+            schedule_reward('training', session.pk)
 
         return JsonResponse({
             'success': True,

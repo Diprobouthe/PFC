@@ -322,6 +322,10 @@ def api_im_here(request):
             updated_at=arrival_completed_at,
         )
 
+    # A successful manual GPS check-in is the authoritative reward source.
+    from community.integration import schedule_reward
+    schedule_reward('presence', entry.pk)
+
     # Trigger analytics snapshot
     try:
         from billboard.analytics_utils import trigger_analytics_update
