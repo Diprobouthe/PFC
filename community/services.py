@@ -1,0 +1,284 @@
+"""Server-side accounting primitives. No public endpoints or automatic hooks.
+
+All values are integer milli-credits. Entries sum to zero, including the
+issuer's negative liability. The wallet balance is a transactional cache.
+Callers must authenticate and authorize the underlying event before posting.
+"""
+import hashlib
+import json
+from collections import defaultdict
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from .models import LedgerEntry, LedgerTransaction, RewardPolicy, Wallet
+
+UNITS_PER_CREDIT = 1000
+MAX_UNITS = 2**63 - 1
+REWARD_FIELDS = {
+    "initial": "initial_units",
+    "presence": "presence_units",
+    "friendly_participation": "friendly_participation_units",
+    "friendly_initiation": "friendly_initiation_units",
+    "result_submission": "result_submission_units",
+    "result_validation": "result_validation_units",
+    "training": "training_units",
+}
+
+
+class EconomyError(ValueError):
+    pass
+
+
+class EconomyDisabled(EconomyError):
+    pass
+
+
+class InsufficientFunds(EconomyError):
+    pass
+
+
+class EventConflict(EconomyError):
+    pass
+
+
+def require_enabled():
+    if not getattr(settings, "COMMUNITY_ECONOMY_ENABLED", False):
+        raise EconomyDisabled("Community economy is disabled")
+
+
+def _amount(units):
+    if type(units) is not int or not 0 < units <= MAX_UNITS:
+        raise EconomyError("Use a positive integer amount in milli-credits")
+    return units
+
+
+def _wallet(key, kind, player_id=None):
+    require_enabled()
+    wallet, _ = Wallet.objects.get_or_create(
+        key=key, defaults={"kind": kind, "player_id": player_id},
+    )
+    if wallet.kind != kind or wallet.player_id != player_id:
+        raise EconomyError("Wallet identity mismatch")
+    return wallet
+
+
+def player_wallet(player_id):
+    return _wallet(f"player:{player_id}", Wallet.Kind.PLAYER, player_id)
+
+
+def issuer_wallet():
+    return _wallet("issuer", Wallet.Kind.ISSUER)
+
+
+def escrow_wallet(task_id):
+    if not task_id or len(str(task_id)) > 90:
+        raise EconomyError("Invalid escrow reference")
+    return _wallet(f"escrow:{task_id}", Wallet.Kind.ESCROW)
+
+
+def active_policy(at=None):
+    policy = RewardPolicy.objects.filter(
+        effective_at__lte=at or timezone.now()
+    ).first()
+    if policy is None:
+        raise EconomyError("No effective reward policy")
+    return policy
+
+
+def _lock_issuer():
+    issuer = issuer_wallet()
+    return Wallet.objects.select_for_update().get(pk=issuer.pk)
+
+
+def _existing(event_key, fingerprint):
+    prior = LedgerTransaction.objects.filter(event_key=event_key).first()
+    if prior and prior.fingerprint != fingerprint:
+        raise EventConflict("Event key was already used with different terms")
+    return prior
+
+
+@transaction.atomic
+def _post(*, event_key, kind, reason, source_type, source_id, changes,
+          policy=None, reverses=None):
+    """Post one balanced transaction; serialize through the issuer lock.
+
+    The issuer lock is a deliberately simple global writer lock for the
+    small pilot; it also makes disjoint-wallet duplicate keys safe.
+    """
+    require_enabled()
+    if not event_key or len(event_key) > 200:
+        raise EconomyError("Invalid event key")
+    if not reason or len(reason) > 80 or not source_type or len(source_type) > 80:
+        raise EconomyError("Invalid event metadata")
+    source_id = str(source_id)
+    if not source_id or len(source_id) > 100:
+        raise EconomyError("Invalid source id")
+    if kind not in LedgerTransaction.Kind.values:
+        raise EconomyError("Invalid transaction kind")
+    merged = defaultdict(int)
+    for wallet, delta in changes:
+        if type(delta) is not int or abs(delta) > MAX_UNITS:
+            raise EconomyError("Invalid ledger delta")
+        merged[wallet.pk] += delta
+    merged = {pk: delta for pk, delta in merged.items() if delta}
+    if len(merged) < 2 or sum(merged.values()) or any(
+        abs(delta) > MAX_UNITS for delta in merged.values()
+    ):
+        raise EconomyError("Unbalanced or empty transaction")
+    terms = [kind, reason, source_type, source_id,
+             policy.pk if policy else None, str(reverses.pk) if reverses else None,
+             sorted((str(pk), delta) for pk, delta in merged.items())]
+    fingerprint = hashlib.sha256(
+        json.dumps(terms, separators=(",", ":")).encode()
+    ).hexdigest()
+
+    # Lock issuer first in every transaction, then the remaining wallets.
+    issuer = _lock_issuer()
+    prior = _existing(event_key, fingerprint)
+    if prior:
+        return prior
+    wallets = {w.pk: w for w in Wallet.objects.select_for_update()
+               .filter(pk__in=merged).order_by("pk")}
+    if len(wallets) != len(merged):
+        raise EconomyError("Unknown wallet")
+    for pk, delta in merged.items():
+        w = wallets[pk]
+        new_balance = w.balance_units + delta
+        if abs(new_balance) > MAX_UNITS:
+            raise EconomyError("Wallet capacity exceeded")
+        if w.kind != Wallet.Kind.ISSUER and new_balance < 0:
+            raise InsufficientFunds("Insufficient available credits")
+        if w.kind == Wallet.Kind.ISSUER and new_balance > 0:
+            raise EconomyError("Cannot burn more credits than issued")
+        w.balance_units = new_balance
+    posted = LedgerTransaction.objects.create(
+        event_key=event_key, fingerprint=fingerprint, kind=kind, reason=reason,
+        source_type=source_type, source_id=source_id, policy=policy,
+        reverses=reverses,
+    )
+    LedgerEntry.objects.bulk_create([
+        LedgerEntry(transaction=posted, wallet=wallets[pk], delta_units=delta)
+        for pk, delta in merged.items()
+    ])
+    Wallet.objects.bulk_update(list(wallets.values()), ["balance_units"])
+    return posted
+
+
+@transaction.atomic
+def award_reward(*, player_id, reward, source_type, source_id, at=None):
+    """One award per player, reward type and canonical source.
+
+    Integrations must use the authoritative server-derived local date for
+    daily awards and the persisted game/session ID for completed activities.
+    No client input may call this service directly.
+    """
+    require_enabled()
+    if reward not in REWARD_FIELDS:
+        raise EconomyError("Unknown reward type")
+    if reward == "initial":
+        source_type, source_id = "player", player_id
+    event_key = f"reward:{reward}:{player_id}:{source_type}:{source_id}"
+    # A retry after a policy change must retain the original amount.
+    issuer = _lock_issuer()
+    prior = LedgerTransaction.objects.filter(event_key=event_key).first()
+    if prior:
+        return prior
+    policy = active_policy(at)
+    units = getattr(policy, REWARD_FIELDS[reward])
+    if not units:
+        return None
+    wallet = player_wallet(player_id)
+    return _post(
+        event_key=event_key, kind=LedgerTransaction.Kind.MINT, reason=reward,
+        source_type=source_type, source_id=source_id, policy=policy,
+        changes=[(issuer, -_amount(units)), (wallet, units)],
+    )
+
+
+@transaction.atomic
+def reserve_task(*, task_id, player_id, units):
+    """Reserve one budget per task. Task authorization lives in the future app."""
+    require_enabled()
+    units = _amount(units)
+    _lock_issuer()
+    payer = player_wallet(player_id)
+    escrow = escrow_wallet(task_id)
+    return _post(
+        event_key=f"task:{task_id}:reserve", kind=LedgerTransaction.Kind.RESERVE,
+        reason="task_reserve", source_type="task", source_id=task_id,
+        changes=[(payer, -units), (escrow, units)],
+    )
+
+
+def _reservation(task_id):
+    reserved = LedgerTransaction.objects.filter(
+        event_key=f"task:{task_id}:reserve", kind=LedgerTransaction.Kind.RESERVE,
+    ).first()
+    if reserved is None:
+        raise EconomyError("Task has no reservation")
+    debit = reserved.entries.get(delta_units__lt=0)
+    return debit.wallet, -debit.delta_units
+
+
+@transaction.atomic
+def settle_task(*, task_id, recipient_units, bonus_bps, policy=None):
+    """Pay the full reserved budget once, plus optional minted initiator bonus.
+
+    recipient_units maps authenticated participant Player IDs to integer units.
+    The future task service must freeze recipients and bonus terms at creation,
+    and only call this after validation by the authorized actor.
+    """
+    require_enabled()
+    if type(bonus_bps) is not int or not 0 <= bonus_bps <= 10000:
+        raise EconomyError("Invalid bonus rate")
+    _lock_issuer()
+    payer, budget = _reservation(task_id)
+    allocations = [(pid, _amount(units)) for pid, units in recipient_units.items()]
+    if not allocations or sum(units for _, units in allocations) != budget:
+        raise EconomyError("Allocations must exhaust the task budget")
+    # Same event key for refund and settlement: exactly one terminal action.
+    changes = [(escrow_wallet(task_id), -budget)]
+    changes.extend((player_wallet(pid), units) for pid, units in allocations)
+    bonus = budget * bonus_bps // 10000
+    if bonus:
+        changes += [(issuer_wallet(), -bonus), (payer, bonus)]
+    return _post(
+        event_key=f"task:{task_id}:close", kind=LedgerTransaction.Kind.SETTLE,
+        reason=f"task_settle:{bonus_bps}", source_type="task", source_id=task_id,
+        changes=changes, policy=policy,
+    )
+
+
+@transaction.atomic
+def refund_task(*, task_id):
+    require_enabled()
+    _lock_issuer()
+    payer, budget = _reservation(task_id)
+    return _post(
+        event_key=f"task:{task_id}:close", kind=LedgerTransaction.Kind.REFUND,
+        reason="task_refund", source_type="task", source_id=task_id,
+        changes=[(escrow_wallet(task_id), -budget), (payer, budget)],
+    )
+
+
+@transaction.atomic
+def reverse_transaction(*, transaction_id, reason):
+    """Compensating entry; no deletes. Fails if funds have already been spent.
+
+    Do not reopen task lifecycle by reversing its financial records here.
+    Task settlement corrections need a separate lifecycle-aware workflow.
+    """
+    require_enabled()
+    original = LedgerTransaction.objects.get(pk=transaction_id)
+    if original.kind not in (LedgerTransaction.Kind.MINT,
+                             LedgerTransaction.Kind.TRANSFER,
+                             LedgerTransaction.Kind.BURN):
+        raise EconomyError("Use a lifecycle-aware task correction")
+    return _post(
+        event_key=f"reverse:{original.pk}", kind=LedgerTransaction.Kind.REVERSAL,
+        reason=reason, source_type="ledger", source_id=original.pk,
+        changes=[(e.wallet, -e.delta_units) for e in original.entries.all()],
+        reverses=original,
+    )
