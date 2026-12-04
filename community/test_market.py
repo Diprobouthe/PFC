@@ -287,16 +287,18 @@ class ManualCreditGrantTests(MarketFixture, TestCase):
     def grant(self, **kwargs):
         from .admin_grants import grant_credits
         data = dict(actor_id=self.a.pk, player_id=self.b.pk, grant_id=uuid.uuid4(),
-                    units=5000, source="issuer", reason="Community contribution")
+                    units=5000, reason="Community contribution")
         data.update(kwargs)
         return grant_credits(**data)
 
-    def test_mint_replay_and_conflicting_replay(self):
+    def test_transfer_replay_and_conflicting_replay(self):
+        self.close(self.buy())
+        outstanding = treasury_summary()["outstanding"]
         ref = uuid.uuid4()
         first = self.grant(grant_id=ref)
         self.assertEqual(self.grant(grant_id=ref).pk, first.pk)
-        self.assertEqual(balance(self.b), 5000)
-        self.assertEqual(treasury_summary()["outstanding"], 5000)
+        self.assertEqual(balance(self.b), 65000)
+        self.assertEqual(treasury_summary()["outstanding"], outstanding)
         self.assertEqual(sum(first.entries.values_list("delta_units", flat=True)), 0)
         with self.assertRaises(EventConflict):
             self.grant(grant_id=ref, units=6000)
@@ -304,12 +306,12 @@ class ManualCreditGrantTests(MarketFixture, TestCase):
     def test_treasury_grant_respects_refund_liability(self):
         order = self.buy()
         with self.assertRaises(InsufficientFunds):
-            self.grant(source="treasury")
+            self.grant()
         self.close(order)
         before = treasury_summary()["outstanding"]
         ref = uuid.uuid4()
-        self.grant(source="treasury", grant_id=ref)
-        self.grant(source="treasury", grant_id=ref)
+        self.grant(grant_id=ref)
+        self.grant(grant_id=ref)
         self.assertEqual(balance(self.b), 65000)
         self.assertEqual(self.treasury(), 35000)
         self.assertEqual(treasury_summary()["outstanding"], before)
@@ -333,8 +335,13 @@ class ManualCreditGrantTests(MarketFixture, TestCase):
         session["player_codename"] = self.ca
         session.save()
         self.assertContains(self.client.get(url, {"player": self.b.pk}), self.b.name)
+        self.close(self.buy())
         data = dict(grant_id=uuid.uuid4(), player_id=self.b.pk, amount="1.5",
-                    source="issuer", reason="Contribution", confirm="on")
+                    reason="Contribution", confirm="on")
+        self.assertEqual(self.client.post(url, dict(data, source="issuer")).status_code, 200)
+        self.assertEqual(balance(self.b), 60000)
         self.assertRedirects(self.client.post(url, data), url)
         self.assertRedirects(self.client.post(url, data), url)
-        self.assertEqual(balance(self.b), 1500)
+        self.assertEqual(balance(self.b), 61500)
+        self.assertEqual(self.treasury(), 38500)
+        self.assertEqual(treasury_summary()["outstanding"], 100000)
