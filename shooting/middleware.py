@@ -96,6 +96,8 @@ class ShotTrackerSessionCleanupMiddleware:
             try:
                 from community.service_pricing import expire_stale_practices
                 expire_stale_practices()
+                from community.coach_purchases import expire_pending_purchases
+                expire_pending_purchases()
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception("Community practice deposit cleanup failed")
