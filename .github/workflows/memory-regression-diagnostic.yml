@@ -1,4 +1,4 @@
-name: Isolated memory regression diagnostic
+name: Native RSS and WebSocket diagnostic
 on:
   push:
     branches: ['diagnostics/memory-regression-20261204']
@@ -10,7 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ['96601337c7e6e713ae3769630c7362481da80f69','c6eacbdfd78e4dac3fdbf99f491695eb47094e27']
+        ref: ['874a4e4765610e0f01d76a7878ff35f27e884682','96601337c7e6e713ae3769630c7362481da80f69']
+        channel: ['memory','redis']
     services:
       postgres:
         image: postgres:16
@@ -20,7 +21,12 @@ jobs:
           POSTGRES_DB: pfc_diagnostic
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
+      DIAG_CHANNEL: ${{ matrix.channel }}
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_diagnostic
       SECRET_KEY: isolated-diagnostic-only
       DEBUG: 'False'
@@ -33,9 +39,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt websocket-client==1.8.0
       - run: python manage.py migrate --noinput
-      - name: Profile actual Daphne ASGI requests without SQL capture
+      - name: Native process RSS and authentic WebSocket lifecycle
+        timeout-minutes: 25
         run: |
           cat > /tmp/seed_pfc.py <<'PY'
           import os, json
@@ -69,83 +76,102 @@ jobs:
           im.thumbnail((400,400))
           im.save(root/'diagnostic-image.jpg',quality=75)
           im.close()
-          Path('/tmp/pfc_fixture.json').write_text(json.dumps({'cookies':cookies,'player':a.pk,'community':os.path.isdir('community')}))
+          Path('/tmp/pfc_fixture.json').write_text(json.dumps({'cookies':cookies,'player_ids':[p.pk for p in players],'player':a.pk,'community':os.path.isdir('community')}))
           PY
           python manage.py shell -c "exec(open('/tmp/seed_pfc.py').read())"
           python manage.py collectstatic --noinput
-          cat > pfc_diagnostic_asgi.py <<'PY'
-          import os, gc, json, tracemalloc
-          from pathlib import Path
-          os.environ.setdefault('DJANGO_SETTINGS_MODULE','pfc_core.settings')
-          from django.conf import settings
-          fixture=json.loads(Path('/tmp/pfc_fixture.json').read_text())
-          settings.ALLOWED_HOSTS=['127.0.0.1','localhost']
-          settings.DEBUG=False
-          settings.COMMUNITY_ECONOMY_ENABLED=fixture['community']
-          settings.COMMUNITY_HISTORICAL_LAUNCH=fixture['community']
-          settings.COMMUNITY_MARKET_MANAGER_IDS=str(fixture['player'])
-          from pfc_core.asgi import application as actual
-          count=0
-          baseline=None
-          tracemalloc.start(5)
-          def measure():
-              global baseline
-              gc.collect()
-              heap,peak=tracemalloc.get_traced_memory()
-              with open('/proc/self/status') as f:
-                  status={l.split(':')[0]:l.split(':',1)[1].strip() for l in f if ':' in l}
-              print('DIAG '+json.dumps({'count':count,'heap':heap,'peak':peak,'rss':status['VmRSS'],'threads':status['Threads']}),flush=True)
-              if count==100:
-                  baseline=tracemalloc.take_snapshot()
-              if count==1200 and baseline:
-                  after=tracemalloc.take_snapshot()
-                  print('DIFF '+json.dumps([str(x) for x in after.compare_to(baseline,'lineno')[:20]]),flush=True)
-          async def application(scope,receive,send):
-              global count
-              await actual(scope,receive,send)
-              if scope['type']=='http':
-                  count+=1
-                  if count%100==0: measure()
-          PY
-          cat > /tmp/run_pfc.py <<'PY'
-          import json, os, subprocess, time, requests, pathlib
+          cat > /tmp/ws_profile.py <<'PY'
+          import json, os, time, socket, pathlib, subprocess, threading
           from concurrent.futures import ThreadPoolExecutor
+          import requests
+          import websocket
           fixture=json.loads(pathlib.Path('/tmp/pfc_fixture.json').read_text())
-          common={'media':['/media/diagnostic-image.jpg'],'market':['/community/market/'],'market_media':['/community/market/','/media/diagnostic-image.jpg'],'wallet':['/community/wallet/']}
-          for name,paths in common.items():
-              log='/tmp/pfc_'+name+'.log'
-              with open(log,'w') as stream:
-                  proc=subprocess.Popen(['daphne','-b','127.0.0.1','-p','8765','pfc_diagnostic_asgi:application'],stdout=stream,stderr=subprocess.STDOUT)
+          env=os.environ.copy()
+          env['COMMUNITY_HISTORICAL_LAUNCH']='true' if fixture['community'] else 'false'
+          env['COMMUNITY_ECONOMY_ENABLED']=env['COMMUNITY_HISTORICAL_LAUNCH']
+          env['REDIS_URL']='redis://127.0.0.1:6379/0' if env['DIAG_CHANNEL']=='redis' else ''
+          env.pop('PYTHONTRACEMALLOC',None)
+          env.pop('PYTHONMALLOC',None)
+          paths=['/teams/players/leaderboard/','/auth/team/check/','/auth/team/status/','/invites/inbox/','/billboard/api/arrival-reminder/','/media/diagnostic-image.jpg']
+          if fixture['community']:
+              paths+=['/community/wallet/','/community/market/']
+          def launch(log):
+              p=subprocess.Popen(['daphne','-b','127.0.0.1','-p','8765','pfc_core.asgi:application'],env=env,stdout=log,stderr=subprocess.STDOUT)
+              for i in range(120):
+                  if p.poll() is not None: raise RuntimeError('Daphne exited')
                   try:
-                      import socket
-                      for i in range(120):
-                          if proc.poll() is not None: raise RuntimeError('Daphne exited')
-                          try:
-                              with socket.create_connection(('127.0.0.1',8765),timeout=1): break
-                          except OSError: time.sleep(0.5)
-                      else: raise RuntimeError('Daphne startup timed out')
-                      def worker(cookie):
-                          status={}
-                          with requests.Session() as s:
-                              s.cookies.set('sessionid',cookie)
-                              for i in range(30):
-                                  path=paths[i%len(paths)]
-                                  r=s.get('http://127.0.0.1:8765'+path,timeout=60,allow_redirects=False)
-                                  k=str(r.status_code)
-                                  status[k]=status.get(k,0)+1
-                                  if r.status_code!=200: raise RuntimeError(f'{name} {path}: {r.status_code}')
-                          return status
-                      status={}
-                      with ThreadPoolExecutor(max_workers=40) as pool:
-                          for row in pool.map(worker,fixture['cookies']):
-                              for k,v in row.items(): status[k]=status.get(k,0)+v
-                      time.sleep(2)
-                      print('SCENARIO',name,'HTTP',status,flush=True)
+                      with socket.create_connection(('127.0.0.1',8765),timeout=1): return p
+                  except OSError: time.sleep(.5)
+              p.terminate()
+              raise RuntimeError('Daphne startup timed out')
+          def read(p):
+              data=dict(l.split(':',1) for l in pathlib.Path(f'/proc/{p.pid}/status').read_text().splitlines() if ':' in l)
+              out={k:int(data[k].split()[0]) for k in ['VmRSS','VmHWM','RssAnon','RssFile','Threads','VmSize']}
+              out['fds']=len(list(pathlib.Path(f'/proc/{p.pid}/fd').iterdir()))
+              return out
+          def open_ws(i):
+              ws=websocket.create_connection(f"ws://127.0.0.1:8765/ws/invites/{fixture['player_ids'][i]}/",cookie='sessionid='+fixture['cookies'][i],origin='http://127.0.0.1:8765',timeout=30)
+              ws.ping(b'diagnostic')
+              opcode,payload=ws.recv_data(control_frame=True)
+              if opcode!=websocket.ABNF.OPCODE_PONG or payload!=b'diagnostic':
+                  ws.close()
+                  raise RuntimeError('WebSocket ping failed')
+              return ws
+          def http_worker(i):
+              with requests.Session() as s:
+                  s.cookies.set('sessionid',fixture['cookies'][i])
+                  for _ in range(4):
+                      for path in paths:
+                          r=s.get('http://127.0.0.1:8765'+path,timeout=60,allow_redirects=False)
+                          if r.status_code!=200: raise RuntimeError(f'{path}: {r.status_code}')
+          for scenario in ['websocket_only','http_only','websocket_and_http']:
+              with open('/tmp/native_'+scenario+'.log','w') as log:
+                  p=launch(log)
+                  stop=threading.Event()
+                  samples=[]
+                  def sampler():
+                      while not stop.wait(.25):
+                          try: samples.append(read(p))
+                          except (FileNotFoundError,ProcessLookupError): return
+                  thread=threading.Thread(target=sampler,daemon=True)
+                  thread.start()
+                  def report(phase,n,wave):
+                      print('NATIVE '+json.dumps(dict(scenario=scenario,phase=phase,users=n,wave=wave,**read(p))),flush=True)
+                  try:
+                      time.sleep(3)
+                      report('idle_start',0,0)
+                      for n in [1,10,20,40]:
+                          for wave in range(1,4):
+                              report('before',n,wave)
+                              start=len(samples)
+                              sockets=[]
+                              with ThreadPoolExecutor(max_workers=n) as pool:
+                                  try:
+                                      if scenario!='http_only':
+                                          sockets=list(pool.map(open_ws,range(n)))
+                                          report('connected',n,wave)
+                                      if scenario!='websocket_only':
+                                          list(pool.map(http_worker,range(n)))
+                                      time.sleep(2)
+                                      report('loaded',n,wave)
+                                  finally:
+                                      if sockets: list(pool.map(lambda w:w.close(timeout=3),sockets))
+                              time.sleep(3)
+                              report('after_3s',n,wave)
+                              time.sleep(7)
+                              report('after_10s',n,wave)
+                              subset=samples[start:]
+                              print('WAVE '+json.dumps(dict(scenario=scenario,users=n,wave=wave,peak_rss=max((r['VmRSS'] for r in subset),default=read(p)['VmRSS']),peak_threads=max((r['Threads'] for r in subset),default=read(p)['Threads']))),flush=True)
+                      time.sleep(30)
+                      report('idle_final',0,0)
                   finally:
-                      proc.terminate()
-                      try: proc.wait(timeout=10)
-                      except subprocess.TimeoutExpired: proc.kill();proc.wait()
-                      for l in pathlib.Path(log).read_text(errors='replace').splitlines():
-                          if l.startswith(('DIAG ','DIFF ')) or 'Warning' in l or 'Traceback' in l: print(name,l,flush=True)
+                      stop.set()
+                      thread.join()
+                      p.terminate()
+                      try: p.wait(timeout=10)
+                      except subprocess.TimeoutExpired: p.kill();p.wait()
+              lines=pathlib.Path('/tmp/native_'+scenario+'.log').read_text(errors='replace').splitlines()
+              errors=[l for l in lines if 'Traceback' in l or 'ERROR' in l or 'took too long' in l]
+              print('SERVER_ERRORS',scenario,len(errors),errors[-15:],flush=True)
           PY
-          python /tmp/run_pfc.py
+          python /tmp/ws_profile.py
