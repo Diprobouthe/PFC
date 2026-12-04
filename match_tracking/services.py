@@ -277,6 +277,8 @@ def end_tracking_sessions(match_type, match_pk, reason):
     )
     for session in sessions:
         session.end(reason)
+    from community.broadcast_rewards import schedule_broadcast_reward
+    schedule_broadcast_reward(match_type, match_pk)
     return len(sessions)
 
 
@@ -409,8 +411,9 @@ def broadcast_current_end_feed(match_type, match_pk):
 
 def broadcast_permitted_action(match_type, match_pk, authorization, shot):
     """Append one permitted existing Shot to the spectator feed after persistence."""
-    if not authorization.broadcast_permitted:
-        return
+    if not TrackingAuthorization.objects.filter(pk=authorization.pk,
+            is_active=True, broadcast_permitted=True).exists():
+        return False
     scoreboard = scoreboard_for_tracking(match_type, match_pk)
     if not scoreboard:
         return
@@ -428,3 +431,4 @@ def broadcast_permitted_action(match_type, match_pk, authorization, shot):
             "side": side,
         },
     )
+    return True
