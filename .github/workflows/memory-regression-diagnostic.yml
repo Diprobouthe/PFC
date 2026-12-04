@@ -1,4 +1,4 @@
-name: Coach PDF and diverse-route native RSS diagnostic
+name: Coach isolation A/B process-tree memory diagnostic
 on:
   push:
     branches: ['diagnostics/memory-regression-20261204']
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ['96601337c7e6e713ae3769630c7362481da80f69']
+        ref: ['96601337c7e6e713ae3769630c7362481da80f69','f89d8bb0a0e9d1f03eebb2c5cd233dfe7070f9d3']
         channel: ['memory']
     services:
       postgres:
@@ -76,7 +76,8 @@ jobs:
           cat > /tmp/profile_coach.py <<'PY'
           import json, os, time, socket, pathlib, subprocess, threading
           from concurrent.futures import ThreadPoolExecutor
-          import requests
+          import requests, hashlib, io
+          from pypdf import PdfReader
           fixture=json.loads(pathlib.Path('/tmp/coach_fixture.json').read_text())
           report=f"/teams/players/{fixture['id']}/ai-coach-report/"
           profile=f"/teams/players/{fixture['id']}/"
@@ -85,12 +86,29 @@ jobs:
           env['REDIS_URL']=''
           def read(p):
               data=dict(l.split(':',1) for l in pathlib.Path(f'/proc/{p.pid}/status').read_text().splitlines() if ':' in l)
-              return {k:int(data[k].split()[0]) for k in ['VmRSS','VmHWM','RssAnon','RssFile','Threads']}
+              result={k:int(data[k].split()[0]) for k in ['VmRSS','VmHWM','RssAnon','RssFile','Threads']}
+              pids=[p.pid]
+              for pid in pids:
+                  try:
+                      for task in pathlib.Path(f'/proc/{pid}/task').iterdir():
+                          try:
+                              for child in (task/'children').read_text().split():
+                                  if int(child) not in pids: pids.append(int(child))
+                          except OSError: pass
+                  except OSError: pass
+              tree_rss=tree_pss=0
+              for pid in pids:
+                  try:
+                      vals=dict(l.split(':',1) for l in pathlib.Path(f'/proc/{pid}/smaps_rollup').read_text().splitlines() if ':' in l)
+                      tree_rss+=int(vals['Rss'].split()[0])
+                      tree_pss+=int(vals['Pss'].split()[0])
+                  except (OSError, KeyError): pass
+              result.update(tree_rss=tree_rss,tree_pss=tree_pss,children=len(pids)-1)
+              return result
           scenarios={
               'coach_serial':[[report] for _ in range(6)],
               'coach_concurrent':[[report,report] for _ in range(4)],
-              'profile_same':[[profile] for _ in range(20)],
-              'profile_varied':[[f'/teams/players/{i}/'] for i in fixture['ids']]*2,
+              'profile_same':[[profile] for _ in range(5)],
           }
           for scenario,waves in scenarios.items():
               with open('/tmp/coach_'+scenario+'.log','w') as log:
@@ -111,7 +129,12 @@ jobs:
                               r=s.get('http://127.0.0.1:8765'+path,timeout=120,allow_redirects=False)
                               if r.status_code!=200: raise RuntimeError(f'{path}: {r.status_code}')
                               if path==report and not r.content.startswith(b'%PDF-'): raise RuntimeError('not PDF')
-                              return {'path':path,'bytes':len(r.content),'seconds':round(time.monotonic()-start,3)}
+                              result={'path':path,'bytes':len(r.content),'seconds':round(time.monotonic()-start,3)}
+                              if path==report:
+                                  reader=PdfReader(io.BytesIO(r.content))
+                                  content='\n'.join(page.extract_text() or '' for page in reader.pages)
+                                  result.update(pages=len(reader.pages),text_sha256=hashlib.sha256(content.encode()).hexdigest())
+                              return result
                       for wave,paths in enumerate(waves,1):
                           samples=[]
                           stop=threading.Event()
@@ -127,7 +150,7 @@ jobs:
                               stop.set()
                               t.join()
                           time.sleep(2)
-                          print('COACH '+json.dumps(dict(scenario=scenario,wave=wave,before=before,after=read(p),peak=max((x['VmRSS'] for x in samples),default=before['VmRSS']),results=results)),flush=True)
+                          print('COACH '+json.dumps(dict(scenario=scenario,wave=wave,before=before,after=read(p),peak=max((x['VmRSS'] for x in samples),default=before['VmRSS']),peak_tree_rss=max((x['tree_rss'] for x in samples),default=before['tree_rss']),peak_tree_pss=max((x['tree_pss'] for x in samples),default=before['tree_pss']),peak_children=max((x['children'] for x in samples),default=0),results=results)),flush=True)
                       time.sleep(30)
                       print('COACH '+json.dumps(dict(scenario=scenario,phase='idle_final',**read(p))),flush=True)
                   finally:
