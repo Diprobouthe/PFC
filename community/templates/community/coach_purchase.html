@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}AI Coach Report — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:680px">
+<a href="{% url 'player_profile' player.pk %}">← {% translate "My Profile" %}</a>
+<h1 class="h4 mt-3">AI Coach Report</h1>
+{% if error %}<div class="alert alert-warning">{{ error }}</div>{% endif %}
+<div class="card card-body mt-3">
+<p>{% translate "Generate a new private report. You pay only when the PDF is successfully created; repeat downloads are free." %}</p>
+<p>{% translate "Price" %}: <strong>{{ price|floatformat:"-3" }} CB</strong></p>
+<p>{% translate "Available balance" %}: <strong>{{ balance|floatformat:"-3" }} CB</strong></p>
+{% if affordable %}
+<form method="post">
+{% csrf_token %}
+<input type="hidden" name="request_id" value="{{ request_id }}">
+<input type="hidden" name="price_units" value="{{ price_units }}">
+<button class="btn btn-primary" type="submit" name="confirm" value="yes">{% translate "Generate report" %} · {{ price|floatformat:"-3" }} CB</button>
+</form>
+{% else %}
+<p class="text-warning">{% translate "Insufficient Chinese Boules to generate a new report." %}</p>
+<a href="{% url 'community:wallet' %}">{% translate "My Wallet" %}</a>
+{% endif %}
+</div>
+<h2 class="h5 mt-4">{% translate "Previously generated reports" %}</h2>
+{% for report in reports %}
+<a class="d-block border-bottom py-2" href="?report={{ report.pk }}">{{ report.created_at|date:"d/m/Y H:i" }} — {% translate "Download PDF (free)" %}</a>
+{% empty %}<p>{% translate "No paid reports yet." %}</p>{% endfor %}
+</div>
+{% endblock %}
