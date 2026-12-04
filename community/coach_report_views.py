@@ -2,6 +2,7 @@ import logging
 import uuid
 from decimal import Decimal
 from django.http import Http404, HttpResponse
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
@@ -45,7 +46,8 @@ def stored_report(request, player):
 def _page(request, player, *, error="", status=200):
     units = coach_units()
     balance = Wallet.objects.filter(player_id=player.pk).values_list("balance_units", flat=True).first() or 0
-    history = Purchase.objects.filter(player_id=player.pk, status=Purchase.Status.READY).values("pk", "created_at", "units")[:20]
+    history = Purchase.objects.filter(player_id=player.pk, status=Purchase.Status.READY).values("pk", "created_at", "units").order_by("-created_at", "-pk")
+    history = Paginator(history, 20).get_page(request.GET.get("page"))
     response = render(request, "community/coach_purchase.html", {
         "player": player, "request_id": uuid.uuid4(), "price_units": units,
         "price": Decimal(units)/UNITS_PER_CREDIT,
@@ -84,5 +86,14 @@ def paid_report(request, player, renderer):
             finish_purchase(row.pk)
     except Exception:
         logger.exception("Paid Coach Report failed")
-        finish_purchase(row.pk)
-    return _page(request, player, error="Report generation failed. Your reserved CB have been returned.", status=503)
+        try:
+            finish_purchase(row.pk)
+        except Exception:
+            logger.exception("Could not refund report immediately; pending recovery will retry")
+    status = Purchase.objects.filter(pk=row.pk).values_list("status", flat=True).first()
+    if status == Purchase.Status.READY:
+        return _download(Purchase.objects.get(pk=row.pk))
+    message = ("Report generation failed. Your reserved CB have been returned."
+               if status == Purchase.Status.FAILED else
+               "Report generation interrupted. Your reserved CB are pending automatic recovery.")
+    return _page(request, player, error=message, status=503)
