@@ -11,6 +11,7 @@ from teams.models import Player
 from .admin_grants import can_grant, grant_credits
 from .integration import pilot_config
 from .market_views import StyledForm
+from .market_services import treasury_summary
 from .models import LedgerEntry
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
@@ -20,7 +21,6 @@ class GrantForm(StyledForm):
     grant_id = forms.UUIDField(widget=forms.HiddenInput)
     player_id = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     amount = forms.DecimalField(label="Amount (CB)", min_value=Decimal("0.001"), max_digits=12, decimal_places=3)
-    source = forms.ChoiceField(choices=[("treasury", "Available treasury"), ("issuer", "Issue new CB")])
     reason = forms.CharField(max_length=68)
     confirm = forms.BooleanField(label="Confirm this credit grant")
 
@@ -44,12 +44,14 @@ def manage_grants(request):
         except (ValueError, TypeError, OverflowError):
             pass
     form = GrantForm(request.POST if request.method == "POST" else None,
-                     initial={"grant_id": uuid.uuid4(), "player_id": selected["pk"] if selected else None, "source": "treasury"})
-    if request.method == "POST" and form.is_valid() and selected:
+                     initial={"grant_id": uuid.uuid4(), "player_id": selected["pk"] if selected else None})
+    if request.method == "POST" and request.POST.get("source", "treasury") != "treasury":
+        form.add_error(None, "Only treasury transfers are allowed.")
+    elif request.method == "POST" and form.is_valid() and selected:
         data = form.cleaned_data
         try:
             grant_credits(actor_id=actor.pk, player_id=selected["pk"], grant_id=data["grant_id"],
-                          units=int(data["amount"] * UNITS_PER_CREDIT), source=data["source"], reason=data["reason"])
+                          units=int(data["amount"] * UNITS_PER_CREDIT), reason=data["reason"])
             messages.success(request, "Chinese Boules grant recorded.")
             return redirect(reverse("community:manage_grants"))
         except EconomyError as exc:
@@ -59,4 +61,4 @@ def manage_grants(request):
     history = [{"name": r["wallet__player__name"], "amount": Decimal(r["delta_units"])/UNITS_PER_CREDIT,
                 "reason": r["transaction__reason"].removeprefix("admin_grant:"), "actor": r["transaction__source_id"].split(":")[0],
                 "source": r["transaction__kind"], "date": r["transaction__created_at"]} for r in rows]
-    return render(request, "community/manage_grants.html", {"form": form, "selected": selected, "matches": matches, "q": search, "history": history})
+    return render(request, "community/manage_grants.html", {"form": form, "selected": selected, "matches": matches, "q": search, "history": history, "available_cb": Decimal(treasury_summary()["available"])/UNITS_PER_CREDIT})
