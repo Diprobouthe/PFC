@@ -455,6 +455,9 @@ COMMUNITY_PILOT_START = os.environ.get('COMMUNITY_PILOT_START', '')
 COMMUNITY_PILOT_TIMEZONE = os.environ.get('COMMUNITY_PILOT_TIMEZONE', 'Europe/Athens')
 COMMUNITY_MARKET_MANAGER_IDS = os.environ.get('COMMUNITY_MARKET_MANAGER_IDS', '')
 
+# Explicit additional authorization; disabled until an administrator is configured.
+COMMUNITY_CREDIT_GRANT_ADMIN_IDS = os.environ.get('COMMUNITY_CREDIT_GRANT_ADMIN_IDS', '')
+
 # Opt-in pricing rollout. Practice PDFs and match tracking remain free.
 COMMUNITY_SERVICE_PRICING_ENABLED = os.environ.get('COMMUNITY_SERVICE_PRICING_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
 COMMUNITY_PRACTICE_DEPOSIT_UNITS = int(os.environ.get('COMMUNITY_PRACTICE_DEPOSIT_UNITS', '500'))
