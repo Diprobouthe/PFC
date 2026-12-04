@@ -9,6 +9,7 @@ Adds:
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.conf import settings
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
@@ -390,7 +391,8 @@ def shooting_practice(request):
         'hidden_target_ateliers': hidden_target_ateliers,
         'hidden_target_ateliers_json': hidden_target_ateliers_json,
         'initial_shots_json': initial_shots_json,
-        'practice_deposit_units': practice_units() if service_applies(eligible_player(codename)) else 0,
+        'practice_deposit_units': practice_units() if eligible_player(codename) is not None else 0,
+        'practice_idle_hours': settings.COMMUNITY_PRACTICE_IDLE_HOURS,
         'page_title': 'Shooting Practice',
     }
 
@@ -439,7 +441,8 @@ def pointing_practice(request):
         'pointing_pack': pointing_scenarios.pack_config(),
         'pointing_pack_active': bool(active_session and active_session.drill_type == pointing_scenarios.PACK_ID),
         'pointing_pack_score': pointing_scenarios.pack_score(active_session.shots.all()) if active_session and active_session.drill_type == pointing_scenarios.PACK_ID else 0,
-        'practice_deposit_units': practice_units() if service_applies(eligible_player(codename)) else 0,
+        'practice_deposit_units': practice_units() if eligible_player(codename) is not None else 0,
+        'practice_idle_hours': settings.COMMUNITY_PRACTICE_IDLE_HOURS,
         'page_title': 'Pointing Practice',
     }
 
@@ -540,7 +543,7 @@ def _start_session(request):
                              'venues': candidates})
 
     owner_id = eligible_player(codename)
-    deposit = practice_units() if distance != 'ing' and service_applies(owner_id) else 0
+    deposit = practice_units() if distance != 'ing' and owner_id is not None else 0
     payer_id = eligible_player(operator) if deposit else None
     if deposit and (not payer_id or data.get('accept_cb_deposit') != deposit):
         return JsonResponse({'error': 'Confirm the refundable CB deposit from your own signed-in wallet.',
@@ -862,8 +865,17 @@ def _end_session(request):
                     'issued_at': int(timezone.now().timestamp()),
                 }
                 _remove_practice_grant(request, selected)
-            PracticeStatistics.update_for_player(codename)
-            summary = calculate_session_summary(session)
+            try:
+                with transaction.atomic():
+                    PracticeStatistics.update_for_player(codename)
+                    summary = calculate_session_summary(session)
+            except Exception:
+                if not funded:
+                    raise
+                # A derived-statistics failure must never block the athlete's
+                # explicit End or cause a refundable deposit to be forfeited.
+                logger.exception("Practice ended; derived summary needs recovery")
+                summary = {"total_shots": session.total_shots}
             from community.integration import schedule_reward
             if not funded:
                 schedule_reward('training', session.pk)
