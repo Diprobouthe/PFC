@@ -275,3 +275,66 @@ class MarketConcurrencyTests(MarketFixture, TransactionTestCase):
         self.offer.refresh_from_db()
         self.assertEqual(self.offer.available_quantity, 0)
         self.assertEqual(self.treasury(), 40000)
+
+
+class ManualCreditGrantTests(MarketFixture, TestCase):
+    def setUp(self):
+        self.setup_market()
+        config = override_settings(COMMUNITY_CREDIT_GRANT_ADMIN_IDS=str(self.a.pk))
+        config.enable()
+        self.addCleanup(config.disable)
+
+    def grant(self, **kwargs):
+        from .admin_grants import grant_credits
+        data = dict(actor_id=self.a.pk, player_id=self.b.pk, grant_id=uuid.uuid4(),
+                    units=5000, source="issuer", reason="Community contribution")
+        data.update(kwargs)
+        return grant_credits(**data)
+
+    def test_mint_replay_and_conflicting_replay(self):
+        ref = uuid.uuid4()
+        first = self.grant(grant_id=ref)
+        self.assertEqual(self.grant(grant_id=ref).pk, first.pk)
+        self.assertEqual(balance(self.b), 5000)
+        self.assertEqual(treasury_summary()["outstanding"], 5000)
+        self.assertEqual(sum(first.entries.values_list("delta_units", flat=True)), 0)
+        with self.assertRaises(EventConflict):
+            self.grant(grant_id=ref, units=6000)
+
+    def test_treasury_grant_respects_refund_liability(self):
+        order = self.buy()
+        with self.assertRaises(InsufficientFunds):
+            self.grant(source="treasury")
+        self.close(order)
+        before = treasury_summary()["outstanding"]
+        ref = uuid.uuid4()
+        self.grant(source="treasury", grant_id=ref)
+        self.grant(source="treasury", grant_id=ref)
+        self.assertEqual(balance(self.b), 65000)
+        self.assertEqual(self.treasury(), 35000)
+        self.assertEqual(treasury_summary()["outstanding"], before)
+
+    def test_requires_explicit_admin_permission(self):
+        with override_settings(COMMUNITY_CREDIT_GRANT_ADMIN_IDS=""):
+            with self.assertRaises(EconomyError):
+                self.grant()
+        with self.assertRaises(EconomyError):
+            self.grant(actor_id=self.b.pk, player_id=self.c.pk)
+        with self.assertRaises(EconomyError):
+            self.grant(player_id=self.a.pk)
+
+    def test_grant_ui_permissions_and_confirmed_post(self):
+        url = reverse("community:manage_grants")
+        session = self.client.session
+        session["player_codename"] = self.cb
+        session.save()
+        self.assertEqual(self.client.get(url).status_code, 404)
+        session = self.client.session
+        session["player_codename"] = self.ca
+        session.save()
+        self.assertContains(self.client.get(url, {"player": self.b.pk}), self.b.name)
+        data = dict(grant_id=uuid.uuid4(), player_id=self.b.pk, amount="1.5",
+                    source="issuer", reason="Contribution", confirm="on")
+        self.assertRedirects(self.client.post(url, data), url)
+        self.assertRedirects(self.client.post(url, data), url)
+        self.assertEqual(balance(self.b), 1500)
