@@ -145,6 +145,9 @@ def process_training(session_id):
     session = PracticeSession.objects.filter(pk=session_id).first()
     if not session or not completed_pack(session):
         return
+    from .service_pricing import has_practice_deposit
+    if has_practice_deposit(session.pk):
+        return
     # Delegated QR entry belongs to the practice owner, not the phone operator.
     _grant(config, _player_id(session.player_codename), "training", "practice_session",
            session.pk, session.ended_at, daily=True)
