@@ -7,9 +7,10 @@ window.startPracticeWithVenue = async function(send, payload) {
     const deposit = Number('{{ practice_deposit_units|default:0|unlocalize }}');
     if (deposit > 0 && body.distance !== 'ing') {
         const amount = deposit / 1000;
+        const idleHours = Number('{{ practice_idle_hours|default:24|unlocalize }}');
         const message = greek
-            ? `Θα δεσμευτούν ${amount} CB από το δικό σου πορτοφόλι και θα επιστραφούν όταν πατήσεις End, ακόμη κι αν σταματήσεις νωρίτερα. Εγκατάλειψη για 24 ώρες χωρίς End: απώλεια εγγύησης. Συνέχεια;`
-            : `${amount} CB will be reserved from your wallet and returned when you press End, even if you stop early. Abandoning it for 24 hours without End forfeits the deposit. Continue?`;
+            ? `Θα δεσμευτούν ${amount} CB από το δικό σου πορτοφόλι και θα επιστραφούν όταν πατήσεις End, ακόμη κι αν σταματήσεις νωρίτερα. Εγκατάλειψη για ${idleHours} ώρες χωρίς End: απώλεια εγγύησης. Συνέχεια;`
+            : `${amount} CB will be reserved from your wallet and returned when you press End, even if you stop early. Abandoning it for ${idleHours} hours without End forfeits the deposit. Continue?`;
         if (!window.confirm(message)) return {success:false, error:greek ? 'Η έναρξη ακυρώθηκε.' : 'Practice start cancelled.'};
         body.accept_cb_deposit = deposit;
     }
