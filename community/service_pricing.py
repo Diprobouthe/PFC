@@ -19,11 +19,13 @@ def coach_units():
     return _amount(settings.COMMUNITY_COACH_REPORT_UNITS)
 
 def eligible_player(codename):
+    if not enabled() or not codename:
+        return None
     pid = _player_id(codename)
     return pid if _eligible(pilot_config(), pid, timezone.now()) else None
 
 def service_applies(player_id):
-    return enabled() and _eligible(pilot_config(), player_id, timezone.now())
+    return bool(enabled() and player_id and _eligible(pilot_config(), player_id, timezone.now()))
 
 def _event_key(kind, source_id, action):
     return f"service:{kind}:{source_id}:{action}"
@@ -67,6 +69,8 @@ def has_practice_deposit(session_id):
 @transaction.atomic
 def expire_practice(session_id, *, now=None):
     """Only funded personal sessions expire; lock against shot and End mutations."""
+    if not enabled():
+        return False
     from practice.models import PracticeSession
     now = now or timezone.now()
     session = PracticeSession.objects.select_for_update().filter(pk=session_id, is_active=True).first()
