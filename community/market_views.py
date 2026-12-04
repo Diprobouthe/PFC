@@ -20,7 +20,7 @@ from PIL import Image, ImageOps
 from .integration import pilot_config, private_wallet_summary
 from .market_services import (is_manager, require_manager, purchase, close_order,
                               burn_credits, treasury_summary)
-from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry
+from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry, LedgerTransaction
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
 
@@ -103,13 +103,37 @@ class BurnForm(StyledForm):
 
 
 def offer_rows(qs):
-    return [{"offer": offer, "price": credits(offer.price_units),
-             "revision": offer.updated_at.isoformat(), "order_id": uuid.uuid4()}
-            for offer in qs]
+    """Render plain values, not ORM instances or image FieldFile objects."""
+    storage = MarketOffer._meta.get_field("image").storage
+    categories = dict(MarketOffer.Category.choices)
+    rows = qs.values("pk", "title", "description", "category", "price_units",
+                     "available_quantity", "image", "is_active", "expires_at", "updated_at")
+    return [
+        {"offer": {"pk": r["pk"], "title": r["title"], "description": r["description"],
+                   "get_category_display": categories.get(r["category"], r["category"]),
+                   "available_quantity": r["available_quantity"],
+                   "image": {"url": storage.url(r["image"])} if r["image"] else None,
+                   "is_active": r["is_active"], "expires_at": r["expires_at"]},
+         "price": credits(r["price_units"]), "revision": r["updated_at"].isoformat(),
+         "order_id": uuid.uuid4()} for r in rows.iterator(chunk_size=200)
+    ]
 
 
 def order_rows(qs):
-    return [{"order": order, "price": credits(order.price_units)} for order in qs]
+    statuses = dict(MarketOrder.Status.choices)
+    rows = qs.values("pk", "title_snapshot", "description_snapshot", "price_units",
+                     "status", "created_at", "closed_at", "close_reason",
+                     "buyer__name", "closed_by__name")
+    return [
+        {"order": {"pk": r["pk"], "title_snapshot": r["title_snapshot"],
+                   "description_snapshot": r["description_snapshot"],
+                   "get_status_display": statuses.get(r["status"], r["status"]),
+                   "created_at": r["created_at"], "closed_at": r["closed_at"],
+                   "close_reason": r["close_reason"],
+                   "buyer": {"name": r["buyer__name"]},
+                   "closed_by": {"name": r["closed_by__name"] or ""}},
+         "price": credits(r["price_units"])} for r in rows.iterator(chunk_size=200)
+    ]
 
 
 @require_GET
@@ -118,10 +142,14 @@ def wallet(request):
     summary = private_wallet_summary(player.pk)
     if summary is None:
         raise Http404
-    entries = LedgerEntry.objects.filter(wallet__player=player).select_related(
-        "transaction").order_by("-transaction__created_at", "-pk")[:30]
-    history = [{"entry": entry, "amount": credits(entry.delta_units)}
-               for entry in entries]
+    entries = LedgerEntry.objects.filter(wallet__player=player).order_by(
+        "-transaction__created_at", "-pk").values(
+        "delta_units", "transaction__kind", "transaction__created_at")[:30]
+    kinds = dict(LedgerTransaction.Kind.choices)
+    history = [{"entry": {"transaction": {
+                    "get_kind_display": kinds.get(r["transaction__kind"], r["transaction__kind"]),
+                    "created_at": r["transaction__created_at"]}},
+                "amount": credits(r["delta_units"])} for r in entries]
     return render(request, "community/wallet.html", {
         "player": player, "community_wallet": summary, "history": history,
     })
@@ -173,8 +201,10 @@ def orders(request):
 def manage(request):
     _manager(request)
     totals = {key: credits(value) for key, value in treasury_summary().items()}
-    burns = [{"burn": row, "amount": credits(row.units)} for row in
-             TreasuryBurn.objects.select_related("actor").all().order_by("-created_at")[:20]]
+    burns = [{"burn": {"reason": row["reason"], "actor": {"name": row["actor__name"]},
+                       "created_at": row["created_at"]}, "amount": credits(row["units"])}
+             for row in TreasuryBurn.objects.order_by("-created_at").values(
+                 "reason", "actor__name", "created_at", "units")[:20]]
     return render(request, "community/market_manage.html", {
         "offers": offer_rows(MarketOffer.objects.all()),
         "pending": order_rows(MarketOrder.objects.filter(status=MarketOrder.Status.PENDING).select_related("buyer")),
