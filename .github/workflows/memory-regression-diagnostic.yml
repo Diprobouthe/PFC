@@ -1,0 +1,92 @@
+name: Isolated memory regression diagnostic
+on:
+  push:
+    branches: ['diagnostics/memory-regression-20261204']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ['874a4e4765610e0f01d76a7878ff35f27e884682','96601337c7e6e713ae3769630c7362481da80f69']
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_diagnostic
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_diagnostic
+      SECRET_KEY: isolated-diagnostic-only
+      DEBUG: 'False'
+      COMMUNITY_ECONOMY_ENABLED: 'false'
+      COMMUNITY_HISTORICAL_LAUNCH: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python manage.py migrate --noinput
+      - name: Profile repeated requests
+        run: |
+          cat > /tmp/profile_pfc.py <<'PY'
+          import gc, json, os, time, tracemalloc
+          from django.test import Client, override_settings
+          from django.db import connection
+          from django.test.utils import CaptureQueriesContext
+          from django.urls import reverse
+          from django.utils import timezone
+          from datetime import timedelta
+          def rss():
+              with open('/proc/self/status') as f:
+                  return int(next(l for l in f if l.startswith('VmRSS:')).split()[1])*1024
+          def profile(label, fn):
+              tracemalloc.start(5)
+              for i in range(6):
+                  gc.collect()
+                  start=time.monotonic()
+                  queries=0
+                  for j in range(30):
+                      with CaptureQueriesContext(connection) as q:
+                          result=fn()
+                      queries+=len(q)
+                      if hasattr(result,'status_code') and result.status_code != 200:
+                          raise RuntimeError(f'{label}: HTTP {result.status_code}')
+                      del result
+                  del q
+                  gc.collect()
+                  current,peak=tracemalloc.get_traced_memory()
+                  print(json.dumps(dict(label=label,batch=i,requests=30,queries=queries,rss=rss(),heap=current,peak=peak,seconds=time.monotonic()-start)),flush=True)
+              tracemalloc.stop()
+          with override_settings(ALLOWED_HOSTS=['testserver']):
+              client=Client()
+              profile('leaderboard',lambda:client.get('/teams/players/leaderboard/'))
+              if os.path.isdir('community'):
+                  from community.tests import make_players
+                  from community.historical_launch import bootstrap
+                  from community.integration import pilot_config
+                  from friendly_games.models import PlayerCodename
+                  from django.apps import apps
+                  from community.models import MarketOffer
+                  a,b,c=make_players()
+                  bootstrap(apps,opening={a.pk:319000},expected_roster={a.pk,b.pk,c.pk},excluded_ids=set())
+                  code=PlayerCodename.objects.get_or_create(player=a)[0].codename
+                  session=client.session
+                  session['player_codename']=code
+                  session.save()
+                  MarketOffer.objects.create(title='Synthetic offer',description='Test',category='product',price_units=1000,available_quantity=5,created_by=a,updated_by=a)
+                  with override_settings(COMMUNITY_ECONOMY_ENABLED=True,COMMUNITY_HISTORICAL_LAUNCH=True,COMMUNITY_MARKET_MANAGER_IDS=str(a.pk)):
+                      profile('pilot_config',pilot_config)
+                      for name in ['wallet','market','tasks','market_orders','market_manage']:
+                          url=reverse('community:'+name)
+                          profile(name,lambda:client.get(url))
+          PY
+          python manage.py shell -c "exec(open('/tmp/profile_pfc.py').read())"
