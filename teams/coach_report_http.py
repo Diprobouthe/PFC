@@ -74,6 +74,19 @@ def _temporarily_unavailable():
 
 def ai_coach_report(request, player_id):
     player = authorized_player(request, player_id)
+    from community.service_pricing import service_applies
+    from community.coach_report_views import paid_report, stored_report, is_own_subject
+    # Existing staff access is retained; staff never spend a subject's wallet.
+    if request.method == "GET" and request.GET.get("report"):
+        return stored_report(request, player)
+    if service_applies(player.pk) and is_own_subject(request, player):
+        return paid_report(request, player, render_report)
+    if request.method != "GET":
+        return HttpResponse(status=405)
+    return render_report(player)
+
+
+def render_report(player):
     if not _admission.acquire(blocking=False):
         return _temporarily_unavailable()
     if not _render_slot.acquire(timeout=20):
