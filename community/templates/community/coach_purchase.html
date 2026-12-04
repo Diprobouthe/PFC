@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 {% block title %}AI Coach Report — PFC{% endblock %}
 {% block content %}
 <div class="container py-3" style="max-width:680px">
@@ -14,7 +14,7 @@
 <form method="post">
 {% csrf_token %}
 <input type="hidden" name="request_id" value="{{ request_id }}">
-<input type="hidden" name="price_units" value="{{ price_units }}">
+<input type="hidden" name="price_units" value="{{ price_units|unlocalize }}">
 <button class="btn btn-primary" type="submit" name="confirm" value="yes">{% translate "Generate report" %} · {{ price|floatformat:"-3" }} CB</button>
 </form>
 {% else %}
@@ -26,5 +26,7 @@
 {% for report in reports %}
 <a class="d-block border-bottom py-2" href="?report={{ report.pk }}">{{ report.created_at|date:"d/m/Y H:i" }} — {% translate "Download PDF (free)" %}</a>
 {% empty %}<p>{% translate "No paid reports yet." %}</p>{% endfor %}
+{% if reports.has_previous %}<a class="btn btn-outline-secondary mt-2" href="?page={{ reports.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
+{% if reports.has_next %}<a class="btn btn-outline-secondary mt-2" href="?page={{ reports.next_page_number }}">{% translate "Next" %}</a>{% endif %}
 </div>
 {% endblock %}
