@@ -4,6 +4,15 @@
 window.startPracticeWithVenue = async function(send, payload) {
     const greek = "{{ PRACTICE_LANG|escapejs }}" === "el";
     const body = {...payload, resolve_location: true};
+    const deposit = Number('{{ practice_deposit_units|default:0 }}');
+    if (deposit > 0 && body.distance !== 'ing') {
+        const amount = deposit / 1000;
+        const message = greek
+            ? `Θα δεσμευτούν ${amount} CB από το δικό σου πορτοφόλι και θα επιστραφούν όταν πατήσεις End, ακόμη κι αν σταματήσεις νωρίτερα. Συνέχεια;`
+            : `${amount} CB will be reserved from your wallet and returned when you press End, even if you stop early. Continue?`;
+        if (!window.confirm(message)) return {success:false, error:greek ? 'Η έναρξη ακυρώθηκε.' : 'Practice start cancelled.'};
+        body.accept_cb_deposit = deposit;
+    }
     let result = await send(body);
     if (result.location_status === 'location_required') {
         body.location = await new Promise(resolve => {
