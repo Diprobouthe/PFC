@@ -9,9 +9,13 @@ Adds:
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.conf import settings
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from community.service_pricing import (enabled as pricing_enabled, service_applies, eligible_player, practice_units,
+    reserve_service, close_service, has_practice_deposit, expire_practice)
+from community.services import EconomyError, InsufficientFunds, _lock_issuer
 from django.utils import timezone
 from django.db import transaction
 import json
@@ -387,6 +391,8 @@ def shooting_practice(request):
         'hidden_target_ateliers': hidden_target_ateliers,
         'hidden_target_ateliers_json': hidden_target_ateliers_json,
         'initial_shots_json': initial_shots_json,
+        'practice_deposit_units': practice_units() if eligible_player(codename) is not None else 0,
+        'practice_idle_hours': settings.COMMUNITY_PRACTICE_IDLE_HOURS,
         'page_title': 'Shooting Practice',
     }
 
@@ -435,6 +441,8 @@ def pointing_practice(request):
         'pointing_pack': pointing_scenarios.pack_config(),
         'pointing_pack_active': bool(active_session and active_session.drill_type == pointing_scenarios.PACK_ID),
         'pointing_pack_score': pointing_scenarios.pack_score(active_session.shots.all()) if active_session and active_session.drill_type == pointing_scenarios.PACK_ID else 0,
+        'practice_deposit_units': practice_units() if eligible_player(codename) is not None else 0,
+        'practice_idle_hours': settings.COMMUNITY_PRACTICE_IDLE_HOURS,
         'page_title': 'Pointing Practice',
     }
 
@@ -444,6 +452,13 @@ def pointing_practice(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def start_session(request):
+    # Existing unpriced integrations are unchanged; wallet mutations require CSRF.
+    if pricing_enabled():
+        return csrf_protect(_start_session)(request)
+    return _start_session(request)
+
+
+def _start_session(request):
     """Start a new practice session."""
     if not CodenameSessionManager.is_logged_in(request) and not getattr(request, "session", {}).get(PRACTICE_DELEGATION_KEY):
         return JsonResponse({'error': 'Authentication required'}, status=401)
@@ -507,6 +522,8 @@ def start_session(request):
         is_active=True
     ).first()
 
+    if existing_session and expire_practice(existing_session.pk):
+        existing_session = None
     if existing_session:
         return JsonResponse({
             'error': 'You already have an active session',
@@ -525,8 +542,23 @@ def start_session(request):
         return JsonResponse({'success': False, 'location_status': location_status,
                              'venues': candidates})
 
+    owner_id = eligible_player(codename)
+    deposit = practice_units() if distance != 'ing' and owner_id is not None else 0
+    payer_id = eligible_player(operator) if deposit else None
+    if deposit and (not payer_id or data.get('accept_cb_deposit') != deposit):
+        return JsonResponse({'error': 'Confirm the refundable CB deposit from your own signed-in wallet.',
+                             'deposit_units': deposit}, status=400)
+    # A verified physical presence is independently valuable, even when the
+    # wallet cannot fund a practice. Existing presence rewards post first.
+    if deposit and location_status == 'physical':
+        register_practice_presence(court_complex_obj, participants, verification)
     try:
         with transaction.atomic():
+            if deposit:
+                _lock_issuer()
+                if PracticeSession.objects.filter(player_codename=codename,
+                        practice_type=practice_type, is_active=True).exists():
+                    return JsonResponse({'error': 'You already have an active session'}, status=409)
             session = PracticeSession.objects.create(
                 player_codename=codename,
                 practice_type=practice_type,
@@ -535,8 +567,10 @@ def start_session(request):
                 drill_type=drill_type,
                 court_complex=court_complex_obj,
             )
+            if deposit:
+                reserve_service("practice", session.pk, payer_id, deposit)
 
-        if location_status == 'physical':
+        if not deposit and location_status == 'physical':
             register_practice_presence(court_complex_obj, participants, verification)
 
         response = {
@@ -545,6 +579,7 @@ def start_session(request):
             'session_id': str(session.id),
             'message': 'Practice session started!',
             'drill_type': session.drill_type,
+            'deposit_units': deposit,
         }
         if grant and not grant.get("session_id"):
             grant = {**grant, "session_id": str(session.pk)}
@@ -555,6 +590,11 @@ def start_session(request):
 
         return JsonResponse(response)
 
+    except InsufficientFunds:
+        return JsonResponse({'error': 'Insufficient Chinese Boules for the refundable practice deposit.',
+                             'deposit_units': deposit}, status=402)
+    except EconomyError as e:
+        return JsonResponse({'error': str(e)}, status=409)
     except Exception as e:
         return JsonResponse({'error': 'Failed to start session'}, status=500)
 
@@ -596,6 +636,9 @@ def record_shot(request):
                 return JsonResponse({'error': 'shot_distance (6m/7m/8m/9m) required for this drill type'}, status=400)
 
         with transaction.atomic():
+            session = PracticeSession.objects.select_for_update().get(pk=session.pk)
+            if not session.is_active:
+                return JsonResponse({'error': 'Session ended'}, status=409)
             if session.practice_type == 'pointing' and session.drill_type == pointing_scenarios.PACK_ID:
                 session = PracticeSession.objects.select_for_update().get(pk=session.pk)
                 if not session.is_active:
@@ -722,6 +765,12 @@ def undo_last_shot(request):
 
     try:
         with transaction.atomic():
+            session = PracticeSession.objects.select_for_update().get(pk=session.pk)
+            if not session.is_active:
+                return JsonResponse({'error': 'Session ended'}, status=409)
+            last_shot = session.shots.order_by('-sequence_number').first()
+            if not last_shot:
+                return JsonResponse({'error': 'No shots to undo'}, status=400)
             last_shot.delete()
             session.update_statistics()
 
@@ -778,6 +827,13 @@ def undo_last_shot(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def end_session(request):
+    # Existing unpriced integrations are unchanged; wallet mutations require CSRF.
+    if pricing_enabled():
+        return csrf_protect(_end_session)(request)
+    return _end_session(request)
+
+
+def _end_session(request):
     """End the active practice session."""
     if not CodenameSessionManager.is_logged_in(request) and not request.session.get(PRACTICE_DELEGATION_KEY):
         return JsonResponse({'error': 'Authentication required'}, status=401)
@@ -791,7 +847,13 @@ def end_session(request):
 
     try:
         with transaction.atomic():
+            session = PracticeSession.objects.select_for_update().get(pk=session.pk)
+            if not session.is_active:
+                return JsonResponse({'error': 'Session already ended'}, status=409)
+            funded = has_practice_deposit(session.pk)
             session.end_session()
+            if funded:
+                close_service("practice", session.pk, refund=True)
             grants = _practice_grants(request)
             selected = _selected_practice_key(request, grants)
             grant = grants.get(selected) if selected != "self" else None
@@ -803,10 +865,20 @@ def end_session(request):
                     'issued_at': int(timezone.now().timestamp()),
                 }
                 _remove_practice_grant(request, selected)
-            PracticeStatistics.update_for_player(codename)
-            summary = calculate_session_summary(session)
+            try:
+                with transaction.atomic():
+                    PracticeStatistics.update_for_player(codename)
+                    summary = calculate_session_summary(session)
+            except Exception:
+                if not funded:
+                    raise
+                # A derived-statistics failure must never block the athlete's
+                # explicit End or cause a refundable deposit to be forfeited.
+                logger.exception("Practice ended; derived summary needs recovery")
+                summary = {"total_shots": session.total_shots}
             from community.integration import schedule_reward
-            schedule_reward('training', session.pk)
+            if not funded:
+                schedule_reward('training', session.pk)
             schedule_reward('training_helpers', session.pk)
 
         return JsonResponse({

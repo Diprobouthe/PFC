@@ -19,7 +19,7 @@
 <p class="small text-muted">{% translate "Latest 30 transactions" %}</p>
 <ul class="cb-history">
 {% for row in history %}
-<li><span>{{ row.entry.transaction.get_kind_display }}<small>{{ row.entry.transaction.created_at|date:"d/m/Y H:i" }}</small></span><strong>{% if row.amount > 0 %}+{% endif %}{{ row.amount|floatformat:"-3" }} CB</strong></li>
+<li><span>{% if row.entry.transaction.reason == 'practice_deposit' %}{% translate 'Practice deposit' %}{% elif row.entry.transaction.reason == 'practice_refund' %}{% translate 'Practice deposit returned' %}{% elif row.entry.transaction.reason == 'practice_fee' %}{% translate 'Expired practice deposit' %}{% elif row.entry.transaction.reason == 'coach_deposit' %}{% translate 'Coach Report reservation' %}{% elif row.entry.transaction.reason == 'coach_refund' %}{% translate 'Coach Report refund' %}{% elif row.entry.transaction.reason == 'match_broadcast' %}{% translate 'Match Broadcast reward' %}{% else %}{{ row.entry.transaction.get_kind_display }}{% endif %}<small>{{ row.entry.transaction.created_at|date:"d/m/Y H:i" }}</small></span><strong>{% if row.amount > 0 %}+{% endif %}{{ row.amount|floatformat:"-3" }} CB</strong></li>
 {% empty %}<li>{% translate "No transactions yet." %}</li>{% endfor %}
 </ul>
 </section>

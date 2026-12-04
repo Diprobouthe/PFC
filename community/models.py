@@ -273,3 +273,29 @@ class TreasuryBurn(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(units__gt=0),
                                                name="community_burn_positive")]
+
+
+class CoachReportPurchase(models.Model):
+    """Private, durable paid report. PDF bytes never enter list queries."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        READY = "ready", "Ready"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="coach_report_purchases")
+    units = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+    filename = models.CharField(max_length=255, blank=True)
+    pdf = models.BinaryField(null=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["player", "-created_at"], name="community_coach_history_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["player"], condition=Q(status="pending"),
+                                    name="community_one_pending_coach"),
+            models.CheckConstraint(condition=Q(units__gt=0), name="community_coach_positive_fee"),
+        ]

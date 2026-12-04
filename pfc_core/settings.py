@@ -457,3 +457,12 @@ COMMUNITY_MARKET_MANAGER_IDS = os.environ.get('COMMUNITY_MARKET_MANAGER_IDS', ''
 
 # Explicit additional authorization; disabled until an administrator is configured.
 COMMUNITY_CREDIT_GRANT_ADMIN_IDS = os.environ.get('COMMUNITY_CREDIT_GRANT_ADMIN_IDS', '')
+
+# Opt-in pricing rollout. Practice PDFs and match tracking remain free.
+COMMUNITY_SERVICE_PRICING_ENABLED = os.environ.get('COMMUNITY_SERVICE_PRICING_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
+COMMUNITY_PRACTICE_DEPOSIT_UNITS = int(os.environ.get('COMMUNITY_PRACTICE_DEPOSIT_UNITS', '500'))
+COMMUNITY_PRACTICE_IDLE_HOURS = int(os.environ.get('COMMUNITY_PRACTICE_IDLE_HOURS', '24'))
+COMMUNITY_COACH_REPORT_UNITS = int(os.environ.get('COMMUNITY_COACH_REPORT_UNITS', '5000'))
+COMMUNITY_BROADCAST_UNITS = int(os.environ.get('COMMUNITY_BROADCAST_UNITS', '1000'))
+
+COMMUNITY_BROADCAST_MIN_SHOTS = int(os.environ.get('COMMUNITY_BROADCAST_MIN_SHOTS', '3'))

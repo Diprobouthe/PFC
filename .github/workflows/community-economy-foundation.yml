@@ -8,6 +8,8 @@ on:
       - 'friendly_games/**'
       - 'billboard/**'
       - 'practice/**'
+      - 'match_tracking/**'
+      - 'shooting/middleware.py'
       - 'teams/**'
       - 'invites/**'
       - 'pfc_core/urls.py'
