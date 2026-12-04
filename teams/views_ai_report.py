@@ -1774,43 +1774,13 @@ def _section_data_quality(player, profile, tournament_matches, lineup_map, ST, e
 # Main view
 # ─────────────────────────────────────────────────────────────────────────────
 def ai_coach_report(request, player_id):
-    """
-    Generate and stream the AI Coach Report PDF (v2) for a player.
-    Access: own profile (session match), legacy player_id session, or staff.
-    """
-    player = get_object_or_404(
-        Player.objects.select_related('profile', 'team'),
-        id=player_id
-    )
+    """Compatibility entry point for direct renderer regression tests."""
+    from .coach_report_http import authorized_player
+    return build_report_response(authorized_player(request, player_id))
 
-    # Access control
-    is_own = False
 
-    # 1. Staff / superuser
-    if hasattr(request, 'user') and request.user.is_authenticated and request.user.is_staff:
-        is_own = True
-
-    # 2. Codename-based session (primary login)
-    if not is_own:
-        session_codename = request.session.get('player_codename')
-        if session_codename and request.session.get('session_active'):
-            try:
-                from friendly_games.models import PlayerCodename as _PC
-                _pc = _PC.objects.get(codename=session_codename.upper())
-                is_own = (_pc.player_id == player.id)
-            except Exception:
-                pass
-
-    # 3. Legacy player_id session
-    if not is_own:
-        session_player_id = request.session.get('player_id')
-        if session_player_id and int(session_player_id) == player.id:
-            is_own = True
-
-    if not is_own:
-        from django.core.exceptions import PermissionDenied
-        raise PermissionDenied("You do not have permission to access this player's AI Coach Report.")
-
+def build_report_response(player):
+    """Internal PDF renderer; production HTTP calls use a short-lived child."""
     profile = getattr(player, 'profile', None)
     if profile is None:
         raise Http404("Player profile not found.")
