@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 # The deployed PFC uses one Daphne process. Bound expensive rendering to one
 # child at a time; ordinary HTTP and WebSocket traffic stays independent.
 _render_slot = threading.BoundedSemaphore(1)
+_admission = threading.BoundedSemaphore(2)  # one active, one waiting
 
 def authorized_player(request, player_id):
     """Resolve and authorize a report subject before any expensive generation."""
@@ -73,7 +74,10 @@ def _temporarily_unavailable():
 
 def ai_coach_report(request, player_id):
     player = authorized_player(request, player_id)
-    if not _render_slot.acquire(blocking=False):
+    if not _admission.acquire(blocking=False):
+        return _temporarily_unavailable()
+    if not _render_slot.acquire(timeout=20):
+        _admission.release()
         return _temporarily_unavailable()
     try:
         # Never pass credentials/session data to the child via argv.
@@ -109,3 +113,4 @@ def ai_coach_report(request, player_id):
         return response
     finally:
         _render_slot.release()
+        _admission.release()
