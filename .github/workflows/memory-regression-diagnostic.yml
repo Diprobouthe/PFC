@@ -35,58 +35,108 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - run: python manage.py migrate --noinput
-      - name: Profile repeated requests
+      - name: Profile actual Daphne ASGI requests without SQL capture
         run: |
-          cat > /tmp/profile_pfc.py <<'PY'
-          import gc, json, os, time, tracemalloc
-          from django.test import Client, override_settings
-          from django.db import connection
-          from django.test.utils import CaptureQueriesContext
-          from django.urls import reverse
-          from django.utils import timezone
-          from datetime import timedelta
-          def rss():
-              with open('/proc/self/status') as f:
-                  return int(next(l for l in f if l.startswith('VmRSS:')).split()[1])*1024
-          def profile(label, fn):
-              tracemalloc.start(5)
-              for i in range(6):
-                  gc.collect()
-                  start=time.monotonic()
-                  queries=0
-                  for j in range(30):
-                      with CaptureQueriesContext(connection) as q:
-                          result=fn()
-                      queries+=len(q)
-                      if hasattr(result,'status_code') and result.status_code != 200:
-                          raise RuntimeError(f'{label}: HTTP {result.status_code}')
-                      del result
-                  del q
-                  gc.collect()
-                  current,peak=tracemalloc.get_traced_memory()
-                  print(json.dumps(dict(label=label,batch=i,requests=30,queries=queries,rss=rss(),heap=current,peak=peak,seconds=time.monotonic()-start)),flush=True)
-              tracemalloc.stop()
-          with override_settings(ALLOWED_HOSTS=['testserver']):
-              client=Client()
-              profile('leaderboard',lambda:client.get('/teams/players/leaderboard/'))
-              if os.path.isdir('community'):
-                  from community.tests import make_players
-                  from community.historical_launch import bootstrap
-                  from community.integration import pilot_config
-                  from friendly_games.models import PlayerCodename
-                  from django.apps import apps
-                  from community.models import MarketOffer
-                  a,b,c=make_players()
-                  bootstrap(apps,opening={a.pk:319000},expected_roster={a.pk,b.pk,c.pk},excluded_ids=set())
-                  code=PlayerCodename.objects.get_or_create(player=a)[0].codename
-                  session=client.session
-                  session['player_codename']=code
-                  session.save()
-                  MarketOffer.objects.create(title='Synthetic offer',description='Test',category='product',price_units=1000,available_quantity=5,created_by=a,updated_by=a)
-                  with override_settings(COMMUNITY_ECONOMY_ENABLED=True,COMMUNITY_HISTORICAL_LAUNCH=True,COMMUNITY_MARKET_MANAGER_IDS=str(a.pk)):
-                      profile('pilot_config',pilot_config)
-                      for name in ['wallet','market','tasks','market_orders','market_manage']:
-                          url=reverse('community:'+name)
-                          profile(name,lambda:client.get(url))
+          cat > /tmp/seed_pfc.py <<'PY'
+          import os, json
+          from pathlib import Path
+          from django.conf import settings
+          from django.contrib.sessions.backends.db import SessionStore
+          from teams.models import Player, Team
+          from friendly_games.models import PlayerCodename
+          team=Team.objects.create(name='Diagnostic team')
+          a,b,c=[Player.objects.create(name=f'Diagnostic player {i}',team=team) for i in range(3)]
+          if os.path.isdir('community'):
+              from django.apps import apps
+              from community.historical_launch import bootstrap
+              from community.models import MarketOffer
+              bootstrap(apps,opening={a.pk:319000},expected_roster={a.pk,b.pk,c.pk},excluded_ids=set())
+              MarketOffer.objects.create(title='Synthetic offer',description='Test',category='product',price_units=1000,available_quantity=5,created_by=a,updated_by=a)
+          code=PlayerCodename.objects.get_or_create(player=a)[0].codename
+          session=SessionStore()
+          session['player_codename']=code
+          session.save()
+          root=Path(settings.MEDIA_ROOT)
+          root.mkdir(parents=True,exist_ok=True)
+          from PIL import Image
+          import random
+          rng=random.Random(42)
+          im=Image.frombytes('RGB',(1200,1200),rng.randbytes(1200*1200*3))
+          im.save(root/'diagnostic-image.jpg',quality=85)
+          im.close()
+          Path('/tmp/pfc_fixture.json').write_text(json.dumps({'cookie':session.session_key,'player':a.pk,'community':os.path.isdir('community')}))
           PY
-          python manage.py shell -c "exec(open('/tmp/profile_pfc.py').read())"
+          python manage.py shell -c "exec(open('/tmp/seed_pfc.py').read())"
+          python manage.py collectstatic --noinput
+          cat > pfc_diagnostic_asgi.py <<'PY'
+          import os, gc, json, tracemalloc
+          from pathlib import Path
+          os.environ.setdefault('DJANGO_SETTINGS_MODULE','pfc_core.settings')
+          from django.conf import settings
+          fixture=json.loads(Path('/tmp/pfc_fixture.json').read_text())
+          settings.ALLOWED_HOSTS=['127.0.0.1','localhost']
+          settings.DEBUG=False
+          settings.COMMUNITY_ECONOMY_ENABLED=fixture['community']
+          settings.COMMUNITY_HISTORICAL_LAUNCH=fixture['community']
+          settings.COMMUNITY_MARKET_MANAGER_IDS=str(fixture['player'])
+          from pfc_core.asgi import application as actual
+          count=0
+          baseline=None
+          tracemalloc.start(5)
+          def measure():
+              global baseline
+              gc.collect()
+              heap,peak=tracemalloc.get_traced_memory()
+              with open('/proc/self/status') as f:
+                  status={l.split(':')[0]:l.split(':',1)[1].strip() for l in f if ':' in l}
+              print('DIAG '+json.dumps({'count':count,'heap':heap,'peak':peak,'rss':status['VmRSS'],'threads':status['Threads']}),flush=True)
+              if count==100:
+                  baseline=tracemalloc.take_snapshot()
+              if count==600 and baseline:
+                  after=tracemalloc.take_snapshot()
+                  print('DIFF '+json.dumps([str(x) for x in after.compare_to(baseline,'lineno')[:20]]),flush=True)
+          async def application(scope,receive,send):
+              global count
+              await actual(scope,receive,send)
+              if scope['type']=='http':
+                  count+=1
+                  if count%100==0: measure()
+          PY
+          cat > /tmp/run_pfc.py <<'PY'
+          import json, os, subprocess, time, requests, pathlib
+          fixture=json.loads(pathlib.Path('/tmp/pfc_fixture.json').read_text())
+          common={'leaderboard':['/teams/players/leaderboard/'],'media':['/media/diagnostic-image.jpg'],'background':['/auth/team/check/','/auth/team/status/','/invites/inbox/','/billboard/api/arrival-reminder/']}
+          if fixture['community']:
+              common.update(wallet=['/community/wallet/'],market=['/community/market/'],tasks=['/community/tasks/'],wallet_images=['/community/wallet/','/static/community/chinese-boule-1.webp','/static/community/chinese-boule-5.webp','/static/community/chinese-boule-10.webp'])
+          for name,paths in common.items():
+              log='/tmp/pfc_'+name+'.log'
+              with open(log,'w') as stream:
+                  proc=subprocess.Popen(['daphne','-b','127.0.0.1','-p','8765','pfc_diagnostic_asgi:application'],stdout=stream,stderr=subprocess.STDOUT)
+                  try:
+                      import socket
+                      for i in range(120):
+                          if proc.poll() is not None: raise RuntimeError('Daphne exited')
+                          try:
+                              with socket.create_connection(('127.0.0.1',8765),timeout=1): break
+                          except OSError: time.sleep(0.5)
+                      else: raise RuntimeError('Daphne startup timed out')
+                      s=requests.Session()
+                      s.cookies.set('sessionid',fixture['cookie'])
+                      status={}
+                      for i in range(600):
+                          path=paths[i%len(paths)]
+                          r=s.get('http://127.0.0.1:8765'+path,timeout=30,allow_redirects=False)
+                          k=str(r.status_code)
+                          status[k]=status.get(k,0)+1
+                          if r.status_code>=400: raise RuntimeError(f'{name} {path}: {r.status_code}')
+                      s.close()
+                      time.sleep(2)
+                      print('SCENARIO',name,'HTTP',status,flush=True)
+                  finally:
+                      proc.terminate()
+                      try: proc.wait(timeout=10)
+                      except subprocess.TimeoutExpired: proc.kill();proc.wait()
+                      for l in pathlib.Path(log).read_text(errors='replace').splitlines():
+                          if l.startswith(('DIAG ','DIFF ')) or 'Warning' in l or 'Traceback' in l: print(name,l,flush=True)
+          PY
+          python /tmp/run_pfc.py
