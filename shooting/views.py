@@ -30,16 +30,12 @@ class ShotSessionViewSet(ModelViewSet):
     """
     
     serializer_class = ShotSessionSerializer
-    permission_classes = []  # Temporarily allow anonymous access for testing
+    permission_classes = [permissions.IsAuthenticated]
     
     def get_queryset(self):
-        """Filter sessions by current user or allow anonymous sessions"""
-        if self.request.user.is_authenticated:
-            return ShotSession.objects.filter(user=self.request.user)
-        else:
-            # For anonymous users, return sessions without user (testing mode)
-            return ShotSession.objects.filter(user__isnull=True)
-    
+        """Only expose sessions owned by the authenticated user."""
+        return ShotSession.objects.filter(user=self.request.user)
+
     def get_serializer_class(self):
         """Use different serializers for different actions"""
         if self.action == 'create':
@@ -62,14 +58,12 @@ class ShotSessionViewSet(ModelViewSet):
                     status=status.HTTP_403_FORBIDDEN
                 )
         
-        # Check for existing active session (skip for anonymous users)
-        active_session = None
-        if request.user.is_authenticated:
-            active_session = ShotSession.objects.filter(
-                user=request.user,
-                is_active=True
-            ).first()
-        
+        # Check for existing active session
+        active_session = ShotSession.objects.filter(
+            user=request.user,
+            is_active=True
+        ).first()
+
         if active_session:
             return Response(
                 {
@@ -79,12 +73,8 @@ class ShotSessionViewSet(ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Create session with user if authenticated, otherwise anonymous
-        if request.user.is_authenticated:
-            session = serializer.save(user=request.user)
-        else:
-            session = serializer.save(user=None)
-        
+        session = serializer.save(user=request.user)
+
         return Response({
             'session_id': str(session.id),
             'mode': session.mode,
@@ -257,7 +247,7 @@ class UserStatsView(APIView):
     View for getting user shooting statistics
     """
     
-    permission_classes = []  # Temporarily allow anonymous access for testing
+    permission_classes = [permissions.IsAuthenticated]
     
     def get(self, request):
         """Get comprehensive user shooting statistics"""
@@ -301,7 +291,7 @@ class AchievementListView(APIView):
     View for listing available achievements
     """
     
-    permission_classes = []  # Temporarily allow anonymous access for testing
+    permission_classes = [permissions.AllowAny]  # Public achievement definitions only
     
     def get(self, request):
         """Get list of all available achievements"""
@@ -313,7 +303,7 @@ class AchievementListView(APIView):
 # Function-based views for simpler endpoints
 
 @api_view(['GET'])
-@permission_classes([])  # Temporarily allow anonymous access
+@permission_classes([permissions.IsAuthenticated])
 def active_session(request):
     """Get user's current active session if any"""
     active_session = ShotSession.objects.filter(
@@ -332,7 +322,7 @@ def active_session(request):
 
 
 @api_view(['GET'])
-@permission_classes([])  # Temporarily allow anonymous access
+@permission_classes([permissions.IsAuthenticated])
 def match_sessions(request, match_id):
     """Get all sessions for a specific match"""
     # Check if user has access to this match
@@ -348,7 +338,7 @@ def match_sessions(request, match_id):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Temporarily allow anonymous access
+@permission_classes([permissions.IsAuthenticated])
 def end_all_active_sessions(request):
     """End all active sessions for the user (emergency endpoint)"""
     active_sessions = ShotSession.objects.filter(

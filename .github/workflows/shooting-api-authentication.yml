@@ -1,0 +1,47 @@
+name: Shooting API authentication regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'shooting/**'
+      - '.github/workflows/shooting-api-authentication.yml'
+      - 'pfc_core/settings.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shooting-authentication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_shooting_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfc_shooting_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_shooting_test
+      SECRET_KEY: shooting-test-only-not-for-production
+      DEBUG: "False"
+      TOURNAMENT_LINEUP_CLOCK_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Shooting API authentication tests
+        run: python manage.py test shooting.test_api_authentication --verbosity 2
