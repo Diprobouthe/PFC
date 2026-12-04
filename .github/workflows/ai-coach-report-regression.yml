@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - teams/views_ai_report.py
+      - teams/coach_report_http.py
+      - teams/coach_report_worker.py
+      - teams/test_coach_report_isolation.py
+      - teams/urls.py
       - teams/test_ai_coach_report.py
       - practice/models.py
       - practice/views.py
@@ -60,7 +64,7 @@ jobs:
       - name: AI Coach report regression tests and synthetic PDF preview
         env:
           PFC_AI_COACH_PREVIEW_DIR: pfc-ai-coach-preview
-        run: python manage.py test teams.test_ai_coach_report practice.tests match_tracking.test_pdf_reports --verbosity 2
+        run: python manage.py test teams.test_ai_coach_report teams.test_coach_report_isolation practice.tests match_tracking.test_pdf_reports --verbosity 2
       - name: Upload synthetic PDF preview
         if: success()
         uses: actions/upload-artifact@v4
