@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ['874a4e4765610e0f01d76a7878ff35f27e884682','96601337c7e6e713ae3769630c7362481da80f69']
+        ref: ['96601337c7e6e713ae3769630c7362481da80f69','c6eacbdfd78e4dac3fdbf99f491695eb47094e27']
     services:
       postgres:
         image: postgres:16
@@ -45,26 +45,31 @@ jobs:
           from teams.models import Player, Team
           from friendly_games.models import PlayerCodename
           team=Team.objects.create(name='Diagnostic team')
-          a,b,c=[Player.objects.create(name=f'Diagnostic player {i}',team=team) for i in range(3)]
+          players=[Player.objects.create(name=f'Diagnostic player {i}',team=team) for i in range(40)]
+          a,b,c=players[:3]
           if os.path.isdir('community'):
               from django.apps import apps
               from community.historical_launch import bootstrap
               from community.models import MarketOffer
-              bootstrap(apps,opening={a.pk:319000},expected_roster={a.pk,b.pk,c.pk},excluded_ids=set())
+              bootstrap(apps,opening={a.pk:319000},expected_roster={p.pk for p in players},excluded_ids=set())
               MarketOffer.objects.create(title='Synthetic offer',description='Test',category='product',price_units=1000,available_quantity=5,created_by=a,updated_by=a)
-          code=PlayerCodename.objects.get_or_create(player=a)[0].codename
-          session=SessionStore()
-          session['player_codename']=code
-          session.save()
+          cookies=[]
+          for p in players:
+              code=PlayerCodename.objects.get_or_create(player=p)[0].codename
+              session=SessionStore()
+              session['player_codename']=code
+              session.save()
+              cookies.append(session.session_key)
           root=Path(settings.MEDIA_ROOT)
           root.mkdir(parents=True,exist_ok=True)
           from PIL import Image
           import random
           rng=random.Random(42)
           im=Image.frombytes('RGB',(1200,1200),rng.randbytes(1200*1200*3))
-          im.save(root/'diagnostic-image.jpg',quality=85)
+          im.thumbnail((400,400))
+          im.save(root/'diagnostic-image.jpg',quality=75)
           im.close()
-          Path('/tmp/pfc_fixture.json').write_text(json.dumps({'cookie':session.session_key,'player':a.pk,'community':os.path.isdir('community')}))
+          Path('/tmp/pfc_fixture.json').write_text(json.dumps({'cookies':cookies,'player':a.pk,'community':os.path.isdir('community')}))
           PY
           python manage.py shell -c "exec(open('/tmp/seed_pfc.py').read())"
           python manage.py collectstatic --noinput
@@ -92,7 +97,7 @@ jobs:
               print('DIAG '+json.dumps({'count':count,'heap':heap,'peak':peak,'rss':status['VmRSS'],'threads':status['Threads']}),flush=True)
               if count==100:
                   baseline=tracemalloc.take_snapshot()
-              if count==600 and baseline:
+              if count==1200 and baseline:
                   after=tracemalloc.take_snapshot()
                   print('DIFF '+json.dumps([str(x) for x in after.compare_to(baseline,'lineno')[:20]]),flush=True)
           async def application(scope,receive,send):
@@ -104,10 +109,9 @@ jobs:
           PY
           cat > /tmp/run_pfc.py <<'PY'
           import json, os, subprocess, time, requests, pathlib
+          from concurrent.futures import ThreadPoolExecutor
           fixture=json.loads(pathlib.Path('/tmp/pfc_fixture.json').read_text())
-          common={'leaderboard':['/teams/players/leaderboard/'],'media':['/media/diagnostic-image.jpg'],'background':['/auth/team/check/','/auth/team/status/','/invites/inbox/','/billboard/api/arrival-reminder/']}
-          if fixture['community']:
-              common.update(wallet=['/community/wallet/'],market=['/community/market/'],tasks=['/community/tasks/'],wallet_images=['/community/wallet/','/static/community/chinese-boule-1.webp','/static/community/chinese-boule-5.webp','/static/community/chinese-boule-10.webp'])
+          common={'media':['/media/diagnostic-image.jpg'],'market':['/community/market/'],'market_media':['/community/market/','/media/diagnostic-image.jpg'],'wallet':['/community/wallet/']}
           for name,paths in common.items():
               log='/tmp/pfc_'+name+'.log'
               with open(log,'w') as stream:
@@ -120,16 +124,21 @@ jobs:
                               with socket.create_connection(('127.0.0.1',8765),timeout=1): break
                           except OSError: time.sleep(0.5)
                       else: raise RuntimeError('Daphne startup timed out')
-                      s=requests.Session()
-                      s.cookies.set('sessionid',fixture['cookie'])
+                      def worker(cookie):
+                          status={}
+                          with requests.Session() as s:
+                              s.cookies.set('sessionid',cookie)
+                              for i in range(30):
+                                  path=paths[i%len(paths)]
+                                  r=s.get('http://127.0.0.1:8765'+path,timeout=60,allow_redirects=False)
+                                  k=str(r.status_code)
+                                  status[k]=status.get(k,0)+1
+                                  if r.status_code!=200: raise RuntimeError(f'{name} {path}: {r.status_code}')
+                          return status
                       status={}
-                      for i in range(600):
-                          path=paths[i%len(paths)]
-                          r=s.get('http://127.0.0.1:8765'+path,timeout=30,allow_redirects=False)
-                          k=str(r.status_code)
-                          status[k]=status.get(k,0)+1
-                          if r.status_code>=400: raise RuntimeError(f'{name} {path}: {r.status_code}')
-                      s.close()
+                      with ThreadPoolExecutor(max_workers=40) as pool:
+                          for row in pool.map(worker,fixture['cookies']):
+                              for k,v in row.items(): status[k]=status.get(k,0)+v
                       time.sleep(2)
                       print('SCENARIO',name,'HTTP',status,flush=True)
                   finally:
