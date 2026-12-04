@@ -630,7 +630,9 @@ def record_shot(request, match_type, pk):
             session.refresh_from_db()
 
         from .services import broadcast_permitted_action
-        broadcast_permitted_action(match_type, pk, authorization, shot)
+        if broadcast_permitted_action(match_type, pk, authorization, shot):
+            from community.broadcast_rewards import capture_broadcast
+            capture_broadcast(request, match_type, pk, authorization, shot)
         combined = _get_player_shot_stats(player_id, match_type, pk)
         return JsonResponse({
             'ok': True,
