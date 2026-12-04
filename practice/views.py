@@ -1,7 +1,3 @@
-from community.service_pricing import (service_applies, eligible_player, practice_units,
-    reserve_service, close_service, has_practice_deposit, expire_practice)
-from community.services import EconomyError, InsufficientFunds, _lock_issuer
-from django.views.decorators.csrf import csrf_protect
 """
 Practice Views for PFC Shooting Practice (v0.2)
 
@@ -15,7 +11,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from community.service_pricing import (enabled as pricing_enabled, service_applies, eligible_player, practice_units,
+    reserve_service, close_service, has_practice_deposit, expire_practice)
+from community.services import EconomyError, InsufficientFunds, _lock_issuer
 from django.utils import timezone
 from django.db import transaction
 import json
@@ -447,9 +446,16 @@ def pointing_practice(request):
     return render(request, 'practice/pointing_practice.html', context)
 
 
-@csrf_protect
+@csrf_exempt
 @require_http_methods(["POST"])
 def start_session(request):
+    # Existing unpriced integrations are unchanged; wallet mutations require CSRF.
+    if pricing_enabled():
+        return csrf_protect(_start_session)(request)
+    return _start_session(request)
+
+
+def _start_session(request):
     """Start a new practice session."""
     if not CodenameSessionManager.is_logged_in(request) and not getattr(request, "session", {}).get(PRACTICE_DELEGATION_KEY):
         return JsonResponse({'error': 'Authentication required'}, status=401)
@@ -815,9 +821,16 @@ def undo_last_shot(request):
         return JsonResponse({'error': 'Failed to undo shot'}, status=500)
 
 
-@csrf_protect
+@csrf_exempt
 @require_http_methods(["POST"])
 def end_session(request):
+    # Existing unpriced integrations are unchanged; wallet mutations require CSRF.
+    if pricing_enabled():
+        return csrf_protect(_end_session)(request)
+    return _end_session(request)
+
+
+def _end_session(request):
     """End the active practice session."""
     if not CodenameSessionManager.is_logged_in(request) and not request.session.get(PRACTICE_DELEGATION_KEY):
         return JsonResponse({'error': 'Authentication required'}, status=401)
