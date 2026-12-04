@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Credit grants" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'community:market_manage' %}">← {% translate "Community Treasury" %}</a>
+<h1 class="h4 mt-3">{% translate "Grant Chinese Boules" %}</h1>
+{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+<p>{% translate "Choose a player, an amount and the reason. Every grant transfers existing CB from the Treasury and is recorded in the ledger." %}</p>
+<p><strong>{% translate "Available Treasury" %}: {{ available_cb|floatformat:"-3" }} CB</strong></p>
+<form method="get" class="d-flex gap-2 mb-3"><input class="form-control" name="q" value="{{ q }}" placeholder="{% translate 'Search player name' %}" required maxlength="100"><button class="btn btn-outline-primary">{% translate "Search" %}</button></form>
+{% for player in matches %}<a class="d-block p-2 border-bottom" href="?player={{ player.pk }}">{{ player.name }} · #{{ player.pk }}</a>{% empty %}{% if q %}<p>{% translate "No eligible players found." %}</p>{% endif %}{% endfor %}
+{% if selected %}
+<section class="card card-body mt-3">
+<h2 class="h5">{{ selected.name }} · #{{ selected.pk }}</h2>
+<p class="small">{% translate "Only uncommitted Treasury CB can be transferred. No new CB are issued." %}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">{% translate "Confirm grant" %}</button></form>
+</section>
+{% endif %}
+<h2 class="h5 mt-4">{% translate "Recent grants" %}</h2>
+{% for row in history %}<div class="border-bottom py-2"><strong>{{ row.name }} · +{{ row.amount|floatformat:"-3" }} CB</strong><br><small>{{ row.reason }} · {{ row.source }} · {% translate "Admin" %} #{{ row.actor }} · {{ row.date|date:"d/m/Y H:i" }}</small></div>{% empty %}<p>{% translate "No grants yet." %}</p>{% endfor %}
+</div>
+{% endblock %}
