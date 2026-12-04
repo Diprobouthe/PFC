@@ -171,7 +171,8 @@ def orders(request):
 
 @require_GET
 def manage(request):
-    _manager(request)
+    actor = _manager(request)
+    from .admin_grants import can_grant
     totals = {key: credits(value) for key, value in treasury_summary().items()}
     burns = [{"burn": row, "amount": credits(row.units)} for row in
              TreasuryBurn.objects.select_related("actor").all().order_by("-created_at")[:20]]
@@ -180,7 +181,7 @@ def manage(request):
         "pending": order_rows(MarketOrder.objects.filter(status=MarketOrder.Status.PENDING).select_related("buyer")),
         "closed": order_rows(MarketOrder.objects.exclude(status=MarketOrder.Status.PENDING)
                              .select_related("buyer", "closed_by")[:100]),
-        "totals": totals, "burns": burns, "burn_form": BurnForm(initial={"burn_id": uuid.uuid4()}),
+        "totals": totals, "can_grant": can_grant(actor.pk), "burns": burns, "burn_form": BurnForm(initial={"burn_id": uuid.uuid4()}),
     })
 
 

@@ -15,6 +15,7 @@
         <div class="col-6"><div class="card card-body"><small>{% translate "Available treasury" %}</small><strong>{{ totals.available|floatformat:"-3" }} CB</strong></div></div>
     </div>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:tasks' %}">{% translate "Fund Community Tasks" %}</a>
+    {% if can_grant %}<a class="btn btn-outline-primary mb-3" href="{% url 'community:manage_grants' %}">{% translate "Grant Chinese Boules" %}</a>{% endif %}
     <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="h5 mb-0">{% translate "Offers" %}</h2>
         <a class="btn btn-primary" href="{% url 'community:offer_create' %}">+ {% translate "Add Offer" %}</a>
