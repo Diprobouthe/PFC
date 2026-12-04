@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import Max
+from django.db.models import Max, Q
 from .integration import pilot_config, _eligible, _player_id
 from .models import LedgerTransaction
 from .services import (_amount, _lock_issuer, _post, player_wallet, treasury_wallet,
@@ -85,14 +85,13 @@ def expire_stale_practices(limit=30):
     from django.db.models import Exists, OuterRef
     from django.db.models.functions import Cast
     from django.db.models import CharField
-    if not getattr(settings, "COMMUNITY_ECONOMY_ENABLED", False):
+    if not enabled() or not getattr(settings, "COMMUNITY_ECONOMY_ENABLED", False):
         return 0
     cutoff = timezone.now() - timedelta(hours=settings.COMMUNITY_PRACTICE_IDLE_HOURS)
     funded = LedgerTransaction.objects.filter(source_type="service_practice", kind="reserve",
         source_id=Cast(OuterRef("pk"), output_field=CharField()))
     ids = list(PracticeSession.objects.filter(is_active=True, started_at__lte=cutoff)
         .exclude(distance="ing").annotate(funded=Exists(funded), last=Max("shots__timestamp"))
-        .filter(funded=True).filter(__import__("django.db.models", fromlist=["Q"]).Q(last__isnull=True) |
-                                   __import__("django.db.models", fromlist=["Q"]).Q(last__lte=cutoff))
+        .filter(funded=True).filter(Q(last__isnull=True) | Q(last__lte=cutoff))
         .order_by("started_at").values_list("pk", flat=True)[:limit])
     return sum(expire_practice(pk) for pk in ids)
