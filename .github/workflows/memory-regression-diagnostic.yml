@@ -1,4 +1,4 @@
-name: Coach isolation A/B process-tree memory diagnostic
+name: Warm server Coach Report A/B memory diagnostic
 on:
   push:
     branches: ['diagnostics/memory-regression-20261204']
@@ -51,6 +51,7 @@ jobs:
           from django.utils import timezone
           from teams.models import Team, Player, PlayerProfile
           from friendly_games.models import FriendlyGame, FriendlyGamePlayer, PlayerCodename
+          from practice.models import PracticeSession, Shot
           team=Team.objects.create(name='Diagnostic team',pin='DG1234')
           players=[Player.objects.create(name=f'Diagnostic player {i}',team=team) for i in range(20)]
           a,b=players[:2]
@@ -64,6 +65,14 @@ jobs:
               for player,pos in [(a,'POINTEUR'),(b,'TIRER')]:
                   FriendlyGamePlayer.objects.create(game=game,player=player,team='BLACK',position=pos,codename_verified=True)
           code=PlayerCodename.objects.get_or_create(player=a)[0].codename
+          from datetime import timedelta
+          for kind,outcomes in [('pointing',['perfect','good','fair','far']),('shooting',['hit','miss','carreau','petit_carreau'])]:
+              for i in range(60):
+                  ing=i%2==0
+                  s=PracticeSession.objects.create(player_codename=code,practice_type=kind,distance='ing' if ing else '7m',is_active=False,ended_at=timezone.now(),total_shots=20,
+                      **({'perfects':5,'goods':5,'fairs':5,'fars':5} if kind=='pointing' else {'hits':5,'misses':5,'carreaux':5,'petit_carreaux':5}))
+                  PracticeSession.objects.filter(pk=s.pk).update(started_at=timezone.now()-timedelta(days=i+1))
+                  Shot.objects.bulk_create([Shot(session=s,sequence_number=j+1,outcome=outcomes[j%4]) for j in range(20)])
           session=SessionStore()
           session['player_codename']=code
           session['session_active']=True
@@ -105,10 +114,10 @@ jobs:
                   except (OSError, KeyError): pass
               result.update(tree_rss=tree_rss,tree_pss=tree_pss,children=len(pids)-1)
               return result
+          profiles=[f"/teams/players/{pid}/" for pid in fixture['ids']]
+          routes=profiles+['/teams/players/friendly-leaderboard/','/practice/','/teams/','/']
           scenarios={
-              'coach_serial':[[report] for _ in range(6)],
-              'coach_concurrent':[[report,report] for _ in range(4)],
-              'profile_same':[[profile] for _ in range(5)],
+              'coach_warm':[[profile],routes[:10],routes[:20],routes*2,routes*2,[report],routes+[report,report],[report],routes*2,[report,report]],
           }
           for scenario,waves in scenarios.items():
               with open('/tmp/coach_'+scenario+'.log','w') as log:
