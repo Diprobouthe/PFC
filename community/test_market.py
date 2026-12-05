@@ -163,6 +163,21 @@ class MarketTests(MarketFixture, TestCase):
         self.assertEqual(treasury_summary()["outstanding"], outstanding)
         self.assertEqual(treasury_summary()["escrow"], 0)
 
+    def test_treasury_initiator_can_organize_without_paid_place(self):
+        self.close(self.buy())
+        task = self.create_treasury_task()
+        session, invites = start_build(task_id=task.pk, actor_id=self.a.pk,
+                                       recipients=[self.b.pk,self.c.pk], include_creator=False)
+        self.assertFalse(session.include_creator)
+        self.assertEqual(session.accepted_count, 0)
+        for inv in invites:
+            respond_invite(token=inv.token, actor_id=inv.recipient_id, accept=True)
+        transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(task.bonus_bps, 0)
+        self.assertEqual(session.accepted_count, 2)
+        self.assertFalse(session.accepted_players.filter(pk=self.a.pk).exists())
+
     def test_treasury_task_cancel_returns_treasury_not_manager(self):
         self.close(self.buy())
         task = self.create_treasury_task()

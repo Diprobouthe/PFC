@@ -202,7 +202,7 @@ class TaskTests(TestCase):
         data = {"task_id": str(task_id), "title":"New task", "description":"Help",
                 "category":"maintenance", "deadline":self.deadline.date().isoformat(),
                 "team_size":2, "credits":"50", "creation_mode":"with_team",
-                "teammates":[self.b.pk,self.c.pk]}
+                "teammates":[self.b.pk,self.c.pk], "include_myself":"on"}
         url = reverse("community:tasks")
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 200)
@@ -226,6 +226,54 @@ class TaskTests(TestCase):
         self.assertEqual(task.builds.count(), 1)
         self.assertContains(self.client.get(reverse("community:task", args=[task.pk])), "Create Team for Task")
         self.assertEqual(self.client.get(reverse("invites:hub"), {"task":str(task.pk)}).status_code, 200)
+
+    def test_organizer_not_included_can_invite_full_team_and_receive_only_bonus(self):
+        self.login(self.ca)
+        task_id = uuid.uuid4()
+        data = {"task_id": str(task_id), "title":"Organize only", "description":"Help",
+                "category":"maintenance", "deadline":self.deadline.date().isoformat(),
+                "team_size":2, "credits":"50", "creation_mode":"with_team",
+                "teammates":[self.b.pk,self.c.pk]}
+        self.assertEqual(self.client.post(reverse("community:tasks"), data).status_code, 302)
+        task = CommunityTask.objects.get(pk=task_id)
+        session = task.builds.get().session
+        self.assertFalse(session.include_creator)
+        self.assertEqual(session.accepted_count, 0)
+        invs = list(session.invitations.all())
+        for inv in invs:
+            respond_invite(token=inv.token, actor_id=inv.recipient_id, accept=True)
+        task.refresh_from_db()
+        self.assertEqual(task.status, "assigned")
+        self.assertEqual(session.accepted_count, 2)
+        with self.assertRaises(EconomyError):
+            transition(task_id=task.pk, actor_id=self.a.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(self.balance(self.a), 55000)
+        self.assertEqual(self.balance(self.b), 125000)
+        self.assertEqual(self.balance(self.c), 125000)
+
+    def test_nonparticipant_leader_can_replace_without_counting_as_member(self):
+        task = self.create()
+        session, invites = start_build(task_id=task.pk, actor_id=self.a.pk,
+                                       recipients=[self.b.pk,self.c.pk], include_creator=False)
+        inv = next(i for i in invites if i.recipient_id == self.c.pk)
+        revoke_task_invite(task_id=task.pk, actor_id=self.a.pk, invitation_id=inv.pk)
+        with self.assertRaises(EconomyError):
+            add_task_invites(task_id=task.pk, actor_id=self.a.pk, recipients=[self.a.pk])
+        _, new = add_task_invites(task_id=task.pk, actor_id=self.a.pk, recipients=[self.c.pk])
+        respond_invite(token=new[0].token, actor_id=self.c.pk, accept=True)
+        other = next(i for i in invites if i.recipient_id == self.b.pk)
+        respond_invite(token=other.token, actor_id=self.b.pk, accept=True)
+        self.assertEqual(session.accepted_count, 2)
+        task.refresh_from_db()
+        self.assertEqual(task.status, "assigned")
+
+    def test_creation_search_and_include_controls(self):
+        self.login(self.ca)
+        r = self.client.get(reverse("community:tasks"))
+        self.assertContains(r, 'id="task-player-search"')
+        self.assertContains(r, "Include myself")
 
     def test_create_only_keeps_task_open(self):
         self.login(self.ca)

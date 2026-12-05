@@ -36,9 +36,10 @@ class TaskForm(forms.Form):
     team_size = forms.TypedChoiceField(choices=[(n, str(n)) for n in range(2, 7)], coerce=int, initial=4)
     credits = forms.DecimalField(label="Reward (CB)", min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
     treasury_funded = forms.BooleanField(required=False, label="Use community treasury")
+    include_myself = forms.BooleanField(required=False, initial=True, label="Include myself")
     teammates = forms.ModelMultipleChoiceField(
         queryset=Player.objects.none(), required=False,
-        widget=forms.CheckboxSelectMultiple, label="Choose teammates (you are included)")
+        widget=forms.CheckboxSelectMultiple, label="Choose teammates")
 
     def __init__(self, *args, **kwargs):
         manager = kwargs.pop("manager", False)
@@ -70,8 +71,6 @@ def task_for_builder(request, player):
     except (ValueError, KeyError, TypeError):
         raise Http404
     task = get_object_or_404(CommunityTask, pk=task_id, status=S.OPEN, deadline__gt=timezone.now())
-    if task.treasury_funded and task.initiator_id == player.pk:
-        raise Http404
     return task
 
 
@@ -95,7 +94,8 @@ def tasks(request):
             )
             if request.POST.get("creation_mode") == "with_team":
                 task, session, invitations = create_task_with_team(
-                    recipients=list(data["teammates"].values_list("pk", flat=True)), **fields)
+                    recipients=list(data["teammates"].values_list("pk", flat=True)),
+                    include_creator=data["include_myself"], **fields)
                 if session:
                     _notify_task_invites(player, session, invitations)
             else:
@@ -148,7 +148,7 @@ def task_detail(request, task_id):
     if can_manage:
         invitation_rows = build.session.invitations.select_related("recipient").order_by("-created_at")
         if free_places:
-            forbidden = members | pending | ({task.initiator_id} if task.treasury_funded else set())
+            forbidden = members | pending | {build.session.creator_id} | ({task.initiator_id} if task.treasury_funded else set())
             candidates = Player.objects.filter(pk__in=pilot_config()[0]).exclude(
                 pk__in=forbidden).order_by("name", "pk")
     return render(request, "community/task_detail.html", {
@@ -157,7 +157,7 @@ def task_detail(request, task_id):
         "free_places": free_places, "can_manage": can_manage,
         "invitation_rows": invitation_rows, "candidates": candidates,
         "task": task, "members": Player.objects.filter(pk__in=members).order_by("name"),
-        "can_build": (not owner or not task.treasury_funded) and task.status == S.OPEN and not expired,
+        "can_build": task.status == S.OPEN and not expired,
         "can_submit": player.pk in members and task.status == S.ASSIGNED and not expired,
         "can_validate": owner and task.status == S.SUBMITTED,
         "can_release": leader and task.status in (S.BUILDING, S.ASSIGNED),
@@ -184,9 +184,10 @@ def send_task_invites(request, sender, data):
     try:
         task_id = uuid.UUID(str(data.get("task_id")))
         raw = data.get("recipient_ids")
-        if not isinstance(raw, list) or not 1 <= len(raw) <= 5 or any(type(x) is not int for x in raw):
+        if not isinstance(raw, list) or not 1 <= len(raw) <= 6 or any(type(x) is not int for x in raw):
             raise EconomyError("Select eligible teammates")
-        session, invites = start_build(task_id=task_id, actor_id=sender.pk, recipients=raw)
+        session, invites = start_build(task_id=task_id, actor_id=sender.pk, recipients=raw,
+                                       include_creator=data.get("include_creator", True))
     except (EconomyError, ValueError, TypeError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     _notify_task_invites(sender, session, invites)
