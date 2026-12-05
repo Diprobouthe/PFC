@@ -49,7 +49,7 @@
     </div>
 
     {% if task_build %}
-    <div class="alert alert-info"><strong>{{ task_build.title }}</strong> · {{ task_build.team_size }} {% translate "players" %}<br>{% translate "Select your teammates. You are included automatically." %}</div>
+    <div class="alert alert-info"><strong>{{ task_build.title }}</strong> · {{ task_build.team_size }} {% translate "players" %}<br>{% translate "Select your teammates. You are included automatically." %}<br><a href="{% url 'community:task' task_build.pk %}">{% translate "Back to Task / Manage Task Team" %}</a></div>
     {% endif %}
     <!-- Type toggle -->
     <div class="ih-type-row" {% if task_build %}style="display:none"{% endif %}>

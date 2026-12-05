@@ -18,7 +18,9 @@ from invites.views import _get_current_player, _push
 from .integration import pilot_config, _eligible
 from .models import CommunityTask, Wallet
 from .services import EconomyError, UNITS_PER_CREDIT
-from .task_services import create_task, start_build, respond_invite, transition, current_build, member_ids
+from .task_services import (create_task, start_build, respond_invite, transition, current_build,
+                            member_ids, add_task_invites, revoke_task_invite)
+from invites.models import Invitation
 
 logger = logging.getLogger(__name__)
 S = CommunityTask.Status
@@ -98,9 +100,20 @@ def task_detail(request, task_id):
     task = get_object_or_404(CommunityTask.objects.select_related("initiator"), pk=task_id)
     if request.method == "POST":
         try:
-            transition(task_id=task.pk, actor_id=player.pk, action=request.POST.get("action"))
-        except EconomyError as exc:
-            messages.error(request, str(exc))
+            action = request.POST.get("action")
+            if action == "invite_more":
+                session, invitations = add_task_invites(
+                    task_id=task.pk, actor_id=player.pk, recipients=[int(request.POST.get("recipient_id", ""))])
+                _notify_task_invites(player, session, invitations)
+                messages.success(request, "Invitation sent.")
+            elif action == "revoke_invite":
+                revoke_task_invite(task_id=task.pk, actor_id=player.pk,
+                                   invitation_id=int(request.POST.get("invitation_id", "")))
+                messages.success(request, "Invitation withdrawn.")
+            else:
+                transition(task_id=task.pk, actor_id=player.pk, action=action)
+        except (EconomyError, ValueError, TypeError) as exc:
+            messages.error(request, str(exc) if isinstance(exc, EconomyError) else "Invalid invitation selection.")
         return redirect("community:task", task_id=task.pk)
     build = current_build(task)
     members = member_ids(build)
@@ -108,7 +121,25 @@ def task_detail(request, task_id):
     leader = bool(build and build.session.creator_id == player.pk)
     expired = timezone.now() >= task.deadline
     from teams.models import Player
+    building = bool(build and task.status == S.BUILDING)
+    can_manage = building and leader and not expired
+    pending = set()
+    invitation_rows = []
+    candidates = Player.objects.none()
+    if building:
+        pending = set(build.session.invitations.filter(status=Invitation.STATUS_PENDING)
+                      .values_list("recipient_id", flat=True))
+    free_places = max(0, task.team_size - len(members | pending)) if building else 0
+    if can_manage:
+        invitation_rows = build.session.invitations.select_related("recipient").order_by("-created_at")
+        if free_places:
+            candidates = Player.objects.filter(pk__in=pilot_config()[0]).exclude(
+                pk__in=members | pending | {task.initiator_id}).order_by("name", "pk")
     return render(request, "community/task_detail.html", {
+        "building": building, "team_leader": build.session.creator if building else None,
+        "accepted_count": len(members), "pending_count": len(pending),
+        "free_places": free_places, "can_manage": can_manage,
+        "invitation_rows": invitation_rows, "candidates": candidates,
         "task": task, "members": Player.objects.filter(pk__in=members).order_by("name"),
         "can_build": not owner and task.status == S.OPEN and not expired,
         "can_submit": player.pk in members and task.status == S.ASSIGNED and not expired,
@@ -142,15 +173,20 @@ def send_task_invites(request, sender, data):
         session, invites = start_build(task_id=task_id, actor_id=sender.pk, recipients=raw)
     except (EconomyError, ValueError, TypeError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
+    _notify_task_invites(sender, session, invites)
+    return JsonResponse({"ok": True, "invite_type": "team_build",
+                         "session_id": session.pk, "session_token": str(session.token),
+                         "count": len(invites)})
+
+
+def _notify_task_invites(sender, session, invites):
     for inv in invites:
         _notify(inv.recipient_id, "invite.received", {
             "invite_id": inv.pk, "token": str(inv.token), "invite_type": inv.invite_type,
             "sender_name": sender.name, "message": inv.message,
             "session_id": session.pk, "target_size": session.target_size,
         })
-    return JsonResponse({"ok": True, "invite_type": "team_build",
-                         "session_id": session.pk, "session_token": str(session.token),
-                         "count": len(invites)})
+
 
 
 @csrf_protect
