@@ -171,13 +171,73 @@ class TaskTests(TestCase):
         inv.refresh_from_db()
         self.assertEqual(inv.status, Invitation.STATUS_EXPIRED)
 
-    def test_owner_cannot_execute_and_wrong_recipient_cannot_accept(self):
+    def test_wrong_recipient_cannot_accept(self):
         task = self.create()
-        with self.assertRaises(EconomyError):
-            start_build(task_id=task.pk, actor_id=self.a.pk, recipients=[self.b.pk])
         _, inv = self.build(task)
         with self.assertRaises(EconomyError):
             respond_invite(token=inv.token, actor_id=self.a.pk, accept=True)
+
+    def test_personal_owner_can_lead_and_receive_full_initiative_bonus(self):
+        task = self.create(reward_units=60000)
+        session, invites = start_build(task_id=task.pk, actor_id=self.a.pk, recipients=[self.b.pk])
+        respond_invite(token=invites[0].token, actor_id=self.b.pk, accept=True)
+        transition(task_id=task.pk, actor_id=self.a.pk, action="submit")
+        transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+        self.assertEqual(self.balance(self.a), 76000)
+        self.assertEqual(self.balance(self.b), 130000)
+        self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 0)
+        self.assertEqual(session.accepted_count, 2)
+
+    def test_personal_owner_can_be_invited_by_another_leader(self):
+        task = self.create()
+        session, invites = start_build(task_id=task.pk, actor_id=self.b.pk, recipients=[self.a.pk])
+        respond_invite(token=invites[0].token, actor_id=self.a.pk, accept=True)
+        task.refresh_from_db()
+        self.assertEqual(task.status, "assigned")
+        self.assertEqual(session.accepted_count, 2)
+
+    def test_create_and_invite_atomic_and_replay_safe(self):
+        self.login(self.ca)
+        task_id = uuid.uuid4()
+        data = {"task_id": str(task_id), "title":"New task", "description":"Help",
+                "category":"maintenance", "deadline":self.deadline.date().isoformat(),
+                "team_size":2, "credits":"50", "creation_mode":"with_team",
+                "teammates":[self.b.pk,self.c.pk]}
+        url = reverse("community:tasks")
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(CommunityTask.objects.filter(pk=task_id).exists())
+        self.assertFalse(Wallet.objects.filter(player=self.a).exists())
+        data["teammates"] = [self.b.pk]
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302)
+        task = CommunityTask.objects.get(pk=task_id)
+        self.assertEqual(task.status, "building")
+        self.assertEqual(task.builds.count(), 1)
+        self.assertEqual(self.balance(self.a), 50000)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(task.builds.count(), 1)
+        self.assertEqual(Invitation.objects.filter(session__community_task_team__task=task).count(), 1)
+        self.assertEqual(self.balance(self.a), 50000)
+        transition(task_id=task.pk, actor_id=self.a.pk, action="release")
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        task.refresh_from_db()
+        self.assertEqual(task.status, "open")
+        self.assertEqual(task.builds.count(), 1)
+        self.assertContains(self.client.get(reverse("community:task", args=[task.pk])), "Create Team for Task")
+        self.assertEqual(self.client.get(reverse("invites:hub"), {"task":str(task.pk)}).status_code, 200)
+
+    def test_create_only_keeps_task_open(self):
+        self.login(self.ca)
+        task_id = uuid.uuid4()
+        r = self.client.post(reverse("community:tasks"), {
+            "task_id": str(task_id), "title":"Open task", "description":"Help",
+            "category":"maintenance", "deadline":self.deadline.date().isoformat(),
+            "team_size":2, "credits":"50", "creation_mode":"open"})
+        self.assertEqual(r.status_code, 302)
+        task = CommunityTask.objects.get(pk=task_id)
+        self.assertEqual(task.status, "open")
+        self.assertFalse(task.builds.exists())
 
     def login(self, code):
         session = self.client.session

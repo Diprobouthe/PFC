@@ -19,8 +19,9 @@ from .integration import pilot_config, _eligible
 from .models import CommunityTask, Wallet
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_services import (create_task, start_build, respond_invite, transition, current_build,
-                            member_ids, add_task_invites, revoke_task_invite)
+                            member_ids, add_task_invites, revoke_task_invite, create_task_with_team)
 from invites.models import Invitation
+from teams.models import Player
 
 logger = logging.getLogger(__name__)
 S = CommunityTask.Status
@@ -35,14 +36,20 @@ class TaskForm(forms.Form):
     team_size = forms.TypedChoiceField(choices=[(n, str(n)) for n in range(2, 7)], coerce=int, initial=4)
     credits = forms.DecimalField(label="Reward (CB)", min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
     treasury_funded = forms.BooleanField(required=False, label="Use community treasury")
+    teammates = forms.ModelMultipleChoiceField(
+        queryset=Player.objects.none(), required=False,
+        widget=forms.CheckboxSelectMultiple, label="Choose teammates (you are included)")
 
     def __init__(self, *args, **kwargs):
         manager = kwargs.pop("manager", False)
+        player_id = kwargs.pop("player_id", None)
         super().__init__(*args, **kwargs)
+        self.fields["teammates"].queryset = Player.objects.filter(
+            pk__in=pilot_config()[0]).exclude(pk=player_id).order_by("name", "pk")
         if not manager:
             self.fields.pop("treasury_funded")
         for field in self.fields.values():
-            if not field.widget.is_hidden:
+            if not field.widget.is_hidden and not isinstance(field.widget, forms.CheckboxSelectMultiple):
                 field.widget.attrs["class"] = ("form-select" if isinstance(field.widget, forms.Select)
                     else "form-check-input" if isinstance(field.widget, forms.CheckboxInput)
                     else "form-control")
@@ -63,7 +70,7 @@ def task_for_builder(request, player):
     except (ValueError, KeyError, TypeError):
         raise Http404
     task = get_object_or_404(CommunityTask, pk=task_id, status=S.OPEN, deadline__gt=timezone.now())
-    if task.initiator_id == player.pk:
+    if task.treasury_funded and task.initiator_id == player.pk:
         raise Http404
     return task
 
@@ -74,17 +81,25 @@ def tasks(request):
     config = pilot_config()
     from .market_services import is_manager
     form = TaskForm(request.POST if request.method == "POST" else None,
-                    initial={"task_id": uuid.uuid4()}, manager=is_manager(player.pk))
+                    initial={"task_id": uuid.uuid4()}, manager=is_manager(player.pk),
+                    player_id=player.pk)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            task = create_task(
+            fields = dict(
                 actor_id=player.pk, task_id=data["task_id"], title=data["title"],
                 description=data["description"], category=data["category"],
                 deadline=datetime.combine(data["deadline"], time.max, tzinfo=config[2]),
                 team_size=data["team_size"], reward_units=int(data["credits"] * UNITS_PER_CREDIT),
                 treasury_funded=data.get("treasury_funded", False),
             )
+            if request.POST.get("creation_mode") == "with_team":
+                task, session, invitations = create_task_with_team(
+                    recipients=list(data["teammates"].values_list("pk", flat=True)), **fields)
+                if session:
+                    _notify_task_invites(player, session, invitations)
+            else:
+                task = create_task(**fields)
             return redirect("community:task", task_id=task.pk)
         except (EconomyError, IntegrityError) as exc:
             form.add_error(None, str(exc) if isinstance(exc, EconomyError) else "Task already submitted; refresh the list.")
@@ -133,15 +148,16 @@ def task_detail(request, task_id):
     if can_manage:
         invitation_rows = build.session.invitations.select_related("recipient").order_by("-created_at")
         if free_places:
+            forbidden = members | pending | ({task.initiator_id} if task.treasury_funded else set())
             candidates = Player.objects.filter(pk__in=pilot_config()[0]).exclude(
-                pk__in=members | pending | {task.initiator_id}).order_by("name", "pk")
+                pk__in=forbidden).order_by("name", "pk")
     return render(request, "community/task_detail.html", {
         "building": building, "team_leader": build.session.creator if building else None,
         "accepted_count": len(members), "pending_count": len(pending),
         "free_places": free_places, "can_manage": can_manage,
         "invitation_rows": invitation_rows, "candidates": candidates,
         "task": task, "members": Player.objects.filter(pk__in=members).order_by("name"),
-        "can_build": not owner and task.status == S.OPEN and not expired,
+        "can_build": (not owner or not task.treasury_funded) and task.status == S.OPEN and not expired,
         "can_submit": player.pk in members and task.status == S.ASSIGNED and not expired,
         "can_validate": owner and task.status == S.SUBMITTED,
         "can_release": leader and task.status in (S.BUILDING, S.ASSIGNED),

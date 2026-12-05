@@ -21,8 +21,23 @@
         <div class="card-body">
             <form method="post">
                 {% csrf_token %}
-                {{ form.as_p }}
-                <button class="btn btn-primary w-100" type="submit">{% translate "Create Task and reserve CB" %}</button>
+                {{ form.non_field_errors }}
+                {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+                {% for field in form.visible_fields %}
+                    {% if field.name != "teammates" %}
+                    <div class="mb-3">{{ field.label_tag }} {{ field }} {{ field.errors }}</div>
+                    {% endif %}
+                {% endfor %}
+                <button class="btn btn-primary w-100" type="submit" name="creation_mode" value="open">{% translate "Create Task only" %}</button>
+                <details class="border rounded p-3 mt-3" {% if form.errors or form.teammates.value %}open{% endif %}>
+                    <summary class="fw-bold">{% translate "Create Task and my team" %}</summary>
+                    <p class="small text-muted mt-2">{% translate "You are included automatically. Select exactly the team size minus one. Available for personally funded tasks only." %}</p>
+                    <div class="border rounded p-2 overflow-auto" style="max-height:14rem">
+                        {{ form.teammates.errors }}
+                        {{ form.teammates }}
+                    </div>
+                    <button class="btn btn-outline-primary w-100 mt-3" type="submit" name="creation_mode" value="with_team">{% translate "Create Task and invite team" %}</button>
+                </details>
             </form>
         </div>
     </details>
