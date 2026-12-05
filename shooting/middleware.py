@@ -101,6 +101,12 @@ class ShotTrackerSessionCleanupMiddleware:
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception("Community practice deposit cleanup failed")
+            try:
+                from community.task_services import expire_idle_builds
+                expire_idle_builds()
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Community task build cleanup failed")
         
         response = self.get_response(request)
         return response

@@ -14,7 +14,8 @@ from teams.models import Team
 from .crowd_rewards import record_report, process_crowd_report
 from .models import CommunityTask, CrowdReportEvent, LedgerTransaction, TaskAction, Wallet
 from .services import EconomyError, InsufficientFunds
-from .task_services import create_task, start_build, respond_invite, transition
+from .task_services import (create_task, start_build, respond_invite, transition,
+                            add_task_invites, revoke_task_invite, expire_idle_builds)
 from .tests import make_players
 
 
@@ -98,15 +99,69 @@ class TaskTests(TestCase):
         self.assertEqual(list(TaskAction.objects.filter(task=task).values_list("action", flat=True))[-4:],
                          ["submit", "disagree", "submit", "agree"])
 
-    def test_decline_reopens_and_stale_invitation_cannot_accept(self):
+    def test_decline_keeps_team_and_stale_invitation_cannot_accept(self):
         task = self.create()
-        _, inv = self.build(task)
+        session, inv = self.build(task)
         respond_invite(token=inv.token, actor_id=self.c.pk, accept=False)
         task.refresh_from_db()
-        self.assertEqual(task.status, "open")
-        self.build(task)
+        self.assertEqual(task.status, "building")
+        self.assertEqual(session.accepted_count, 1)
+        _, new = add_task_invites(task_id=task.pk, actor_id=self.b.pk, recipients=[self.c.pk])
         with self.assertRaises(EconomyError):
             respond_invite(token=inv.token, actor_id=self.c.pk, accept=True)
+        respond_invite(token=new[0].token, actor_id=self.c.pk, accept=True)
+        task.refresh_from_db()
+        self.assertEqual(task.status, "assigned")
+
+    def test_replace_pending_preserves_accepted_and_escrow(self):
+        from teams.models import Player
+        d = Player.objects.create(name="Replacement D", team=self.a.team)
+        e = Player.objects.create(name="Replacement E", team=self.a.team)
+        ids = ",".join(str(p.pk) for p in (self.a, self.b, self.c, d, e))
+        with override_settings(COMMUNITY_PILOT_PLAYER_IDS=ids):
+            task = self.create(team_size=3)
+            session, invitations = start_build(task_id=task.pk, actor_id=self.b.pk, recipients=[self.c.pk, d.pk])
+            by_player = {inv.recipient_id: inv for inv in invitations}
+            respond_invite(token=by_player[self.c.pk].token, actor_id=self.c.pk, accept=True)
+            with self.assertRaises(EconomyError):
+                add_task_invites(task_id=task.pk, actor_id=self.b.pk, recipients=[e.pk])
+            with self.assertRaises(EconomyError):
+                revoke_task_invite(task_id=task.pk, actor_id=self.c.pk, invitation_id=by_player[d.pk].pk)
+            with self.assertRaises(EconomyError):
+                revoke_task_invite(task_id=task.pk, actor_id=self.b.pk, invitation_id=by_player[self.c.pk].pk)
+            revoke_task_invite(task_id=task.pk, actor_id=self.b.pk, invitation_id=by_player[d.pk].pk)
+            self.assertEqual(session.accepted_count, 2)
+            self.login(self.cb)
+            page = self.client.get(reverse("community:task", args=[task.pk]))
+            self.assertContains(page, "Manage Task Team")
+            self.assertContains(page, "Replacement E")
+            response = self.client.post(reverse("community:task", args=[task.pk]),
+                                        {"action":"invite_more", "recipient_id":e.pk})
+            self.assertEqual(response.status_code, 302)
+            inv = session.invitations.get(recipient=e)
+            with self.assertRaises(EconomyError):
+                respond_invite(token=by_player[d.pk].token, actor_id=d.pk, accept=True)
+            respond_invite(token=inv.token, actor_id=e.pk, accept=True)
+            task.refresh_from_db()
+            self.assertEqual(task.status, "assigned")
+            self.assertEqual(session.accepted_count, 3)
+            self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 50001)
+
+    def test_idle_build_releases_without_refunding_task(self):
+        from .models import TaskTeam
+        task = self.create()
+        session, inv = self.build(task)
+        self.assertEqual(expire_idle_builds(), 0)
+        past = timezone.now() - timedelta(hours=25)
+        TaskAction.objects.filter(task=task).update(created_at=past)
+        TaskTeam.objects.filter(task=task).update(created_at=past)
+        self.assertEqual(expire_idle_builds(), 1)
+        task.refresh_from_db()
+        inv.refresh_from_db()
+        self.assertEqual(task.status, "open")
+        self.assertEqual(inv.status, Invitation.STATUS_EXPIRED)
+        self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 50001)
+        self.build(task)
 
     def test_cancel_refunds_and_closes_invites(self):
         task = self.create()

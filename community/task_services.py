@@ -2,7 +2,11 @@
 
 Lock order: task -> invitation/build -> ledger issuer. No athletic team mutation.
 """
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from invites.models import Invitation, TeamBuildSession
@@ -146,11 +150,86 @@ def respond_invite(*, token, actor_id, accept):
             _log(task, actor_id, "team_ready")
     else:
         inv.reject()
-        _release(task, build)
-        task.status = S.OPEN
-        task.save(update_fields=["status"])
         _log(task, actor_id, "invite_declined")
     return task, session, inv
+
+
+def _leader_build(task, actor_id):
+    build = current_build(task)
+    if (task.status != S.BUILDING or not build or
+            build.session.creator_id != actor_id or timezone.now() >= task.deadline):
+        raise EconomyError("Only the active task team leader can manage invitations")
+    session = TeamBuildSession.objects.select_for_update().get(pk=build.session_id)
+    if session.status != TeamBuildSession.SESSION_OPEN:
+        raise EconomyError("Task team is no longer being formed")
+    return session
+
+
+@transaction.atomic
+def add_task_invites(*, task_id, actor_id, recipients):
+    config = require_pilot(actor_id)
+    task = _task(task_id)
+    session = _leader_build(task, actor_id)
+    ids = set(recipients)
+    accepted = set(session.accepted_players.values_list("pk", flat=True)) | {actor_id}
+    pending = set(session.invitations.filter(status=Invitation.STATUS_PENDING)
+                  .values_list("recipient_id", flat=True))
+    occupied = accepted | pending
+    if (not ids or len(ids) != len(recipients) or ids & (occupied | {task.initiator_id})
+            or not ids <= config[0] or len(occupied) + len(ids) > task.team_size):
+        raise EconomyError("Select eligible players for unreserved team places")
+    if set(Player.objects.filter(pk__in=ids).values_list("pk", flat=True)) != ids:
+        raise EconomyError("Unknown teammate")
+    invitations = [Invitation.objects.create(
+        invite_type=Invitation.INVITE_TYPE_TEAM, sender_id=actor_id,
+        recipient_id=pid, session=session, message=f"Community Task: {task.title}"[:200],
+        expires_at=task.deadline,
+    ) for pid in sorted(ids)]
+    _log(task, actor_id, "invite_added")
+    return session, invitations
+
+
+@transaction.atomic
+def revoke_task_invite(*, task_id, actor_id, invitation_id):
+    require_pilot(actor_id)
+    task = _task(task_id)
+    session = _leader_build(task, actor_id)
+    inv = session.invitations.select_for_update().filter(
+        pk=invitation_id, status=Invitation.STATUS_PENDING).first()
+    if not inv:
+        raise EconomyError("Only a pending invitation can be withdrawn")
+    inv.status = Invitation.STATUS_EXPIRED
+    inv.responded_at = timezone.now()
+    inv.save(update_fields=["status", "responded_at"])
+    _log(task, actor_id, "invite_withdrawn")
+    return inv
+
+
+@transaction.atomic
+def expire_idle_build(task_id, cutoff):
+    task = _task(task_id)
+    build = current_build(task)
+    if task.status != S.BUILDING or not build:
+        return False
+    last = task.actions.order_by("-created_at", "-id").values_list("created_at", flat=True).first()
+    if max(last or build.created_at, build.created_at) > cutoff:
+        return False
+    _release(task, build)
+    task.status = S.OPEN
+    task.save(update_fields=["status"])
+    _log(task, build.session.creator_id, "build_idle_expired")
+    return True
+
+
+def expire_idle_builds():
+    if not getattr(settings, "COMMUNITY_ECONOMY_ENABLED", False):
+        return 0
+    hours = max(1, getattr(settings, "COMMUNITY_TASK_BUILD_IDLE_HOURS", 24))
+    cutoff = timezone.now() - timedelta(hours=hours)
+    candidates = list(CommunityTask.objects.filter(status=S.BUILDING)
+        .annotate(last_action=Max("actions__created_at"))
+        .filter(last_action__lte=cutoff).order_by("last_action").values_list("pk", flat=True)[:30])
+    return sum(expire_idle_build(pk, cutoff) for pk in candidates)
 
 
 @transaction.atomic

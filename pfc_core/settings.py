@@ -466,3 +466,6 @@ COMMUNITY_COACH_REPORT_UNITS = int(os.environ.get('COMMUNITY_COACH_REPORT_UNITS'
 COMMUNITY_BROADCAST_UNITS = int(os.environ.get('COMMUNITY_BROADCAST_UNITS', '1000'))
 
 COMMUNITY_BROADCAST_MIN_SHOTS = int(os.environ.get('COMMUNITY_BROADCAST_MIN_SHOTS', '3'))
+
+# Release an unassigned task after inactivity; its CB reservation remains intact.
+COMMUNITY_TASK_BUILD_IDLE_HOURS = int(os.environ.get('COMMUNITY_TASK_BUILD_IDLE_HOURS', '24'))
