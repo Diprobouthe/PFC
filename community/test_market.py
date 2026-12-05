@@ -143,6 +143,10 @@ class MarketTests(MarketFixture, TestCase):
     def test_treasury_task_settle_without_minting_bonus(self):
         self.close(self.buy())
         task = self.create_treasury_task()
+        with self.assertRaises(EconomyError):
+            start_build(task_id=task.pk, actor_id=self.a.pk, recipients=[self.b.pk])
+        with self.assertRaises(EconomyError):
+            start_build(task_id=task.pk, actor_id=self.b.pk, recipients=[self.a.pk])
         self.assertTrue(task.treasury_funded)
         self.assertEqual(task.bonus_bps, 0)
         self.assertEqual(self.treasury(), 10000)
