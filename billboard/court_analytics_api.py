@@ -78,51 +78,9 @@ _GAME_PRESENCE_MAX_AGE_HOURS = 6
 
 
 def _current_occupancy(qs, two_hours_ago):
-    """
-    Count distinct players currently at court from *qs* (already filtered to AT_COURTS).
-
-    Presence rules (consistent with BillboardListView and analytics_utils):
-    - Game entries (friendly_game / tournament_match): is_active=True AND created
-      within the last _GAME_PRESENCE_MAX_AGE_HOURS hours.  The age cap is a safety
-      net against lifecycle failures (match left in 'active' without a result).
-    - Post-game grace (post_game): is_active=True AND expires_at >= now.
-    - Manual / legacy entries: is_active=True AND within the 2-hour window.
-    - Returns a distinct codename count so one player with multiple entries = 1 person.
-    """
-    now = timezone.now()
-    game_cutoff = now - timedelta(hours=_GAME_PRESENCE_MAX_AGE_HOURS)
-    return (
-        qs.filter(
-            action_type="AT_COURTS",
-            is_active=True,
-        )
-        # Exclude soft-expired entries (post_game grace that has elapsed).
-        .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
-        .filter(
-            # Game entries: lifecycle-managed + safety age cap.
-            Q(
-                presence_source__in=[
-                    BillboardEntry.PRESENCE_SOURCE_FRIENDLY,
-                    BillboardEntry.PRESENCE_SOURCE_MATCH,
-                ],
-                created_at__gte=game_cutoff,
-            ) |
-            # Post-game grace: expires_at already checked above.
-            Q(presence_source=BillboardEntry.PRESENCE_SOURCE_POST_GAME) |
-            Q(
-                presence_source=BillboardEntry.PRESENCE_SOURCE_MANUAL,
-                created_at__gte=two_hours_ago,
-            ) |
-            # Legacy entries with NULL presence_source — safety net.
-            Q(
-                presence_source__isnull=True,
-                created_at__gte=two_hours_ago,
-            )
-        )
-        .values("codename")
-        .distinct()
-        .count()
-    )
+    """Count distinct live players using the shared court-presence definition."""
+    from billboard.presence_query import current_presence
+    return current_presence(qs, now=two_hours_ago+timedelta(hours=2)).order_by().values("codename").distinct().count()
 
 
 def _distinct_players_by_bucket(qs, court_tz, bucket_fn):

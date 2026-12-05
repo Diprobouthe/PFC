@@ -215,3 +215,90 @@ class FriendlyVenuePolicyTests(TestCase):
         self.assertContains(response, self.ioannina.name)
         self.assertContains(response, self.virtual.name)
         self.assertNotContains(response, self.pedion_areos.name)
+
+
+    def test_pool_accepts_any_current_physical_presence_only_with_opt_in(self):
+        from billboard.presence_prefs import UserPresencePrefs
+        from friendly_games.views import _eligible_friendly_court_players
+        from friendly_games.models import FriendlyGamePlayer
+
+        # No participant GPS, but a legitimate game-generated presence.
+        entry = self._manual_gps_presence_at_ioannina(BillboardEntry.PRESENCE_SOURCE_FRIENDLY)
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [])
+        UserPresencePrefs.objects.update_or_create(
+            codename=self.codename.codename, defaults={'available_for_friendly': True})
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [self.creator])
+        self.assertEqual(_eligible_friendly_court_players(self.pedion_areos), [])
+        entry.presence_source = BillboardEntry.PRESENCE_SOURCE_MATCH
+        entry.save(update_fields=['presence_source'])
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [self.creator])
+        entry.presence_source = BillboardEntry.PRESENCE_SOURCE_POST_GAME
+        entry.expires_at = timezone.now() + timedelta(minutes=30)
+        entry.save(update_fields=['presence_source', 'expires_at'])
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [self.creator])
+        game = FriendlyGame.objects.create(name='Busy', court_complex=self.ioannina)
+        FriendlyGamePlayer.objects.create(game=game, player=self.creator,
+            team='BLACK', position='milieu')
+        FriendlyGame.objects.filter(pk=game.pk).update(status='ACTIVE', started_at=timezone.now())
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [])
+        FriendlyGame.objects.filter(pk=game.pk).update(status='CANCELLED')
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [self.creator])
+        BillboardEntry.objects.filter(pk=entry.pk).update(is_active=False)
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [])
+        BillboardEntry.objects.filter(pk=entry.pk).update(is_active=True)
+        UserPresencePrefs.objects.filter(codename=self.codename.codename).update(
+            available_for_friendly=False)
+        self.assertEqual(_eligible_friendly_court_players(self.ioannina), [])
+
+    def test_pool_creator_gps_required_and_bound_to_session_venue(self):
+        import json
+        from billboard.presence_prefs import UserPresencePrefs
+        from friendly_games.views import (COURT_POOL_PROOF_SESSION_KEY,
+            _has_recent_court_pool_proof)
+        self._login_creator()
+        self._manual_gps_presence_at_ioannina()
+        participant = Player.objects.create(name='Pool participant', team=self.team)
+        code = PlayerCodename.objects.create(player=participant, codename='POOL01')
+        BillboardEntry.objects.create(codename=code.codename, action_type='AT_COURTS',
+            court_complex=self.ioannina, presence_source=BillboardEntry.PRESENCE_SOURCE_FRIENDLY)
+        UserPresencePrefs.objects.update_or_create(codename=code.codename,
+            defaults={'available_for_friendly': True})
+        url = reverse('friendly_games:available_court_players_api')
+        self.assertEqual(self.client.post(url, {
+            'court_complex_id': self.ioannina.pk}).status_code, 400)
+        self.assertEqual(self.client.post(url, {
+            'court_complex_id': self.ioannina.pk, 'latitude': '0',
+            'longitude': '0', 'accuracy': '10'}).status_code, 403)
+        data = {
+            'game_name': 'Pool GPS gate', 'creator_codename': self.codename.codename,
+            'creator_position': 'milieu', 'setup_mode': 'manual',
+            'manual_assignments': json.dumps([{'id': participant.pk, 'team': 'WHITE'}]),
+            'scanned_player_ids': '[]', 'court_player_ids': json.dumps([participant.pk]),
+            'include_creator': '1', 'court_complex_id': str(self.ioannina.pk),
+            'court_id': str(self.ioannina_court.pk),
+        }
+        response = self.client.post(reverse('friendly_games:create_game'), data, follow=True)
+        self.assertEqual(FriendlyGame.objects.count(), 0)
+        self.assertContains(response, 'Verify your location again')
+        response = self.client.post(url, {'court_complex_id': self.ioannina.pk,
+            'latitude': str(self.ioannina.latitude), 'longitude': str(self.ioannina.longitude),
+            'accuracy': '10'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([p['id'] for p in response.json()['players']], [participant.pk])
+        request = self._creator_request()
+        request.session[COURT_POOL_PROOF_SESSION_KEY] = self.client.session[COURT_POOL_PROOF_SESSION_KEY]
+        self.assertTrue(_has_recent_court_pool_proof(request, self.codename.codename, self.ioannina.pk))
+        self.assertFalse(_has_recent_court_pool_proof(request, self.codename.codename, self.pedion_areos.pk))
+        self.assertFalse(_has_recent_court_pool_proof(request, code.codename, self.ioannina.pk))
+        proof = dict(request.session[COURT_POOL_PROOF_SESSION_KEY])
+        proof['issued_at'] -= 901
+        request.session[COURT_POOL_PROOF_SESSION_KEY] = proof
+        self.assertFalse(_has_recent_court_pool_proof(request, self.codename.codename, self.ioannina.pk))
+        # Consent is rechecked at submission, not only when listing players.
+        UserPresencePrefs.objects.filter(codename=code.codename).update(available_for_friendly=False)
+        self.client.post(reverse('friendly_games:create_game'), data)
+        self.assertEqual(FriendlyGame.objects.count(), 0)
+        UserPresencePrefs.objects.filter(codename=code.codename).update(available_for_friendly=True)
+        response = self.client.post(reverse('friendly_games:create_game'), data)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(FriendlyGame.objects.filter(name='Pool GPS gate', players__player=participant).exists())

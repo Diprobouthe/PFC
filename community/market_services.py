@@ -32,6 +32,30 @@ def require_manager(player_id):
         raise EconomyError("Community manager authorization required")
 
 
+def can_confirm_delivery(player_id):
+    """Managers or explicitly authorized QR-only Market operators."""
+    if is_manager(player_id):
+        return True
+    try:
+        roster = {int(x.strip()) for x in
+                  settings.COMMUNITY_MARKET_OPERATOR_IDS.split(",") if x.strip()}
+        require_pilot(player_id)
+        return player_id in roster
+    except (AttributeError, TypeError, ValueError, EconomyError):
+        return False
+
+
+def require_delivery_permission(player_id):
+    if not can_confirm_delivery(player_id):
+        raise EconomyError("Market delivery authorization required")
+
+
+def require_delivery_buyer(actor_id, buyer_id):
+    # A limited operator must not attest their own collection.
+    if actor_id == buyer_id and not is_manager(actor_id):
+        raise EconomyError("Another authorized person must confirm your delivery")
+
+
 def pending_liability_units():
     return MarketOrder.objects.filter(status=S.PENDING).aggregate(
         total=Sum("price_units"))["total"] or 0
@@ -77,7 +101,12 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
 
 @transaction.atomic
 def close_order(*, actor_id, order_id, action, reason="", expected_buyer_id=None):
-    require_manager(actor_id)
+    if action == "deliver" and expected_buyer_id is not None:
+        # Only the verified QR redemption service supplies this buyer binding.
+        require_delivery_permission(actor_id)
+        require_delivery_buyer(actor_id, expected_buyer_id)
+    else:
+        require_manager(actor_id)
     order = MarketOrder.objects.select_for_update().filter(pk=order_id).first()
     if not order:
         raise EconomyError("Order not found")

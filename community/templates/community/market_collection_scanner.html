@@ -1,0 +1,15 @@
+{% load i18n %}
+    <form id="marketCollectionForm" method="post" action="{% url 'community:market_collection_confirm' %}" hidden>
+        {% csrf_token %}<input type="hidden" name="token">
+    </form>
+<script>
+window.QR_RESOLVE_URL = "{% url 'community:market_collection_preview' %}";
+document.addEventListener("qrMarketResolved", function(event) {
+    var form = document.getElementById("marketCollectionForm");
+    if (!event.detail || !event.detail.redemption_token || form.dataset.submitting) return;
+    form.dataset.submitting = "true";
+    form.elements.token.value = event.detail.redemption_token;
+    form.submit();
+});
+</script>
+{% include "partials/qr_scanner_modal.html" with qr_market_mode=True %}

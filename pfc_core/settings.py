@@ -454,6 +454,8 @@ COMMUNITY_PILOT_PLAYER_IDS = os.environ.get('COMMUNITY_PILOT_PLAYER_IDS', '')
 COMMUNITY_PILOT_START = os.environ.get('COMMUNITY_PILOT_START', '')
 COMMUNITY_PILOT_TIMEZONE = os.environ.get('COMMUNITY_PILOT_TIMEZONE', 'Europe/Athens')
 COMMUNITY_MARKET_MANAGER_IDS = os.environ.get('COMMUNITY_MARKET_MANAGER_IDS', '')
+# QR-only fulfillment permission; never grants Market or Treasury management.
+COMMUNITY_MARKET_OPERATOR_IDS = os.environ.get('COMMUNITY_MARKET_OPERATOR_IDS', '')
 
 # Explicit additional authorization; disabled until an administrator is configured.
 COMMUNITY_CREDIT_GRANT_ADMIN_IDS = os.environ.get('COMMUNITY_CREDIT_GRANT_ADMIN_IDS', '')

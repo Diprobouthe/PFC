@@ -30,9 +30,6 @@
         <h2 class="h5 mb-0">{% translate "Pending purchases" %}</h2>
         <button type="button" class="btn btn-primary" onclick="openQrScanner()"><i class="fas fa-qrcode"></i> {% translate "Scan collection QR" %}</button>
     </div>
-    <form id="marketCollectionForm" method="post" action="{% url 'community:market_collection_confirm' %}" hidden>
-        {% csrf_token %}<input type="hidden" name="token">
-    </form>
     {% for row in pending %}
     <article class="card mb-2"><div class="card-body">
         <strong>{{ row.order.title_snapshot }}</strong> · {{ row.price|floatformat:"-3" }} CB
@@ -67,15 +64,5 @@
         {% for row in burns %}<div class="border-top mt-2 pt-2 small">{{ row.amount|floatformat:"-3" }} CB · {{ row.burn.reason }} · {{ row.burn.actor.name }} · {{ row.burn.created_at|date:"d/m/Y" }}</div>{% endfor %}
     </div></details>
 </div>
-<script>
-window.QR_RESOLVE_URL = "{% url 'community:market_collection_preview' %}";
-document.addEventListener("qrMarketResolved", function(event) {
-    var form = document.getElementById("marketCollectionForm");
-    if (!event.detail || !event.detail.redemption_token || form.dataset.submitting) return;
-    form.dataset.submitting = "true";
-    form.elements.token.value = event.detail.redemption_token;
-    form.submit();
-});
-</script>
-{% include "partials/qr_scanner_modal.html" with qr_market_mode=True %}
+{% include "community/market_collection_scanner.html" %}
 {% endblock %}

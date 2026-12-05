@@ -38,6 +38,23 @@ from pfc_events.signals import notify_game_state_changed
 logger = logging.getLogger(__name__)
 
 MAX_FRIENDLY_TEAM_SIZE = 3
+COURT_POOL_PROOF_SESSION_KEY = 'friendly_court_pool_proof'
+COURT_POOL_PROOF_MAX_AGE_SECONDS = 900
+
+
+def _has_recent_court_pool_proof(request, creator_codename, complex_id):
+    """Reuse the creator's successful GPS lookup, never participant GPS."""
+    proof = request.session.get(COURT_POOL_PROOF_SESSION_KEY)
+    if not isinstance(proof, dict):
+        return False
+    if (proof.get('codename') != creator_codename.upper()
+            or CodenameSessionManager.get_logged_in_codename(request) != creator_codename.upper()
+            or proof.get('complex_id') != complex_id):
+        return False
+    issued = proof.get('issued_at')
+    return type(issued) in (float, int) and (
+        0 <= timezone.now().timestamp() - issued <= COURT_POOL_PROOF_MAX_AGE_SECONDS
+    )
 
 
 def _friendly_activation_conflict_message(conflict):
@@ -80,26 +97,18 @@ def _verified_friendly_qr_player_ids(request):
 def _eligible_friendly_court_players(court_complex):
     """Return players who explicitly opted into Friendly setup at this complex.
 
-    Consent is taken only from current manual AT_COURTS presence.  It is never
-    inferred from a team roster, game-generated presence, or a prior preference.
+    A saved opt-in is the participant's consent; current physical presence
+    may come from any recognized source. Creator GPS is checked separately.
     Players actively involved in another Friendly or tournament Match are removed.
     """
-    if not court_complex:
+    if not court_complex or not court_complex.has_coordinates():
         return []
-    from billboard.models import BillboardEntry
+    from billboard.presence_query import current_court_presence
     from billboard.presence_prefs import UserPresencePrefs
     from matches.models_participant import TeamMatchParticipant
 
-    local_cutoff = get_court_local_now(court_complex) - timedelta(hours=2)
-    entries = BillboardEntry.objects.filter(
-        action_type='AT_COURTS',
-        court_complex=court_complex,
-        presence_source=BillboardEntry.PRESENCE_SOURCE_MANUAL,
-        is_active=True,
-        created_at__gte=local_cutoff,
-    ).order_by('-created_at')
-    # A player can have historical/manual re-check-ins.  The newest valid
-    # presence entry is authoritative for the current session at this complex.
+    entries = current_court_presence(court_complex)
+    # Deduplicate multiple current entries for the same participant.
     codenames = []
     seen_codenames = set()
     for entry in entries:
@@ -140,8 +149,11 @@ def _eligible_friendly_court_players(court_complex):
 @require_POST
 def available_court_players_api(request):
     """Return current eligible players only after the creator confirms nearby GPS location."""
-    if not CodenameSessionManager.get_logged_in_codename(request):
+    creator_codename = CodenameSessionManager.get_logged_in_codename(request)
+    if not creator_codename:
         return JsonResponse({'ok': False, 'error': _('Sign in before viewing players at courts.')}, status=401)
+    # A failed or different venue lookup must not leave a previous proof usable.
+    request.session.pop(COURT_POOL_PROOF_SESSION_KEY, None)
     try:
         court_complex_id = int(request.POST.get('court_complex_id', ''))
     except (TypeError, ValueError):
@@ -200,6 +212,11 @@ def available_court_players_api(request):
             'verification': verification,
         }, status=403)
 
+    request.session[COURT_POOL_PROOF_SESSION_KEY] = {
+        'codename': creator_codename.upper(),
+        'complex_id': court_complex.pk,
+        'issued_at': timezone.now().timestamp(),
+    }
     players = _eligible_friendly_court_players(court_complex)
     response = {
         'ok': True,
@@ -482,6 +499,9 @@ def create_game(request):
                     selected_court_ids.append(player_id)
             if selected_court_ids and not assigned_complex:
                 raise ValueError('Select a Court Complex before adding players at courts.')
+            if selected_court_ids and not _has_recent_court_pool_proof(
+                    request, creator_player_codename.codename, assigned_complex.pk):
+                raise ValueError(_('Verify your location again before selecting players at courts.'))
             eligible_court_ids = {
                 player.id for player in _eligible_friendly_court_players(assigned_complex)
             } if assigned_complex else set()

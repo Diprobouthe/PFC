@@ -1834,6 +1834,10 @@ msgstr "Μη διαθέσιμο"
 msgid "I'm Coming"
 msgstr "Έρχομαι"
 
+#: templates/home.html
+msgid "I'm Coming / I'm Here"
+msgstr "Έρχομαι / Είμαι εδώ"
+
 #: templates/home.html:478
 msgid "Live Now"
 msgstr "Ζωντανά τώρα"

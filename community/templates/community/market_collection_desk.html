@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Deliver orders" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:520px">
+    <a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
+    <h1 class="h4 my-3">{% translate "Deliver orders" %}</h1>
+    {% if messages %}{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}{% endif %}
+    <div class="card card-body">
+        <p>{% translate "Ask the buyer to show their collection QR. Check the buyer and item before handing over the order." %}</p>
+        <button type="button" class="btn btn-primary" onclick="openQrScanner()"><i class="fas fa-qrcode"></i> {% translate "Scan collection QR" %}</button>
+        <p class="small text-muted mt-3 mb-0">{% translate "For delivery without a QR, contact a Market manager." %}</p>
+    </div>
+</div>
+{% include "community/market_collection_scanner.html" %}
+{% endblock %}

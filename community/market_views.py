@@ -21,7 +21,7 @@ from PIL import Image, ImageOps
 
 from .integration import pilot_config, private_wallet_summary
 from .market_services import (is_manager, require_manager, purchase, close_order,
-                              burn_credits, treasury_summary)
+                              burn_credits, treasury_summary, can_confirm_delivery)
 from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
@@ -36,6 +36,13 @@ def credits(units):
 def _manager(request):
     player = _pilot_player(request)
     if not is_manager(player.pk):
+        raise Http404
+    return player
+
+
+def _delivery_actor(request):
+    player = _pilot_player(request)
+    if not can_confirm_delivery(player.pk):
         raise Http404
     return player
 
@@ -143,6 +150,7 @@ def market(request):
     balance = _balance(player)
     return render(request, "community/market.html", {
         "rows": offer_rows(offers), "balance": balance, "manager": is_manager(player.pk),
+        "can_deliver": can_confirm_delivery(player.pk),
         "categories": MarketOffer.Category.choices, "category": category,
     })
 
@@ -188,10 +196,17 @@ def collection_qr(request, order_id):
 
 
 @never_cache
+@require_GET
+def collection_desk(request):
+    _delivery_actor(request)
+    return render(request, "community/market_collection_desk.html")
+
+
+@never_cache
 @csrf_protect
 @require_POST
 def collection_preview(request):
-    actor = _manager(request)
+    actor = _delivery_actor(request)
     try:
         payload = json.loads(request.body)
         if not isinstance(payload, dict):
@@ -209,13 +224,14 @@ def collection_preview(request):
 @csrf_protect
 @require_POST
 def collection_confirm(request):
-    actor = _manager(request)
+    actor = _delivery_actor(request)
     try:
         redeem_collection(actor_id=actor.pk, token=request.POST.get("token"))
         messages.success(request, "Delivery confirmed by QR.")
     except EconomyError as exc:
         messages.error(request, str(exc))
-    return redirect("community:market_manage")
+    return redirect("community:market_manage" if is_manager(actor.pk)
+                    else "community:market_collection_desk")
 
 
 @require_GET
