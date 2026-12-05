@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from friendly_games.models import PlayerCodename
-from .models import CommunityTask, LedgerTransaction, MarketOffer, MarketOrder, Wallet
+from .models import CommunityTask, LedgerTransaction, MarketOffer, MarketOrder, RewardPolicy, Wallet
 from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
 from .market_services import purchase, close_order, burn_credits, treasury_summary
 from .task_services import create_task, start_build, respond_invite, transition
@@ -367,6 +367,12 @@ class MarketTests(MarketFixture, TestCase):
 class MarketConcurrencyTests(MarketFixture, TransactionTestCase):
     def setUp(self):
         self.setup_market()
+        # TransactionTestCase flushes seeded data between tests. Each locking
+        # test must establish its own effective policy independently of order.
+        RewardPolicy.objects.get_or_create(version=1, defaults={
+            "effective_at": timezone.now() - timedelta(days=1),
+            "initial_units": 100000,
+        })
 
     def test_collection_concurrent_replay_only_one_succeeds(self):
         if connection.vendor != "postgresql":
@@ -403,7 +409,9 @@ class MarketConcurrencyTests(MarketFixture, TransactionTestCase):
                 purchase(buyer_id=pid, order_id=uuid.uuid4(),
                          offer_id=self.offer.pk, revision=self.offer.updated_at)
                 return "bought"
-            except EconomyError:
+            except EconomyError as exc:
+                if str(exc) != "Offer no longer available":
+                    raise
                 return "rejected"
             finally:
                 close_old_connections()
