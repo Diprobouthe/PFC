@@ -46,7 +46,7 @@ def member_ids(build):
     if not build:
         return set()
     session = build.session
-    return set(session.accepted_players.values_list("pk", flat=True)) | {session.creator_id}
+    return set(session.accepted_players.values_list("pk", flat=True)) | ({session.creator_id} if session.include_creator else set())
 
 
 @transaction.atomic
@@ -83,21 +83,23 @@ def create_task(*, actor_id, task_id, title, description, category, deadline, te
 
 
 @transaction.atomic
-def start_build(*, task_id, actor_id, recipients):
+def start_build(*, task_id, actor_id, recipients, include_creator=True):
     config = require_pilot(actor_id)
     task = _task(task_id)
     ids = set(recipients)
     if task.status != S.OPEN or timezone.now() >= task.deadline:
         raise EconomyError("Task is not open")
-    if task.treasury_funded and (actor_id == task.initiator_id or task.initiator_id in ids):
+    if type(include_creator) is not bool:
+        raise EconomyError("Invalid organizer participation")
+    if task.treasury_funded and ((include_creator and actor_id == task.initiator_id) or task.initiator_id in ids):
         raise EconomyError("Treasury-funded task initiator cannot join the execution team")
-    if actor_id in ids or len(ids) != len(recipients) or len(ids) != task.team_size - 1 or not ids <= config[0]:
+    if actor_id in ids or len(ids) != len(recipients) or len(ids) != task.team_size - int(include_creator) or not ids <= config[0]:
         raise EconomyError("Select exactly the required number of eligible teammates")
     if set(Player.objects.filter(pk__in=ids).values_list("pk", flat=True)) != ids:
         raise EconomyError("Unknown teammate")
     session = TeamBuildSession.objects.create(
         creator_id=actor_id, build_type=TeamBuildSession.BUILD_TYPE_TASK,
-        target_size=task.team_size, include_creator=True,
+        target_size=task.team_size, include_creator=include_creator,
         proposed_team_name=task.title,
     )
     TaskTeam.objects.create(task=task, session=session)
@@ -113,16 +115,15 @@ def start_build(*, task_id, actor_id, recipients):
 
 
 @transaction.atomic
-def create_task_with_team(*, recipients, **fields):
+def create_task_with_team(*, recipients, include_creator=True, **fields):
     # Existing task IDs are creation retries, never a request to rebuild.
     existed = CommunityTask.objects.select_for_update().filter(pk=fields["task_id"]).exists()
     task = create_task(**fields)
     if existed:
         return task, None, []
-    if task.treasury_funded:
-        raise EconomyError("Treasury-funded task initiator cannot join the execution team")
     session, invitations = start_build(
-        task_id=task.pk, actor_id=fields["actor_id"], recipients=recipients)
+        task_id=task.pk, actor_id=fields["actor_id"], recipients=recipients,
+        include_creator=include_creator)
     return task, session, invitations
 
 
@@ -187,11 +188,11 @@ def add_task_invites(*, task_id, actor_id, recipients):
     task = _task(task_id)
     session = _leader_build(task, actor_id)
     ids = set(recipients)
-    accepted = set(session.accepted_players.values_list("pk", flat=True)) | {actor_id}
+    accepted = set(session.accepted_players.values_list("pk", flat=True)) | ({actor_id} if session.include_creator else set())
     pending = set(session.invitations.filter(status=Invitation.STATUS_PENDING)
                   .values_list("recipient_id", flat=True))
     occupied = accepted | pending
-    forbidden = occupied | ({task.initiator_id} if task.treasury_funded else set())
+    forbidden = occupied | {actor_id} | ({task.initiator_id} if task.treasury_funded else set())
     if (not ids or len(ids) != len(recipients) or ids & forbidden
             or not ids <= config[0] or len(occupied) + len(ids) > task.team_size):
         raise EconomyError("Select eligible players for unreserved team places")

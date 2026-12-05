@@ -49,7 +49,8 @@
     </div>
 
     {% if task_build %}
-    <div class="alert alert-info"><strong>{{ task_build.title }}</strong> · {{ task_build.team_size }} {% translate "players" %}<br>{% translate "Select your teammates. You are included automatically." %}<br><a href="{% url 'community:task' task_build.pk %}">{% translate "Back to Task / Manage Task Team" %}</a></div>
+    <div class="alert alert-info"><strong>{{ task_build.title }}</strong> · {{ task_build.team_size }} {% translate "players" %}<br>{% translate "Select the people who will carry out the task." %}<br>
+    <label><input type="checkbox" id="ih-task-include" {% if task_build.treasury_funded and task_build.initiator_id == player.pk %}disabled{% else %}checked{% endif %}> {% translate "Include myself" %}</label><br><a href="{% url 'community:task' task_build.pk %}">{% translate "Back to Task / Manage Task Team" %}</a></div>
     {% endif %}
     <!-- Type toggle -->
     <div class="ih-type-row" {% if task_build %}style="display:none"{% endif %}>
@@ -490,6 +491,7 @@
   let selectedPlayers = [];   // [{id, name, team_name}]
   const taskId = "{% if task_build %}{{ task_build.pk }}{% endif %}";
   const taskSize = {% if task_build %}{{ task_build.team_size }}{% else %}0{% endif %};
+  const taskInclude = document.getElementById("ih-task-include");
   let currentType     = taskId ? "team_build" : "play";
   let currentBuild    = taskId ? "task" : "normal";
   let activeSessionToken = null;
@@ -614,7 +616,11 @@
   }
 
   function updateSendBtn() {
-    sendBtn.disabled = taskId ? selectedPlayers.length !== taskSize - 1 : selectedPlayers.length === 0;
+    sendBtn.disabled = taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0;
+  }
+  if (taskInclude) {
+    taskInclude.addEventListener("change", updateSendBtn);
+    updateSendBtn();
   }
 
   // ── Send invite ────────────────────────────────────────────────────
@@ -635,7 +641,10 @@
     } else {
       body.target_size    = taskId ? taskSize : parseInt(document.getElementById("ih-target-size").value);
       body.build_type     = currentBuild;
-      if (taskId) body.task_id = taskId;
+      if (taskId) {
+        body.task_id = taskId;
+        body.include_creator = taskInclude.checked;
+      }
       body.proposed_name  = document.getElementById("ih-team-name").value.trim();
       const tid = document.getElementById("ih-tournament").value;
       if (tid) body.tournament_id = parseInt(tid);

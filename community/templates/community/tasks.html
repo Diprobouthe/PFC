@@ -24,22 +24,62 @@
                 {{ form.non_field_errors }}
                 {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
                 {% for field in form.visible_fields %}
-                    {% if field.name != "teammates" %}
+                    {% if field.name != "teammates" and field.name != "include_myself" %}
                     <div class="mb-3">{{ field.label_tag }} {{ field }} {{ field.errors }}</div>
                     {% endif %}
                 {% endfor %}
                 <button class="btn btn-primary w-100" type="submit" name="creation_mode" value="open">{% translate "Create Task only" %}</button>
                 <details class="border rounded p-3 mt-3" {% if form.errors or form.teammates.value %}open{% endif %}>
                     <summary class="fw-bold">{% translate "Create Task and my team" %}</summary>
-                    <p class="small text-muted mt-2">{% translate "You are included automatically. Select exactly the team size minus one. Available for personally funded tasks only." %}</p>
-                    <div class="border rounded p-2 overflow-auto" style="max-height:14rem">
+                    <div class="form-check mt-3">{{ form.include_myself }} {{ form.include_myself.label_tag }} {{ form.include_myself.errors }}</div>
+                    <p class="small text-muted mt-2">{% translate "Include yourself only if you will take part in the work. Treasury-funded task creators organize without taking a paid place." %}</p>
+                    <label class="form-label" for="task-player-search">{% translate "Search players" %}</label>
+                    <input type="search" class="form-control mb-2" id="task-player-search" autocomplete="off" placeholder="{% translate 'Search by name' %}">
+                    <div class="small text-muted mb-2" id="task-player-count" aria-live="polite"></div>
+                    <div class="border rounded p-2 overflow-auto" style="max-height:14rem" id="task-player-list">
                         {{ form.teammates.errors }}
                         {{ form.teammates }}
                     </div>
-                    <button class="btn btn-outline-primary w-100 mt-3" type="submit" name="creation_mode" value="with_team">{% translate "Create Task and invite team" %}</button>
+                    <button class="btn btn-outline-primary w-100 mt-3" type="submit" id="task-create-with-team" name="creation_mode" value="with_team">{% translate "Create Task and invite team" %}</button>
                 </details>
             </form>
         </div>
     </details>
 </div>
+<script>
+(function () {
+    const search = document.getElementById("task-player-search");
+    const list = document.getElementById("task-player-list");
+    const include = document.getElementById("id_include_myself");
+    const treasury = document.getElementById("id_treasury_funded");
+    const size = document.getElementById("id_team_size");
+    const count = document.getElementById("task-player-count");
+    const submit = document.getElementById("task-create-with-team");
+    if (!search || !list || !include || !size || !count || !submit) return;
+    const boxes = Array.from(list.querySelectorAll('input[type="checkbox"][name="teammates"]'));
+    const normalize = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    function refresh() {
+        if (treasury && treasury.checked) include.checked = false;
+        include.disabled = Boolean(treasury && treasury.checked);
+        const required = Number(size.value) - Number(include.checked);
+        const selected = boxes.filter(box => box.checked).length;
+        count.textContent = selected + " / " + required + " " + "{% translate 'selected' %}";
+        submit.disabled = selected !== required;
+        const query = normalize(search.value);
+        boxes.forEach(box => {
+            const label = box.closest("label");
+            if (!label) return;
+            const row = label.parentElement;
+            row.hidden = !box.checked && !normalize(label.textContent).includes(query);
+        });
+    }
+    search.addEventListener("input", refresh);
+    search.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
+    list.addEventListener("change", refresh);
+    include.addEventListener("change", refresh);
+    size.addEventListener("change", refresh);
+    if (treasury) treasury.addEventListener("change", refresh);
+    refresh();
+})();
+</script>
 {% endblock %}
