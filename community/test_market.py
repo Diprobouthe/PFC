@@ -234,6 +234,67 @@ class MarketTests(MarketFixture, TestCase):
         with override_settings(COMMUNITY_ECONOMY_ENABLED=False):
             self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_market_operator_qr_only_and_no_treasury_access(self):
+        from .market_redemption import issue_collection_token, redeem_collection
+        from .market_services import can_confirm_delivery, is_manager
+        order = self.buy()
+        token = issue_collection_token(order)
+        self.login(self.cc)
+        desk = reverse("community:market_collection_desk")
+        preview = reverse("community:market_collection_preview")
+        confirm = reverse("community:market_collection_confirm")
+        self.assertEqual(self.client.get(desk).status_code, 404)
+        with override_settings(COMMUNITY_MARKET_OPERATOR_IDS=str(self.c.pk)):
+            self.assertTrue(can_confirm_delivery(self.c.pk))
+            self.assertFalse(is_manager(self.c.pk))
+            self.assertContains(self.client.get(reverse("community:market")), desk)
+            page = self.client.get(desk)
+            self.assertContains(page, "Scan collection QR")
+            self.assertNotContains(page, "Community Treasury")
+            self.assertNotContains(page, "Club jersey")
+            for name in ("market_manage", "offer_create", "manage_grants"):
+                self.assertEqual(self.client.get(reverse("community:" + name)).status_code, 404)
+            self.assertEqual(self.client.get(reverse("community:offer_edit",
+                                                     args=[self.offer.pk])).status_code, 404)
+            for action in ("deliver", "refund"):
+                self.assertEqual(self.client.post(reverse("community:order_action",
+                    args=[order.pk]), {"action": action, "reason": "Denied"}).status_code, 404)
+                with self.assertRaises(EconomyError):
+                    close_order(actor_id=self.c.pk, order_id=order.pk,
+                                action=action, reason="Denied")
+            self.assertEqual(self.client.post(reverse("community:treasury_burn"), {}).status_code, 404)
+            with self.assertRaises(EconomyError):
+                self.create_treasury_task(actor=self.c)
+            with self.assertRaises(EconomyError):
+                burn_credits(actor_id=self.c.pk, burn_id=uuid.uuid4(), units=1, reason="Denied")
+            self.assertEqual(self.client.post(preview, {"token": token},
+                                             content_type="application/json").status_code, 200)
+            order.refresh_from_db()
+            self.assertEqual(order.status, "pending")
+            with override_settings(COMMUNITY_MARKET_OPERATOR_IDS=""):
+                self.assertEqual(self.client.post(confirm, {"token": token}).status_code, 404)
+            count = LedgerTransaction.objects.count()
+            self.assertRedirects(self.client.post(confirm, {"token": token}), desk)
+            order.refresh_from_db()
+            self.assertEqual(order.status, "delivered")
+            self.assertEqual(order.closed_by_id, self.c.pk)
+            self.assertEqual(LedgerTransaction.objects.count(), count)
+            with self.assertRaises(EconomyError):
+                redeem_collection(actor_id=self.c.pk, token=token)
+
+    def test_market_operator_cannot_confirm_own_collection(self):
+        from .market_redemption import issue_collection_token, redeem_collection
+        order = self.buy()
+        token = issue_collection_token(order)
+        self.login(self.cb)
+        with override_settings(COMMUNITY_MARKET_OPERATOR_IDS=str(self.b.pk)):
+            self.assertEqual(self.client.post(reverse("community:market_collection_preview"),
+                             {"token": token}, content_type="application/json").status_code, 400)
+            with self.assertRaises(EconomyError):
+                redeem_collection(actor_id=self.b.pk, token=token)
+            order.refresh_from_db()
+            self.assertEqual(order.status, "pending")
+
     def test_collection_qr_owner_only_and_preview_without_mutation(self):
         from .market_redemption import issue_collection_token
         order = self.buy()

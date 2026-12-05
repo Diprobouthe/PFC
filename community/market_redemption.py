@@ -4,7 +4,8 @@ import uuid
 from django.core import signing
 
 from .models import MarketOrder
-from .market_services import close_order, require_manager
+from .market_services import (close_order, require_delivery_permission,
+                              require_delivery_buyer)
 from .services import EconomyError
 
 QR_SALT = "pfc.market-redemption.v1"
@@ -38,8 +39,9 @@ def decode_collection_token(token):
 
 
 def preview_collection(*, actor_id, token):
-    require_manager(actor_id)
+    require_delivery_permission(actor_id)
     order_id, buyer_id = decode_collection_token(token)
+    require_delivery_buyer(actor_id, buyer_id)
     order = MarketOrder.objects.select_related("buyer").filter(
         pk=order_id, buyer_id=buyer_id, status=MarketOrder.Status.PENDING
     ).first()
@@ -49,8 +51,9 @@ def preview_collection(*, actor_id, token):
 
 
 def redeem_collection(*, actor_id, token):
-    require_manager(actor_id)
+    require_delivery_permission(actor_id)
     order_id, buyer_id = decode_collection_token(token)
+    require_delivery_buyer(actor_id, buyer_id)
     # close_order checks the owner and pending status under its row lock.
     # No extra ledger entry: payment was already made at purchase.
     return close_order(actor_id=actor_id, order_id=order_id, action="deliver",

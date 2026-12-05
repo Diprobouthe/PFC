@@ -8,6 +8,7 @@ urlpatterns = [
     path("market/offers/<uuid:offer_id>/buy/", market_views.buy, name="market_buy"),
     path("market/orders/", market_views.orders, name="market_orders"),
     path("market/orders/<uuid:order_id>/collect/", market_views.collection_qr, name="market_collection_qr"),
+    path("market/collect/", market_views.collection_desk, name="market_collection_desk"),
     path("market/manage/collect/preview/", market_views.collection_preview, name="market_collection_preview"),
     path("market/manage/collect/confirm/", market_views.collection_confirm, name="market_collection_confirm"),
     path("market/manage/grants/", admin_grant_views.manage_grants, name="manage_grants"),
