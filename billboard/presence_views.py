@@ -48,8 +48,8 @@ def _get_codename(request):
 def _current_manual_presence(codename, court=None):
     """Return the latest currently valid manual AT_COURTS session for a player.
 
-    This deliberately mirrors the existing two-hour manual-presence window.  It
-    never treats game-generated or post-game presence as Friendly pull consent.
+    This remains the manual-presence requirement for community reports,
+    separate from the source-independent Friendly pool.
     """
     if not codename:
         return None
@@ -151,8 +151,17 @@ def api_defaults(request):
         if prefs:
             last_anonymous = prefs.last_anonymous_choice
 
-    current_presence = _current_manual_presence(codename, court_complex) if codename else None
-    # Community reports use actual manual presence, not a planned arrival.
+    from billboard.presence_query import current_player_court_presence
+    current_presence = None
+    if codename:
+        physical = current_player_court_presence(codename).filter(
+            court_complex__latitude__isnull=False,
+            court_complex__longitude__isnull=False,
+        )
+        if court_complex is not None:
+            physical = physical.filter(court_complex=court_complex)
+        current_presence = physical.first()
+    # Community reports retain their separate manual presence requirement.
     community_presence = _current_manual_presence(codename) if codename else None
     active_going = []
     recent_canceled_going = None
@@ -357,8 +366,8 @@ def api_im_here(request):
 def api_friendly_availability(request):
     """Persist the caller's Friendly pull preference independently of presence.
 
-    The preference never creates presence by itself.  Friendly creator selection
-    still requires a valid manual AT_COURTS entry at the same Court Complex.
+    The preference never creates presence by itself. Friendly creator selection
+    requires recognized physical AT_COURTS presence at the same Court Complex.
     """
     codename = _get_codename(request)
     if not codename:

@@ -59,7 +59,8 @@ class UserPresencePrefs(models.Model):
     )
 
     # Persistent opt-in.  It is applied only while the player has a current
-    # manual AT_COURTS presence; ending presence never resets this preference.
+    # physical AT_COURTS presence from any recognized source; ending presence
+    # never resets this preference.
     available_for_friendly = models.BooleanField(
         default=False,
         help_text="Allow Friendly creators to select this player whenever they are currently present at the same Court Complex."
