@@ -96,3 +96,9 @@ class HomeWeatherTests(TestCase):
         self.assertEqual(response.json()['weather'], last_success)
         self.assertTrue(response.json()['stale'])
         weather_get.assert_not_called()
+
+    def test_home_presence_label_greek(self):
+        from django.utils.translation import override
+        with override("el"):
+            from django.utils.translation import gettext
+            self.assertEqual(gettext("I'm Coming / I'm Here"), "Έρχομαι / Είμαι εδώ")
