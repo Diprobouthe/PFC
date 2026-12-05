@@ -160,48 +160,11 @@ class BillboardListView(ListView):
         # Group entries by action type for better display
         entries = context['entries']
         
-        # "Currently at Courts" — lifecycle-aware presence display.
-        # Game entries (friendly_game / tournament_match): shown while is_active=True
-        #   AND created within the last _GAME_PRESENCE_MAX_AGE_HOURS hours.
-        #   The age cap is a safety net against lifecycle failures (e.g. a match
-        #   left in 'active' status without a result submission).
-        # Manual / legacy entries: shown within a 2-hour rolling window.
-        # Entries are already filtered to is_active=True by get_queryset().
-        _GAME_PRESENCE_MAX_AGE_HOURS = 6
-        def _is_currently_present(entry):
-            if entry.action_type != 'AT_COURTS':
-                return False
-            now = timezone.now()
-            # Reject any entry whose expires_at has passed, regardless of source.
-            if entry.expires_at is not None and now >= entry.expires_at:
-                return False
-            src = entry.presence_source
-            if src in (BillboardEntry.PRESENCE_SOURCE_FRIENDLY,
-                       BillboardEntry.PRESENCE_SOURCE_MATCH):
-                # Game entries are lifecycle-managed: is_active is set to False
-                # when the specific match/game ends, regardless of tournament state.
-                # A safety age cap (_GAME_PRESENCE_MAX_AGE_HOURS) guards against
-                # lifecycle failures where a match is left in 'active' status
-                # indefinitely without a result being submitted.  A real petanque
-                # match cannot last more than 6 hours.
-                game_cutoff = now - timedelta(hours=_GAME_PRESENCE_MAX_AGE_HOURS)
-                return entry.created_at >= game_cutoff
-            if src == BillboardEntry.PRESENCE_SOURCE_POST_GAME:
-                # 30-min grace window — expires_at already checked above.
-                return True
-            # Manual / legacy (source=manual or None): apply the 2-hour window.
-            court = entry.court_complex
-            cutoff = (get_court_local_now(court) if court else now) - timedelta(hours=2)
-            return entry.created_at >= cutoff
-
-        # Deduplicate: show only the most recent active entry per codename
+        # Live presence is not limited to the paginated historical entries.
+        from billboard.presence_query import current_presence
         seen_codenames = set()
         at_courts_deduped = []
-        for e in sorted(
-            [e for e in entries if _is_currently_present(e)],
-            key=lambda e: e.created_at,
-            reverse=True,
-        ):
+        for e in current_presence().select_related('court_complex').prefetch_related('responses'):
             if e.codename not in seen_codenames:
                 seen_codenames.add(e.codename)
                 at_courts_deduped.append(e)
