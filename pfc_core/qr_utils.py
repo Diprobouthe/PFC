@@ -108,12 +108,15 @@ def generate_qr_image_data_uri(player_id: int) -> str:
     The QR payload is fully opaque — it contains a signed reference to the
     player's ID with no codename or plaintext identifier.
     """
+    return render_qr_data_uri(generate_player_token(player_id))
+
+
+def render_qr_data_uri(token: str) -> str:
+    """Render a supplied token; the caller owns its authorization scope."""
     import io
     import base64 as _b64
     import qrcode
     from qrcode.image.pil import PilImage
-
-    token = generate_player_token(player_id)
 
     qr = qrcode.QRCode(
         version=None,  # auto-size

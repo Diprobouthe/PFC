@@ -2,6 +2,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
+from unittest.mock import patch
 
 from django.db import close_old_connections, connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
@@ -9,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from friendly_games.models import PlayerCodename
-from .models import CommunityTask, LedgerTransaction, MarketOffer, MarketOrder, Wallet
+from .models import CommunityTask, LedgerTransaction, MarketOffer, MarketOrder, RewardPolicy, Wallet
 from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
 from .market_services import purchase, close_order, burn_credits, treasury_summary
 from .task_services import create_task, start_build, respond_invite, transition
@@ -233,6 +234,103 @@ class MarketTests(MarketFixture, TestCase):
         with override_settings(COMMUNITY_ECONOMY_ENABLED=False):
             self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_collection_qr_owner_only_and_preview_without_mutation(self):
+        from .market_redemption import issue_collection_token
+        order = self.buy()
+        qr = reverse("community:market_collection_qr", args=[order.pk])
+        preview = reverse("community:market_collection_preview")
+        self.assertEqual(self.client.get(qr).status_code, 404)
+        self.login(self.cc)
+        self.assertEqual(self.client.get(qr).status_code, 404)
+        self.login(self.cb)
+        response = self.client.get(qr)
+        self.assertContains(response, "data:image/png;base64,")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertContains(self.client.get(reverse("community:market_orders")), qr)
+        token = issue_collection_token(order)
+        self.assertEqual(self.client.post(preview, {"token": token},
+                                         content_type="application/json").status_code, 404)
+        self.login(self.ca)
+        response = self.client.post(preview, {"token": token}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["player_name"], self.b.name)
+        self.assertIn("Club jersey", response.json()["team_name"])
+        order.refresh_from_db()
+        self.assertEqual(order.status, "pending")
+
+    def test_collection_qr_confirm_once_no_ledger_change(self):
+        from .market_redemption import issue_collection_token, redeem_collection
+        order = self.buy()
+        token = issue_collection_token(order)
+        before = treasury_summary()
+        count = LedgerTransaction.objects.count()
+        url = reverse("community:market_collection_confirm")
+        self.login(self.cb)
+        self.assertEqual(self.client.post(url, {"token": token}).status_code, 404)
+        self.login(self.ca)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertRedirects(self.client.post(url, {"token": token}),
+                             reverse("community:market_manage"))
+        order.refresh_from_db()
+        self.assertEqual(order.status, "delivered")
+        self.assertEqual(order.closed_by_id, self.a.pk)
+        self.assertEqual(order.close_reason, "QR verified")
+        first = order.closed_at
+        with self.assertRaises(EconomyError):
+            redeem_collection(actor_id=self.a.pk, token=token)
+        order.refresh_from_db()
+        self.assertEqual(order.closed_at, first)
+        self.assertEqual(LedgerTransaction.objects.count(), count)
+        after = treasury_summary()
+        self.assertEqual(after["outstanding"], before["outstanding"])
+        self.assertEqual(after["treasury"], before["treasury"])
+        self.assertEqual(after["pending"], 0)
+        self.assertEqual(after["available"], order.price_units)
+        self.login(self.cb)
+        self.assertEqual(self.client.get(reverse("community:market_collection_qr",
+                                                 args=[order.pk])).status_code, 404)
+
+    def test_collection_qr_invalid_expired_refunded_and_wrong_scope(self):
+        from django.core import signing
+        from pfc_core.qr_utils import generate_player_token
+        from .market_redemption import (issue_collection_token, redeem_collection,
+                                        QR_PREFIX, QR_SALT)
+        order = self.buy()
+        token = issue_collection_token(order)
+        wrong_buyer = QR_PREFIX + signing.dumps(
+            {"order": str(order.pk), "buyer": self.c.pk}, salt=QR_SALT)
+        for invalid in (token + "x", wrong_buyer, generate_player_token(self.b.pk), "",
+                        QR_PREFIX + signing.dumps([], salt=QR_SALT)):
+            with self.assertRaises(EconomyError):
+                redeem_collection(actor_id=self.a.pk, token=invalid)
+        with patch("community.market_redemption.QR_MAX_AGE_SECONDS", -1):
+            with self.assertRaises(EconomyError):
+                redeem_collection(actor_id=self.a.pk, token=token)
+        order.refresh_from_db()
+        self.assertEqual(order.status, "pending")
+        self.close(order, "refund")
+        with self.assertRaises(EconomyError):
+            redeem_collection(actor_id=self.a.pk, token=token)
+
+    def test_collection_csrf_and_manual_reason(self):
+        from .market_redemption import issue_collection_token
+        order = self.buy()
+        token = issue_collection_token(order)
+        client = Client(enforce_csrf_checks=True)
+        self.login(self.ca, client)
+        for name in ("market_collection_preview", "market_collection_confirm"):
+            self.assertEqual(client.post(reverse("community:" + name),
+                                         {"token": token}).status_code, 403)
+        self.login(self.ca)
+        url = reverse("community:order_action", args=[order.pk])
+        self.client.post(url, {"action": "deliver"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, "pending")
+        self.client.post(url, {"action": "deliver", "reason": "No phone"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, "delivered")
+        self.assertEqual(order.close_reason, "Manual: No phone")
+
     def test_manager_create_and_edit_offer_stale_stock(self):
         self.login(self.ca)
         r = self.client.post(reverse("community:offer_create"), {
@@ -269,6 +367,34 @@ class MarketTests(MarketFixture, TestCase):
 class MarketConcurrencyTests(MarketFixture, TransactionTestCase):
     def setUp(self):
         self.setup_market()
+        # TransactionTestCase flushes seeded data between tests. Each locking
+        # test must establish its own effective policy independently of order.
+        RewardPolicy.objects.get_or_create(version=1, defaults={
+            "effective_at": timezone.now() - timedelta(days=1),
+            "initial_units": 100000,
+        })
+
+    def test_collection_concurrent_replay_only_one_succeeds(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL locking test")
+        from .market_redemption import issue_collection_token, redeem_collection
+        token = issue_collection_token(self.buy())
+        barrier = Barrier(2)
+        def run(_):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                redeem_collection(actor_id=self.a.pk, token=token)
+                return "delivered"
+            except EconomyError:
+                return "rejected"
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(run, range(2)))
+        self.assertCountEqual(result, ["delivered", "rejected"])
+        self.assertEqual(MarketOrder.objects.get().status, "delivered")
+        self.assertEqual(self.treasury(), 40000)
 
     def test_last_unit_only_one_buyer(self):
         if connection.vendor != "postgresql":
@@ -283,7 +409,9 @@ class MarketConcurrencyTests(MarketFixture, TransactionTestCase):
                 purchase(buyer_id=pid, order_id=uuid.uuid4(),
                          offer_id=self.offer.pk, revision=self.offer.updated_at)
                 return "bought"
-            except EconomyError:
+            except EconomyError as exc:
+                if str(exc) != "Offer no longer available":
+                    raise
                 return "rejected"
             finally:
                 close_old_connections()
