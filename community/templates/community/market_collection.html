@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Collection QR" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:520px">
+    <a href="{% url 'community:market_orders' %}">← {% translate "My Purchases" %}</a>
+    <div class="card card-body text-center mt-3">
+        <h1 class="h5">{% translate "Collection QR" %}</h1>
+        <strong>{{ order.title_snapshot }} · {{ price|floatformat:"-3" }} CB</strong>
+        <p class="mt-2">{% translate "Show this QR only to the person delivering your order." %}</p>
+        <img src="{{ qr_image }}" class="img-fluid mx-auto" style="width:300px;max-width:100%" alt="{% translate 'Collection QR' %}">
+        <p class="small text-muted">{% blocktranslate %}Valid for {{ minutes }} minutes from generation, and for one successful delivery only.{% endblocktranslate %}</p>
+        <a class="btn btn-outline-primary" href="{% url 'community:market_collection_qr' order.pk %}">{% translate "Refresh QR" %}</a>
+        <a class="btn btn-link" href="{% url 'community:market_orders' %}">{% translate "Back to purchases" %}</a>
+    </div>
+</div>
+{% endblock %}

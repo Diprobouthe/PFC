@@ -76,7 +76,7 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
 
 
 @transaction.atomic
-def close_order(*, actor_id, order_id, action, reason=""):
+def close_order(*, actor_id, order_id, action, reason="", expected_buyer_id=None):
     require_manager(actor_id)
     order = MarketOrder.objects.select_for_update().filter(pk=order_id).first()
     if not order:
@@ -84,6 +84,11 @@ def close_order(*, actor_id, order_id, action, reason=""):
     target = {"deliver": S.DELIVERED, "refund": S.REFUNDED}.get(action)
     if not target:
         raise EconomyError("Unknown order action")
+    if expected_buyer_id is not None:
+        if action != "deliver" or order.buyer_id != expected_buyer_id:
+            raise EconomyError("Invalid collection QR")
+        if order.status != S.PENDING:
+            raise EconomyError("Order is no longer awaiting delivery")
     if order.status == target:
         return order
     if order.status != S.PENDING:

@@ -1,5 +1,6 @@
 """Mobile-friendly Market. No cash, checkout provider or conversion rates."""
 import uuid
+import json
 from datetime import datetime, time
 from decimal import Decimal
 from io import BytesIO
@@ -9,11 +10,12 @@ from django.contrib import messages
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
 from PIL import Image, ImageOps
 
@@ -23,6 +25,8 @@ from .market_services import (is_manager, require_manager, purchase, close_order
 from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
+from .market_redemption import (issue_collection_token, preview_collection,
+                                redeem_collection, QR_MAX_AGE_SECONDS)
 
 
 def credits(units):
@@ -169,6 +173,51 @@ def orders(request):
     })
 
 
+@never_cache
+@require_GET
+def collection_qr(request, order_id):
+    player = _pilot_player(request)
+    order = get_object_or_404(MarketOrder, pk=order_id, buyer=player,
+                              status=MarketOrder.Status.PENDING)
+    from pfc_core.qr_utils import render_qr_data_uri
+    return render(request, "community/market_collection.html", {
+        "order": order, "price": credits(order.price_units),
+        "qr_image": render_qr_data_uri(issue_collection_token(order)),
+        "minutes": QR_MAX_AGE_SECONDS // 60,
+    })
+
+
+@never_cache
+@csrf_protect
+@require_POST
+def collection_preview(request):
+    actor = _manager(request)
+    try:
+        payload = json.loads(request.body)
+        if not isinstance(payload, dict):
+            raise ValueError
+        order = preview_collection(actor_id=actor.pk, token=payload.get("token"))
+    except (EconomyError, ValueError, UnicodeDecodeError) as exc:
+        return JsonResponse({"ok": False, "error": str(exc) if isinstance(exc, EconomyError)
+                             else "Invalid QR request"}, status=400)
+    return JsonResponse({
+        "ok": True, "player_name": order.buyer.name,
+        "team_name": f"{order.title_snapshot} · {credits(order.price_units):f} CB",
+    })
+
+
+@csrf_protect
+@require_POST
+def collection_confirm(request):
+    actor = _manager(request)
+    try:
+        redeem_collection(actor_id=actor.pk, token=request.POST.get("token"))
+        messages.success(request, "Delivery confirmed by QR.")
+    except EconomyError as exc:
+        messages.error(request, str(exc))
+    return redirect("community:market_manage")
+
+
 @require_GET
 def manage(request):
     actor = _manager(request)
@@ -237,8 +286,13 @@ def offer_editor(request, offer_id=None):
 def order_action(request, order_id):
     player = _manager(request)
     try:
-        close_order(actor_id=player.pk, order_id=order_id, action=request.POST.get("action"),
-                    reason=request.POST.get("reason", ""))
+        action = request.POST.get("action")
+        reason = request.POST.get("reason", "").strip()
+        if action == "deliver":
+            if not reason:
+                raise EconomyError("Manual delivery reason required; use QR when possible")
+            reason = "Manual: " + reason[:192]
+        close_order(actor_id=player.pk, order_id=order_id, action=action, reason=reason)
         messages.success(request, "Order updated.")
     except EconomyError as exc:
         messages.error(request, str(exc))
