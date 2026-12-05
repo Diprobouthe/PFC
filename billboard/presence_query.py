@@ -28,8 +28,7 @@ def _friendly_evidence(now):
         game__court_complex__longitude__isnull=False,
         game__started_at__gte=OuterRef("created_at") - lifetime,
         game__started_at__lte=OuterRef("created_at") + window,
-        game__started_at__lte=now,
-    ).filter(
+    ).filter(game__started_at__lte=now).filter(
         Q(game__status="ACTIVE", game__started_at__gte=now-lifetime)
         | Q(
             game__status__in=("PENDING_VALIDATION", "COMPLETED"),
