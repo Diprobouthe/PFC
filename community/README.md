@@ -111,9 +111,16 @@ from the delegated participant. Targeted replay actions: score_helper
 
 The existing PFC rating Market is unchanged. The new Community Market is
 linked from the private wallet and is visible only to the configured pilot.
-Configure COMMUNITY_MARKET_MANAGER_IDS as comma-separated stable Player IDs,
-also in the pilot roster. Manager authorization is checked server-side on
-every offer, order and treasury action. No new identity or payment provider.
+Django Admin → Community → Market permissions is the authoritative control
+for explicitly configured players. Only active Django superusers can grant,
+change or revoke a role. Operator is signed QR delivery only; Manager retains
+all existing Market/Treasury authority. Separate grant-admin authorization
+still applies to CB grants. An explicit No Market privileges record overrides
+both legacy environment allowlists; records cannot be deleted in Admin.
+Existing environment roles remain effective only for players with no record
+and are listed on the Admin screen for migration. All roles require current
+pilot eligibility. Changes are logged by Django Admin with actor, timestamp
+and role transition. No wallet balances or ledger entries are edited.
 
 Offer manager: title, category, description, CC price, finite remaining stock,
 optional photo, optional expiry date, publish/unpublish. Photos are re-encoded
