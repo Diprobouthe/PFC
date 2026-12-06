@@ -2804,3 +2804,12 @@ msgstr "Φόρτωση"
 #: teams/templates/teams/player_profile.html
 msgid "Try again"
 msgstr "Δοκιμάστε ξανά"
+
+msgid "Not now"
+msgstr "Όχι τώρα"
+
+msgid "I'm here"
+msgstr "Είμαι εδώ"
+
+msgid "You're here!"
+msgstr "Είσαι εδώ!"

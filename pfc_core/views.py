@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.http import JsonResponse
@@ -162,6 +163,28 @@ def _get_home_live_scoreboards():
     return [scoreboard for scoreboard in scoreboards if scoreboard.is_match_active()]
 
 
+def _home_presence_prompt(request, player):
+    """Client-side proximity hint only; never a check-in or GPS request."""
+    codename = request.session.get("player_codename")
+    if not player or not codename:
+        return None
+    from billboard.presence_query import current_player_court_presence
+    if current_player_court_presence(codename.upper()).exists():
+        return None
+    courts = list(CourtComplex.objects.filter(
+        latitude__isnull=False, longitude__isnull=False,
+    ).order_by("pk").values("id", "name", "latitude", "longitude"))
+    if not courts:
+        return None
+    prefs = UserPresencePrefs.get_for_codename(codename.upper())
+    return {
+        "player_id": player.pk,
+        "radius": float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
+        "courts": courts,
+        "show_name": not bool(prefs and prefs.last_anonymous_choice),
+    }
+
+
 def home(request):
     """Render the Welcome Screen using existing profile, presence, and live-score data."""
     # Get team info if a team is logged in.
@@ -211,6 +234,7 @@ def home(request):
         'home_player_profile': home_player_profile,
         'home_player_team': home_player_team,
         'home_live_scoreboards': _get_home_live_scoreboards(),
+        'home_presence_prompt': _home_presence_prompt(request, logged_in_player),
     }
 
     return render(request, 'home.html', context)

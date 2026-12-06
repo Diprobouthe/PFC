@@ -7,6 +7,13 @@ on:
       - 'billboard/presence_query.py'
       - 'courts/views.py'
       - 'pfc_core/smart_router.py'
+      - 'pfc_core/views.py'
+      - 'pfc_core/tests/test_home_weather.py'
+      - 'templates/home.html'
+      - 'templates/partials/home_presence_prompt.html'
+      - 'static/js/home_presence_prompt.js'
+      - 'locale/el/LC_MESSAGES/django.po'
+      - 'locale/el/LC_MESSAGES/django.mo'
       - '.github/workflows/friendly-presence-lifecycle-regression.yml'
   workflow_dispatch:
 
@@ -54,4 +61,7 @@ jobs:
             friendly_games.tests.test_expiration_and_cancel \
             pfc_core.test_smart_identity_presence \
             pfc_core.test_smart_router_no_global_expiration \
+            pfc_core.tests.test_home_weather \
             --verbosity 2
+      - name: Home proximity script syntax
+        run: node --check static/js/home_presence_prompt.js
