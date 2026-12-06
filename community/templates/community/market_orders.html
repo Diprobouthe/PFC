@@ -10,6 +10,7 @@
     <article class="card mb-2"><div class="card-body">
         <div class="d-flex justify-content-between gap-2"><strong>{{ row.order.title_snapshot }}</strong><span>{{ row.price|floatformat:"-3" }} CB</span></div>
         <div class="small text-muted">{{ row.order.created_at|date:"d/m/Y H:i" }} · {{ row.order.get_status_display }}</div>
+        {% if row.order.sponsor_name_snapshot %}<div class="small">{% translate "Sponsor" %}: {{ row.order.sponsor_name_snapshot }}</div>{% endif %}
         <p class="mt-2 mb-0" style="white-space:pre-wrap">{{ row.order.description_snapshot }}</p>
         {% if row.order.close_reason %}<div class="small mt-2">{{ row.order.close_reason }}</div>{% endif %}
         <small class="text-muted">{{ row.order.pk }}</small>

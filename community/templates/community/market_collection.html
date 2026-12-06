@@ -7,6 +7,7 @@
     <div class="card card-body text-center mt-3">
         <h1 class="h5">{% translate "Collection QR" %}</h1>
         <strong>{{ order.title_snapshot }} · {{ price|floatformat:"-3" }} CB</strong>
+        {% if order.sponsor_name_snapshot %}<div>{% translate "Sponsor" %}: {{ order.sponsor_name_snapshot }}</div>{% endif %}
         <p class="mt-2">{% translate "Show this QR only to the person delivering your order." %}</p>
         <img src="{{ qr_image }}" class="img-fluid mx-auto" style="width:300px;max-width:100%" alt="{% translate 'Collection QR' %}">
         <p class="small text-muted">{% blocktranslate %}Valid for {{ minutes }} minutes from generation, and for one successful delivery only.{% endblocktranslate %}</p>

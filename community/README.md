@@ -167,3 +167,21 @@ and does not create an issuer or ledger transaction. The Treasury summary
 includes Sponsor balances for future accounting. Later, separately approved
 sponsorship services must define authorization, transaction rules and lift
 the posting guard only when appropriate.
+
+
+## Sponsor Market / partner desk (package 2)
+Assign an optional active Sponsor in Market Add Offer. After any purchase the
+sponsor association is fixed through the offer editor. Each order records its
+sponsor ID and name at purchase. Ordinary offers continue unchanged. Inactive
+sponsors are hidden from new purchases; managers can resolve pending orders.
+A superuser sets an eight-digit random PIN on the Sponsor admin form. Its
+unique UUID link remains stable when the hashed PIN changes. Five failed
+attempts lock PIN login for 15 minutes; existing authorized sessions expire
+after 12 hours and are invalidated by rotation, revocation or admin
+deactivation/reactivation. Shared shop credentials identify the sponsor,
+not individual employees. There is no Player login, wallet access or general
+Market permission. The same signed five-minute collection QR and shared
+scanner are reused; preview and atomic delivery require the matching sponsor
+snapshot and a current credential version. The order records the sponsor
+that delivered it. Purchase and refund accounting is unchanged; no sponsor
+issuance, transfer or burn is introduced. Use HTTPS for the partner link.

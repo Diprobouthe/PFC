@@ -1,9 +1,11 @@
 {% load i18n %}
-    <form id="marketCollectionForm" method="post" action="{% url 'community:market_collection_confirm' %}" hidden>
+{% url 'community:market_collection_confirm' as default_confirm_url %}
+{% url 'community:market_collection_preview' as default_preview_url %}
+    <form id="marketCollectionForm" method="post" action="{{ confirm_url|default:default_confirm_url }}" hidden>
         {% csrf_token %}<input type="hidden" name="token">
     </form>
 <script>
-window.QR_RESOLVE_URL = "{% url 'community:market_collection_preview' %}";
+window.QR_RESOLVE_URL = "{{ preview_url|default:default_preview_url|escapejs }}";
 document.addEventListener("qrMarketResolved", function(event) {
     var form = document.getElementById("marketCollectionForm");
     if (!event.detail || !event.detail.redemption_token || form.dataset.submitting) return;

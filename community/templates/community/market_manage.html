@@ -24,6 +24,7 @@
     {% for row in offers %}
     <a class="card text-decoration-none text-reset mb-2" href="{% url 'community:offer_edit' row.offer.pk %}"><div class="card-body">
         <strong>{{ row.offer.title }}</strong> · {{ row.price|floatformat:"-3" }} CB
+        {% if row.offer.sponsor %}<div class="small">{% translate "Sponsor" %}: {{ row.offer.sponsor.name }}</div>{% endif %}
         <div class="small text-muted">{{ row.offer.available_quantity }} {% translate "remaining" %} · {% if row.offer.is_active %}{% translate "Published" %}{% else %}{% translate "Unpublished" %}{% endif %}</div>
     </div></a>
     {% empty %}<p class="text-muted">{% translate "No offers yet." %}</p>{% endfor %}
@@ -35,6 +36,7 @@
     <article class="card mb-2"><div class="card-body">
         <strong>{{ row.order.title_snapshot }}</strong> · {{ row.price|floatformat:"-3" }} CB
         <div>{{ row.order.buyer.name }} · {{ row.order.created_at|date:"d/m/Y H:i" }}</div>
+        {% if row.order.sponsor_name_snapshot %}<div class="small">{% translate "Sponsor" %}: {{ row.order.sponsor_name_snapshot }}</div>{% endif %}
         <small class="text-muted">{{ row.order.pk }}</small>
         <details class="mt-2"><summary>{% translate "Manual delivery (without QR)" %}</summary>
             <form method="post" action="{% url 'community:order_action' row.order.pk %}" class="mt-2">
@@ -53,7 +55,7 @@
     </div></article>
     {% empty %}<p class="text-muted">{% translate "No pending purchases." %}</p>{% endfor %}
     <details class="card mt-3"><summary class="card-header">{% translate "Recent closed purchases" %}</summary><div class="card-body">
-        {% for row in closed %}<div class="border-bottom py-2"><strong>{{ row.order.title_snapshot }}</strong> · {{ row.order.buyer.name }} · {{ row.price|floatformat:"-3" }} CB<br><small>{{ row.order.get_status_display }} · {{ row.order.closed_at|date:"d/m/Y H:i" }} · {{ row.order.closed_by.name }} {{ row.order.close_reason }}</small></div>
+        {% for row in closed %}<div class="border-bottom py-2"><strong>{{ row.order.title_snapshot }}</strong> · {{ row.order.buyer.name }} · {{ row.price|floatformat:"-3" }} CB<br><small>{{ row.order.get_status_display }} · {{ row.order.closed_at|date:"d/m/Y H:i" }} · {% if row.order.closed_by_sponsor %}{{ row.order.closed_by_sponsor.name }} (Partner QR){% else %}{{ row.order.closed_by.name }}{% endif %} {{ row.order.close_reason }}</small></div>
         {% empty %}<p>{% translate "No closed purchases." %}</p>{% endfor %}
     </div></details>
     <details class="card mt-3"><summary class="card-header">{% translate "Retire CB (Burn)" %}</summary><div class="card-body">

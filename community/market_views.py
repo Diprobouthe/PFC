@@ -22,7 +22,7 @@ from PIL import Image, ImageOps
 from .integration import pilot_config, private_wallet_summary
 from .market_services import (is_manager, require_manager, purchase, close_order,
                               burn_credits, treasury_summary, can_confirm_delivery)
-from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry
+from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry, Sponsor
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
 from .market_redemption import (issue_collection_token, preview_collection,
@@ -66,6 +66,8 @@ class StyledForm(forms.Form):
 class OfferForm(StyledForm):
     revision = forms.CharField(required=False, widget=forms.HiddenInput)
     old_quantity = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    sponsor = forms.ModelChoiceField(queryset=Sponsor.objects.none(), required=False,
+                                     label="Sponsor (optional)")
     title = forms.CharField(max_length=100)
     category = forms.ChoiceField(choices=MarketOffer.Category.choices)
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
@@ -77,6 +79,16 @@ class OfferForm(StyledForm):
     image = forms.ImageField(required=False, label="Optional photo")
     remove_image = forms.BooleanField(required=False)
     is_active = forms.BooleanField(required=False, initial=True, label="Published")
+
+    def __init__(self, *args, offer=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        qs = Sponsor.objects.filter(is_active=True)
+        if offer and offer.sponsor_id:
+            qs = Sponsor.objects.filter(Q(is_active=True) | Q(pk=offer.sponsor_id))
+        self.fields["sponsor"].queryset = qs
+        if offer and offer.orders.exists():
+            self.fields["sponsor"].disabled = True
+            self.fields["sponsor"].help_text = "Sponsor is fixed after the first purchase."
 
     def clean_image(self):
         image = self.cleaned_data.get("image")
@@ -143,7 +155,8 @@ def market(request):
     player = _pilot_player(request)
     now = timezone.now()
     offers = MarketOffer.objects.filter(is_active=True, available_quantity__gt=0).filter(
-        Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        Q(expires_at__isnull=True) | Q(expires_at__gt=now)).filter(
+        Q(sponsor__isnull=True) | Q(sponsor__is_active=True)).select_related("sponsor")
     category = request.GET.get("category", "")
     if category in MarketOffer.Category.values:
         offers = offers.filter(category=category)
@@ -242,10 +255,10 @@ def manage(request):
     burns = [{"burn": row, "amount": credits(row.units)} for row in
              TreasuryBurn.objects.select_related("actor").all().order_by("-created_at")[:20]]
     return render(request, "community/market_manage.html", {
-        "offers": offer_rows(MarketOffer.objects.all()),
+        "offers": offer_rows(MarketOffer.objects.select_related("sponsor")),
         "pending": order_rows(MarketOrder.objects.filter(status=MarketOrder.Status.PENDING).select_related("buyer")),
         "closed": order_rows(MarketOrder.objects.exclude(status=MarketOrder.Status.PENDING)
-                             .select_related("buyer", "closed_by")[:100]),
+                             .select_related("buyer", "closed_by", "closed_by_sponsor")[:100]),
         "totals": totals, "can_grant": can_grant(actor.pk), "burns": burns, "burn_form": BurnForm(initial={"burn_id": uuid.uuid4()}),
     })
 
@@ -258,13 +271,13 @@ def offer_editor(request, offer_id=None):
     zone = pilot_config()[2]
     initial = {}
     if offer:
-        initial = {"title": offer.title, "category": offer.category, "description": offer.description,
+        initial = {"sponsor": offer.sponsor_id, "title": offer.title, "category": offer.category, "description": offer.description,
                    "price": credits(offer.price_units), "quantity": offer.available_quantity,
                    "is_active": offer.is_active, "revision": offer.updated_at.isoformat(),
                    "old_quantity": offer.available_quantity,
                    "expiry": offer.expires_at.astimezone(zone).date() if offer.expires_at else None}
     form = OfferForm(request.POST if request.method == "POST" else None, request.FILES or None,
-                     initial=initial)
+                     initial=initial, offer=offer)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
@@ -277,6 +290,13 @@ def offer_editor(request, offer_id=None):
                         raise EconomyError("Offer or stock changed. Reload before editing.")
                 else:
                     offer = MarketOffer(created_by=player)
+                sponsor = data["sponsor"]
+                sponsor_id = sponsor.pk if sponsor else None
+                if offer_id and offer.sponsor_id != sponsor_id and offer.orders.exists():
+                    raise EconomyError("Sponsor cannot change after the first purchase.")
+                if sponsor and not sponsor.is_active and data["is_active"]:
+                    raise EconomyError("An inactive Sponsor cannot publish an offer.")
+                offer.sponsor = sponsor
                 offer.title = data["title"]
                 offer.description = data["description"]
                 offer.category = data["category"]
