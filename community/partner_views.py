@@ -1,5 +1,6 @@
-"""Dedicated no-account, no-wallet partner redemption desk."""
+"""Dedicated PIN-scoped partner redemption desk and read-only wallet."""
 import json
+from decimal import Decimal
 from django.contrib import messages
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,10 +10,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.debug import sensitive_post_parameters
 from django.urls import reverse
 from django.utils.translation import gettext as _
-from .models import SponsorAccess
+from .models import LedgerEntry, MarketOrder, SponsorAccess, Wallet
 from .partner_access import authenticate_partner, grant_session, session_matches, SESSION_KEY
 from .market_redemption import preview_partner_collection, redeem_partner_collection
-from .services import EconomyError, require_enabled
+from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 
 
 def _access(link_id):
@@ -26,12 +27,31 @@ def _access(link_id):
 
 def _render(request, access, error=""):
     allowed = session_matches(request.session, access)
-    response = render(request, "community/partner_desk.html", {
+    context = {
         "sponsor": access.sponsor, "link_id": access.link_id,
         "authorized": allowed, "error": error, "enabled": bool(access.pin_hash),
         "preview_url": reverse("community:partner_preview", args=[access.link_id]),
         "confirm_url": reverse("community:partner_confirm", args=[access.link_id]),
-    })
+    }
+    if allowed:
+        wallet = Wallet.objects.filter(sponsor_id=access.sponsor_id, kind=Wallet.Kind.SPONSOR).first()
+        context["wallet_balance"] = Decimal(wallet.balance_units if wallet else 0) / UNITS_PER_CREDIT
+        context["recent_credits"] = []
+        if wallet:
+            entries = list(LedgerEntry.objects.filter(
+                wallet=wallet, delta_units__gt=0, transaction__reason="sponsor_delivery",
+                transaction__source_type="market_order",
+            ).select_related("transaction").order_by("-transaction__created_at", "-pk")[:10])
+            titles = {str(order.pk): order.title_snapshot for order in MarketOrder.objects.filter(
+                sponsor_id=access.sponsor_id, status=MarketOrder.Status.DELIVERED,
+                pk__in=[entry.transaction.source_id for entry in entries],
+            )}
+            context["recent_credits"] = [{
+                "title": titles.get(entry.transaction.source_id, _("Confirmed delivery")),
+                "amount": Decimal(entry.delta_units) / UNITS_PER_CREDIT,
+                "created_at": entry.transaction.created_at,
+            } for entry in entries]
+    response = render(request, "community/partner_desk.html", context)
     response["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
