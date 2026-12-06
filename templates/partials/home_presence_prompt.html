@@ -1,0 +1,27 @@
+{% load static i18n %}
+<section id="homePresencePrompt" hidden aria-labelledby="homePresenceQuestion"
+         data-url="{% url 'billboard:api_im_here' %}"
+         data-success="{% translate "You're here!" %}"
+         data-error="{% translate "PFC obtained your location, but the check-in request could not be completed. Check your connection and try again." %}"
+         data-location-error="{% translate "Your location could not be determined. Please try again." %}">
+    {% csrf_token %}
+    <div style="font-weight:700;font-size:1.04rem;" id="homePresenceQuestion">{% translate "Have you arrived at the courts?" %}</div>
+    <div id="homePresenceCourts" style="display:grid;gap:6px;margin:9px 0;"></div>
+    <label id="homePresenceNameLabel" style="display:flex;align-items:center;gap:6px;font-size:.85rem;">
+        <input type="checkbox" id="homePresenceName" {% if home_presence_prompt.show_name %}checked{% endif %}>
+        {% translate "Show my name" %}
+    </label>
+    <div id="homePresenceActions" style="display:flex;gap:8px;margin-top:8px;">
+        <button type="button" class="home-coming-btn" id="homePresenceConfirm" style="margin:0;flex:1;">{% translate "I'm here" %}</button>
+        <button type="button" id="homePresenceDismiss" style="border:1px solid #a8d5b5;border-radius:8px;background:transparent;color:inherit;padding:8px 12px;">{% translate "Not now" %}</button>
+    </div>
+    <div id="homePresenceFeedback" role="status" style="font-size:.85rem;margin-top:5px;"></div>
+</section>
+<style>
+#homePresencePrompt { border:1px solid #a8d5b5;border-radius:14px;padding:12px;margin-bottom:12px;background:#edf8ef;color:#183d29; }
+#homePresencePrompt[hidden] { display:none!important; }
+#homePresenceCourts label { display:flex;gap:7px;align-items:center;font-weight:600; }
+#homePresenceConfirm:disabled { opacity:.6; }
+</style>
+{{ home_presence_prompt|json_script:"homePresenceConfig" }}
+<script defer src="{% static 'js/home_presence_prompt.js' %}?v=1"></script>

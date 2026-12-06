@@ -102,3 +102,35 @@ class HomeWeatherTests(TestCase):
         with override("el"):
             from django.utils.translation import gettext
             self.assertEqual(gettext("I'm Coming / I'm Here"), "Έρχομαι / Είμαι εδώ")
+
+
+    def test_home_prompt_only_for_signed_in_player_without_current_presence(self):
+        from billboard.models import BillboardEntry
+        from billboard.presence_prefs import UserPresencePrefs
+        from courts.models import CourtComplex
+        from friendly_games.models import PlayerCodename
+        from teams.models import Player, Team
+
+        court = CourtComplex.objects.create(name="Lab Complex", description="",
+            latitude="37.992000", longitude="23.734000")
+        virtual = CourtComplex.objects.create(name="Virtual", description="")
+        player = Player.objects.create(name="Home player", team=Team.objects.create(name="Home team"))
+        code = PlayerCodename.objects.create(player=player, codename="HOME01")
+        self.assertNotContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')
+        session = self.client.session
+        session["player_codename"] = code.codename
+        session["session_active"] = True
+        session.save()
+        UserPresencePrefs.objects.create(codename=code.codename, last_anonymous_choice=True)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, 'id="homePresencePrompt"')
+        config = response.context["home_presence_prompt"]
+        self.assertIn(court.pk, [c["id"] for c in config["courts"]])
+        self.assertNotIn(virtual.pk, [c["id"] for c in config["courts"]])
+        self.assertFalse(config["show_name"])
+        self.assertFalse(BillboardEntry.objects.exists())
+        entry = BillboardEntry.objects.create(codename=code.codename,
+            court_complex=court, action_type="AT_COURTS")
+        self.assertNotContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')
+        BillboardEntry.objects.filter(pk=entry.pk).update(is_active=False)
+        self.assertContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')

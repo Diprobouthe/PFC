@@ -470,6 +470,10 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
         </section>
     </div>
 
+    {% if home_presence_prompt %}
+    {% include 'partials/home_presence_prompt.html' %}
+    {% endif %}
+
     <!-- Existing QR scan action: scans another player's card, not this user's QR. -->
     {% if request.session.player_codename %}
     <button type="button" id="homeQrActionBtn" class="home-qr-panel">
