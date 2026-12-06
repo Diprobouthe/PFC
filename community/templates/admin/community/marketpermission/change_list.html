@@ -1,0 +1,18 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+<div class="module" style="padding: 12px; margin-bottom: 16px;">
+  <p><strong>Operator:</strong> signed QR delivery only, never their own order.</p>
+  <p><strong>Manager:</strong> full Market and Treasury authority, including offers, refunds, burns and Treasury-funded tasks. CB grants still require the separate grant-admin authorization.</p>
+  <p>To revoke access, choose <strong>No Market privileges</strong> and save. Changes apply immediately; no deployment is required. Player eligibility is still required.</p>
+  {% if legacy_market_permissions %}
+    <h2>Existing permissions from server configuration</h2>
+    <p>These players retain their existing access until you create an explicit permission record. A saved record (including No Market privileges) overrides the server configuration.</p>
+    <ul>
+      {% for row in legacy_market_permissions %}
+        <li>{{ row.name }} — {{ row.role }} — <a href="{{ row.url }}">Set permission</a></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{{ block.super }}
+{% endblock %}

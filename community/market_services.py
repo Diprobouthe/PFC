@@ -4,7 +4,6 @@ Lock order: offer -> issuer for purchases; order -> offer -> issuer for refunds.
 All treasury writers serialize through the same issuer lock. Pending orders are
 refund liabilities, unavailable for funding tasks or burning.
 """
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -14,17 +13,13 @@ from .services import (EconomyError, EventConflict, InsufficientFunds, _amount,
                        _lock_issuer, _post, award_reward, player_wallet,
                        treasury_wallet)
 from .task_services import require_pilot
+from .market_permissions import Role, effective_role
 
 S = MarketOrder.Status
 
 
 def is_manager(player_id):
-    try:
-        roster = {int(x.strip()) for x in settings.COMMUNITY_MARKET_MANAGER_IDS.split(",") if x.strip()}
-        require_pilot(player_id)
-        return player_id in roster
-    except (AttributeError, TypeError, ValueError, EconomyError):
-        return False
+    return effective_role(player_id) == Role.MANAGER
 
 
 def require_manager(player_id):
@@ -34,15 +29,7 @@ def require_manager(player_id):
 
 def can_confirm_delivery(player_id):
     """Managers or explicitly authorized QR-only Market operators."""
-    if is_manager(player_id):
-        return True
-    try:
-        roster = {int(x.strip()) for x in
-                  settings.COMMUNITY_MARKET_OPERATOR_IDS.split(",") if x.strip()}
-        require_pilot(player_id)
-        return player_id in roster
-    except (AttributeError, TypeError, ValueError, EconomyError):
-        return False
+    return effective_role(player_id) in (Role.MANAGER, Role.OPERATOR)
 
 
 def require_delivery_permission(player_id):

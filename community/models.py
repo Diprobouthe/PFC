@@ -1,6 +1,7 @@
 """Internal, non-redeemable Community Credits (1 CC = 1000 units)."""
 import uuid
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -299,3 +300,37 @@ class CoachReportPurchase(models.Model):
                                     name="community_one_pending_coach"),
             models.CheckConstraint(condition=Q(units__gt=0), name="community_coach_positive_fee"),
         ]
+
+
+class MarketPermission(models.Model):
+    """Explicit administrative override of the legacy environment role.
+
+    NONE is a durable revocation, not a missing record.
+    """
+    class Role(models.TextChoices):
+        NONE = "none", "No Market privileges"
+        OPERATOR = "operator", "Operator — QR deliveries only"
+        MANAGER = "manager", "Manager — full Market and Treasury authority"
+
+    player = models.OneToOneField(
+        "teams.Player", on_delete=models.PROTECT, related_name="market_permission",
+    )
+    role = models.CharField(max_length=8, choices=Role.choices, default=Role.NONE)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", editable=False,
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Market permission"
+        verbose_name_plural = "Market permissions"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(role__in=["none", "operator", "manager"]),
+                name="community_market_valid_role",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.player} — {self.get_role_display()}"
