@@ -42,12 +42,13 @@ def _render(request, access, error=""):
                 wallet=wallet, delta_units__gt=0, transaction__reason="sponsor_delivery",
                 transaction__source_type="market_order",
             ).select_related("transaction").order_by("-transaction__created_at", "-pk")[:10])
-            titles = {str(order.pk): order.title_snapshot for order in MarketOrder.objects.filter(
+            orders = {str(pk): (title, buyer_name) for pk, title, buyer_name in MarketOrder.objects.filter(
                 sponsor_id=access.sponsor_id, status=MarketOrder.Status.DELIVERED,
                 pk__in=[entry.transaction.source_id for entry in entries],
-            )}
+            ).values_list("pk", "title_snapshot", "buyer__name")}
             context["recent_credits"] = [{
-                "title": titles.get(entry.transaction.source_id, _("Confirmed delivery")),
+                "title": orders.get(entry.transaction.source_id, (_("Confirmed delivery"), ""))[0],
+                "buyer_name": orders.get(entry.transaction.source_id, ("", ""))[1],
                 "amount": Decimal(entry.delta_units) / UNITS_PER_CREDIT,
                 "created_at": entry.transaction.created_at,
             } for entry in entries]

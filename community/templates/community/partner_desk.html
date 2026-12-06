@@ -33,7 +33,7 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 <section class="history">
 <h2>{% translate "Recent delivery credits" %}</h2>
 {% for credit in recent_credits %}
-<div class="credit"><div>{{ credit.title }}<small>{{ credit.created_at|date:"SHORT_DATETIME_FORMAT" }}</small></div><strong>+{{ credit.amount|floatformat:"-3" }}</strong></div>
+<div class="credit"><div>{{ credit.title }}{% if credit.buyer_name %}<small class="recipient">{% translate "Recipient" %}: {{ credit.buyer_name }}</small>{% endif %}<small>{{ credit.created_at|date:"SHORT_DATETIME_FORMAT" }}</small></div><strong>+{{ credit.amount|floatformat:"-3" }}</strong></div>
 {% empty %}<p>{% translate "No delivery credits yet." %}</p>{% endfor %}
 </section>
 <form method="post">{% csrf_token %}<button class="logout" name="action" value="logout">{% translate "Log out" %}</button></form>
