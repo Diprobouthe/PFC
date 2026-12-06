@@ -150,3 +150,31 @@ class PartnerTests(MarketFixture, TestCase):
         client = Client(enforce_csrf_checks=True)
         self.assertEqual(self.login_partner(client=client).status_code, 403)
         self.assertEqual(self.confirm(client=client).status_code, 403)
+
+
+    def test_manager_offer_editor_binds_sponsor_and_cannot_reassign_purchased_offer(self):
+        session = self.client.session
+        session["player_codename"] = self.ca
+        session.save()
+        create = reverse("community:offer_create")
+        response = self.client.post(create, {"title": "Partner gift", "category": "product",
+            "description": "One unit", "price": "15", "quantity": "10", "is_active": "on",
+            "sponsor": self.other.pk})
+        self.assertEqual(response.status_code, 302)
+        from .models import MarketOffer
+        offer = MarketOffer.objects.get(title="Partner gift")
+        self.assertEqual(offer.sponsor_id, self.other.pk)
+        self.offer.refresh_from_db()
+        edit = reverse("community:offer_edit", args=[self.offer.pk])
+        response = self.client.post(edit, {
+            "title": self.offer.title, "description": self.offer.description,
+            "category": self.offer.category, "price": "40",
+            "quantity": self.offer.available_quantity, "is_active": "on",
+            "revision": self.offer.updated_at.isoformat(),
+            "old_quantity": self.offer.available_quantity, "sponsor": self.other.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.sponsor_id, self.sponsor.pk)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.sponsor_id, self.sponsor.pk)

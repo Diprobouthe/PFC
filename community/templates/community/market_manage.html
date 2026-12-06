@@ -55,7 +55,7 @@
     </div></article>
     {% empty %}<p class="text-muted">{% translate "No pending purchases." %}</p>{% endfor %}
     <details class="card mt-3"><summary class="card-header">{% translate "Recent closed purchases" %}</summary><div class="card-body">
-        {% for row in closed %}<div class="border-bottom py-2"><strong>{{ row.order.title_snapshot }}</strong> · {{ row.order.buyer.name }} · {{ row.price|floatformat:"-3" }} CB<br><small>{{ row.order.get_status_display }} · {{ row.order.closed_at|date:"d/m/Y H:i" }} · {{ row.order.closed_by.name }} {{ row.order.close_reason }}</small></div>
+        {% for row in closed %}<div class="border-bottom py-2"><strong>{{ row.order.title_snapshot }}</strong> · {{ row.order.buyer.name }} · {{ row.price|floatformat:"-3" }} CB<br><small>{{ row.order.get_status_display }} · {{ row.order.closed_at|date:"d/m/Y H:i" }} · {% if row.order.closed_by_sponsor %}{{ row.order.closed_by_sponsor.name }} (Partner QR){% else %}{{ row.order.closed_by.name }}{% endif %} {{ row.order.close_reason }}</small></div>
         {% empty %}<p>{% translate "No closed purchases." %}</p>{% endfor %}
     </div></details>
     <details class="card mt-3"><summary class="card-header">{% translate "Retire CB (Burn)" %}</summary><div class="card-body">
