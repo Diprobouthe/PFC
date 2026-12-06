@@ -160,6 +160,7 @@ def treasury_summary():
     pending = pending_liability_units()
     return {"outstanding": -totals.get(Wallet.Kind.ISSUER, 0),
             "players": totals.get(Wallet.Kind.PLAYER, 0),
+            "sponsors": totals.get(Wallet.Kind.SPONSOR, 0),
             "escrow": totals.get(Wallet.Kind.ESCROW, 0),
             "treasury": treasury, "pending": pending,
             "available": treasury-pending}
