@@ -32,7 +32,7 @@ def _render(request, access, error=""):
         "preview_url": reverse("community:partner_preview", args=[access.link_id]),
         "confirm_url": reverse("community:partner_confirm", args=[access.link_id]),
     })
-    response["Referrer-Policy"] = "no-referrer"
+    response["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
 

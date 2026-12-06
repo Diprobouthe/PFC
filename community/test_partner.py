@@ -181,3 +181,19 @@ class PartnerTests(MarketFixture, TestCase):
         self.assertEqual(self.offer.sponsor_id, self.sponsor.pk)
         self.order.refresh_from_db()
         self.assertEqual(self.order.sponsor_id, self.sponsor.pk)
+
+
+    def test_partner_browser_csrf_same_origin_login(self):
+        client = Client(enforce_csrf_checks=True)
+        page = client.get(self.url(), secure=True)
+        self.assertEqual(page["Referrer-Policy"], "strict-origin-when-cross-origin")
+        self.assertContains(page, 'name="referrer" content="strict-origin-when-cross-origin"')
+        token = client.cookies["csrftoken"].value
+        response = client.post(self.url(), {"action": "login", "pin": "82197463",
+            "csrfmiddlewaretoken": token}, secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(client.post(self.url("partner_preview"), json.dumps({"token": self.token}),
+            content_type="application/json", secure=True, HTTP_ORIGIN="https://testserver",
+            HTTP_X_CSRFTOKEN=token).status_code, 200)
+        self.assertEqual(client.post(self.url(), {"action": "login", "pin": "82197463",
+            "csrfmiddlewaretoken": token}, secure=True, HTTP_ORIGIN="null").status_code, 403)
