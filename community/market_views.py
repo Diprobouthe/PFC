@@ -73,6 +73,9 @@ class OfferForm(StyledForm):
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
     price = forms.DecimalField(label="Price (CB)", min_value=Decimal("0.001"),
                                max_digits=12, decimal_places=3)
+    sponsor_credit = forms.DecimalField(label="Sponsor credit per delivered unit (CB)",
+        required=False, min_value=Decimal("0"), max_digits=12, decimal_places=3,
+        help_text="Credited only on confirmed delivery, not purchase. Leave blank for zero. Changes apply to future purchases only.")
     quantity = forms.IntegerField(label="Available quantity", min_value=0, max_value=100000)
     expiry = forms.DateField(required=False, label="Last available day",
                             widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
@@ -89,6 +92,12 @@ class OfferForm(StyledForm):
         if offer and offer.orders.exists():
             self.fields["sponsor"].disabled = True
             self.fields["sponsor"].help_text = "Sponsor is fixed after the first purchase."
+
+    def clean(self):
+        data = super().clean()
+        if data.get("sponsor_credit") and not data.get("sponsor"):
+            self.add_error("sponsor_credit", "Choose a Sponsor before setting a credit.")
+        return data
 
     def clean_image(self):
         image = self.cleaned_data.get("image")
@@ -127,12 +136,15 @@ class BurnForm(StyledForm):
 
 def offer_rows(qs):
     return [{"offer": offer, "price": credits(offer.price_units),
+             "sponsor_credit": credits(offer.sponsor_credit_units),
+             "remaining_sponsor_credit": credits(offer.sponsor_credit_units * offer.available_quantity),
              "revision": offer.updated_at.isoformat(), "order_id": uuid.uuid4()}
             for offer in qs]
 
 
 def order_rows(qs):
-    return [{"order": order, "price": credits(order.price_units)} for order in qs]
+    return [{"order": order, "price": credits(order.price_units),
+             "sponsor_credit": credits(order.sponsor_credit_units)} for order in qs]
 
 
 @require_GET
@@ -273,6 +285,7 @@ def offer_editor(request, offer_id=None):
     if offer:
         initial = {"sponsor": offer.sponsor_id, "title": offer.title, "category": offer.category, "description": offer.description,
                    "price": credits(offer.price_units), "quantity": offer.available_quantity,
+                   "sponsor_credit": credits(offer.sponsor_credit_units),
                    "is_active": offer.is_active, "revision": offer.updated_at.isoformat(),
                    "old_quantity": offer.available_quantity,
                    "expiry": offer.expires_at.astimezone(zone).date() if offer.expires_at else None}
@@ -297,6 +310,7 @@ def offer_editor(request, offer_id=None):
                 if sponsor and not sponsor.is_active and data["is_active"]:
                     raise EconomyError("An inactive Sponsor cannot publish an offer.")
                 offer.sponsor = sponsor
+                offer.sponsor_credit_units = int((data["sponsor_credit"] or 0) * UNITS_PER_CREDIT)
                 offer.title = data["title"]
                 offer.description = data["description"]
                 offer.category = data["category"]

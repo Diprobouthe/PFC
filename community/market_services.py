@@ -11,7 +11,7 @@ from django.utils import timezone
 from .models import LedgerTransaction, MarketOffer, MarketOrder, TreasuryBurn, Wallet
 from .services import (EconomyError, EventConflict, InsufficientFunds, _amount,
                        _lock_issuer, _post, award_reward, player_wallet,
-                       treasury_wallet)
+                       treasury_wallet, sponsor_wallet)
 from .task_services import require_pilot
 from .market_permissions import Role, effective_role
 
@@ -79,7 +79,8 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
         id=order_id, buyer_id=buyer_id, offer=offer, title_snapshot=offer.title,
         description_snapshot=offer.description, price_units=units, offer_revision=revision,
         sponsor_id=offer.sponsor_id,
-        sponsor_name_snapshot=offer.sponsor.name if offer.sponsor_id else "")
+        sponsor_name_snapshot=offer.sponsor.name if offer.sponsor_id else "",
+        sponsor_credit_units=offer.sponsor_credit_units)
     _post(event_key=f"market:{order.pk}:purchase", kind=LedgerTransaction.Kind.TRANSFER,
           reason="market_purchase", source_type="market_order", source_id=order.pk,
           changes=[(player_wallet(buyer_id), -units), (treasury_wallet(), units)])
@@ -123,7 +124,9 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
         if not reason.strip():
             raise EconomyError("Refund reason required")
         offer = MarketOffer.objects.select_for_update().get(pk=order.offer_id)
-    _lock_issuer()
+    if action == "deliver" and order.sponsor_credit_units and expected_buyer_id is None and not reason.strip():
+        raise EconomyError("Manual sponsored delivery requires a reason")
+    issuer = _lock_issuer()
     if action == "refund":
         _post(event_key=f"market:{order.pk}:refund", kind=LedgerTransaction.Kind.REFUND,
               reason="market_refund", source_type="market_order", source_id=order.pk,
@@ -137,6 +140,12 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
     order.closed_at = timezone.now()
     order.close_reason = reason[:200]
     order.save(update_fields=["status", "closed_by", "closed_by_sponsor", "closed_at", "close_reason"])
+    if target == S.DELIVERED and order.sponsor_credit_units:
+        units = _amount(order.sponsor_credit_units)
+        _post(event_key=f"market:{order.pk}:sponsor_credit",
+              kind=LedgerTransaction.Kind.MINT, reason="sponsor_delivery",
+              source_type="market_order", source_id=order.pk,
+              changes=[(issuer, -units), (sponsor_wallet(order.sponsor_id), units)])
     return order
 
 
