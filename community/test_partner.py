@@ -50,7 +50,10 @@ class PartnerTests(MarketFixture, TestCase):
         self.assertEqual(self.login_partner().status_code, 302)
         page = self.client.get(self.url())
         self.assertContains(page, 'id="qrScanModal"')
-        self.assertContains(page, self.url("partner_preview"))
+        from django.utils.html import escapejs
+        self.assertContains(page, 'window.QR_RESOLVE_URL = "' +
+                            str(escapejs(self.url("partner_preview"))) + '";')
+        self.assertContains(page, self.url("partner_confirm"))
         self.assertNotContains(page, "Community Treasury")
         self.assertEqual(self.preview().json()["player_name"], self.order.title_snapshot)
         self.assertNotIn(self.order.buyer.name, str(self.preview().json()))
