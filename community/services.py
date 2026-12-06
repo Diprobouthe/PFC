@@ -63,13 +63,32 @@ def _wallet(key, kind, player_id=None):
     wallet, _ = Wallet.objects.get_or_create(
         key=key, defaults={"kind": kind, "player_id": player_id},
     )
-    if wallet.kind != kind or wallet.player_id != player_id:
+    if wallet.kind != kind or wallet.player_id != player_id or wallet.sponsor_id is not None:
         raise EconomyError("Wallet identity mismatch")
     return wallet
 
 
 def player_wallet(player_id):
     return _wallet(f"player:{player_id}", Wallet.Kind.PLAYER, player_id)
+
+
+def sponsor_wallet(sponsor_id):
+    """Provision or retrieve a zero-opening-balance Sponsor wallet.
+
+    Provisioning is identity setup, not an economic event, and is allowed
+    while the economy is disabled. Posting to these wallets is disabled
+    until a separate sponsorship transaction workflow is introduced.
+    """
+    if sponsor_id is None:
+        raise EconomyError("Sponsor identity required")
+    wallet, _ = Wallet.objects.get_or_create(
+        key=f"sponsor:{sponsor_id}",
+        defaults={"kind": Wallet.Kind.SPONSOR, "sponsor_id": sponsor_id},
+    )
+    if (wallet.kind != Wallet.Kind.SPONSOR or wallet.sponsor_id != sponsor_id
+            or wallet.player_id is not None):
+        raise EconomyError("Wallet identity mismatch")
+    return wallet
 
 
 def issuer_wallet():
@@ -151,6 +170,10 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
                .filter(pk__in=merged).order_by("pk")}
     if len(wallets) != len(merged):
         raise EconomyError("Unknown wallet")
+    # Sponsor identity and Wallet provisioning are enabled first. No existing
+    # or generic posting path may move sponsor CB before explicit policy.
+    if any(w.kind == Wallet.Kind.SPONSOR for w in wallets.values()):
+        raise EconomyError("Sponsor transactions are not enabled")
     for pk, delta in merged.items():
         w = wallets[pk]
         new_balance = w.balance_units + delta

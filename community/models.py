@@ -6,12 +6,28 @@ from django.db import models
 from django.db.models import Q
 
 
+class Sponsor(models.Model):
+    """External community partner; deliberately not a sporting identity."""
+
+    name = models.CharField(max_length=200, unique=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+
+    def __str__(self):
+        return self.name
+
+
 class Wallet(models.Model):
     class Kind(models.TextChoices):
         PLAYER = "player", "Player"
         ESCROW = "escrow", "Escrow"
         ISSUER = "issuer", "Issuer"
         TREASURY = "treasury", "Community Treasury"
+        SPONSOR = "sponsor", "Sponsor"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     key = models.CharField(max_length=100, unique=True)
@@ -19,6 +35,10 @@ class Wallet(models.Model):
     player = models.OneToOneField(
         "teams.Player", null=True, blank=True, on_delete=models.PROTECT,
         related_name="community_wallet",
+    )
+    sponsor = models.OneToOneField(
+        Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="wallet",
     )
     balance_units = models.BigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -30,8 +50,12 @@ class Wallet(models.Model):
                 name="community_nonnegative_wallet",
             ),
             models.CheckConstraint(
-                condition=(Q(kind="player", player__isnull=False) |
-                           Q(kind__in=["escrow", "issuer", "treasury"], player__isnull=True)),
+                condition=(
+                    Q(kind="player", player__isnull=False, sponsor__isnull=True)
+                    | Q(kind="sponsor", sponsor__isnull=False, player__isnull=True)
+                    | Q(kind__in=["escrow", "issuer", "treasury"],
+                        player__isnull=True, sponsor__isnull=True)
+                ),
                 name="community_wallet_owner_kind",
             ),
         ]

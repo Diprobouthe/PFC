@@ -140,7 +140,7 @@ cancellation refunds Treasury. Manager remains task initiator/validator.
 Burn is irreversible, requires confirmation and reason, with actor audit.
 All treasury writes use existing ledger issuer lock. Direct generic reversal
 of a market purchase or treasury burn is disallowed. Outstanding supply =
-players + treasury + task escrow. Dashboard reads current balances and pending
+players + sponsors + treasury + task escrow. Dashboard reads current balances and pending
 orders, not a historical snapshot. No cross-community claims or transfers.
 
 Pilot remains off by default. Before enabling: select roster and managers,
@@ -148,3 +148,22 @@ set timezone-aware pilot start, verify media persistence and migration, agree
 stock/prices, initialize wallets via existing community_pilot command and run
 a real purchase/refund/task test with controlled accounts. No production
 configuration changed by this PR.
+
+
+## Sponsor identity (first package)
+
+Django Admin → Community → Sponsors: active superusers may create, rename
+or deactivate a distinct Sponsor. The display name is unique; the stable
+primary key owns exactly one Sponsor Wallet provisioned at zero by the Admin
+save operation. No Player, login, team, codename, rating or participation
+record is created. Wallet ownership is mutually exclusive at database level.
+The balance is read-only and the Admin cannot delete the Sponsor. Existing
+Admin history records creation and changes.
+
+This package does not permit any Sponsor mint, transfer, redemption or spend.
+The common ledger rejects all postings involving Sponsor wallets, including
+internal generic postings. Creating a zero-balance wallet is identity setup
+and does not create an issuer or ledger transaction. The Treasury summary
+includes Sponsor balances for future accounting. Later, separately approved
+sponsorship services must define authorization, transaction rules and lift
+the posting guard only when appropriate.

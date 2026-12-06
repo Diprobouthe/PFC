@@ -75,7 +75,7 @@ class MarketTests(MarketFixture, TestCase):
         self.assertEqual(balance(self.b), 60000)
         self.assertEqual(self.treasury(), 40000)
         self.assertEqual(treasury_summary(), {"outstanding": 100000, "players": 60000,
-            "escrow": 0, "treasury": 40000, "pending": 40000, "available": 0})
+            "sponsors": 0, "escrow": 0, "treasury": 40000, "pending": 40000, "available": 0})
 
     def test_refund_releases_stock_once_even_after_price_change(self):
         order = self.buy()
