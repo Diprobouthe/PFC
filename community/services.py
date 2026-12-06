@@ -76,8 +76,8 @@ def sponsor_wallet(sponsor_id):
     """Provision or retrieve a zero-opening-balance Sponsor wallet.
 
     Provisioning is identity setup, not an economic event, and is allowed
-    while the economy is disabled. Posting to these wallets is disabled
-    until a separate sponsorship transaction workflow is introduced.
+    while the economy is disabled. Only explicitly verified sponsorship
+    delivery credits may post to these wallets.
     """
     if sponsor_id is None:
         raise EconomyError("Sponsor identity required")
@@ -170,10 +170,26 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
                .filter(pk__in=merged).order_by("pk")}
     if len(wallets) != len(merged):
         raise EconomyError("Unknown wallet")
-    # Sponsor identity and Wallet provisioning are enabled first. No existing
-    # or generic posting path may move sponsor CB before explicit policy.
-    if any(w.kind == Wallet.Kind.SPONSOR for w in wallets.values()):
-        raise EconomyError("Sponsor transactions are not enabled")
+    # Only the exact canonical credit for a delivered Market order may mint
+    # into a Sponsor wallet. Generic grants, transfers, reversals and spending
+    # remain forbidden. Verify the persisted terms, not caller-supplied amounts.
+    sponsor_wallets = [w for w in wallets.values() if w.kind == Wallet.Kind.SPONSOR]
+    if sponsor_wallets:
+        if (len(sponsor_wallets) != 1 or len(wallets) != 2 or
+                kind != LedgerTransaction.Kind.MINT or reason != "sponsor_delivery"
+                or source_type != "market_order" or policy is not None or reverses is not None
+                or event_key != f"market:{source_id}:sponsor_credit"):
+            raise EconomyError("Sponsor transactions are not enabled")
+        from .models import MarketOrder
+        sponsor = sponsor_wallets[0]
+        order = MarketOrder.objects.filter(pk=source_id, status=MarketOrder.Status.DELIVERED,
+            sponsor_id=sponsor.sponsor_id, sponsor_credit_units__gt=0).first()
+        if (not order or issuer.pk not in wallets or
+                merged[sponsor.pk] != order.sponsor_credit_units or
+                merged[issuer.pk] != -order.sponsor_credit_units or
+                not order.closed_at or
+                (order.closed_by_id is None and order.closed_by_sponsor_id is None)):
+            raise EconomyError("Invalid sponsor delivery credit")
     for pk, delta in merged.items():
         w = wallets[pk]
         new_balance = w.balance_units + delta

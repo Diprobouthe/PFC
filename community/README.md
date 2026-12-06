@@ -185,3 +185,16 @@ scanner are reused; preview and atomic delivery require the matching sponsor
 snapshot and a current credential version. The order records the sponsor
 that delivered it. Purchase and refund accounting is unchanged; no sponsor
 issuance, transfer or burn is introduced. Use HTTPS for the partner link.
+
+
+## Sponsorship delivery credit (package 3, first step)
+A manager sets a separate CB credit per delivered unit on a Sponsor offer.
+Purchase snapshots the amount and Sponsor; it only transfers the buyer's
+price to Treasury and reserves the refund liability. Confirmation of actual
+delivery via the existing QR (or a manager's reasoned manual confirmation)
+mints the frozen sponsor credit once in the same transaction as closing the
+order. A refund or undelivered promise never issues CB. Existing orders and
+offers start at zero credit; there is no retroactive mint. Editing a rate
+applies to future purchases only. All other sponsor wallet postings are
+blocked, including generic grants/transfers/reversals. No automatic burn,
+bulk receipt mint or sponsor spending in this step.

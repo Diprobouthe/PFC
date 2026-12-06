@@ -254,6 +254,7 @@ class MarketOffer(models.Model):
     description = models.TextField(max_length=2000)
     category = models.CharField(max_length=20, choices=Category.choices)
     price_units = models.PositiveBigIntegerField()
+    sponsor_credit_units = models.PositiveBigIntegerField(default=0)
     available_quantity = models.PositiveIntegerField()
     image = models.ImageField(upload_to=offer_image_path, blank=True)
     is_active = models.BooleanField(default=True)
@@ -269,8 +270,13 @@ class MarketOffer(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        constraints = [models.CheckConstraint(condition=Q(price_units__gt=0),
-                                               name="community_offer_price_positive")]
+        constraints = [
+            models.CheckConstraint(condition=Q(price_units__gt=0),
+                                   name="community_offer_price_positive"),
+            models.CheckConstraint(
+                condition=Q(sponsor_credit_units=0) | Q(sponsor__isnull=False),
+                name="community_offer_credit_requires_sponsor"),
+        ]
 
 
 class MarketOrder(models.Model):
@@ -286,6 +292,7 @@ class MarketOrder(models.Model):
     sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
                                 related_name="orders")
     sponsor_name_snapshot = models.CharField(max_length=200, blank=True)
+    sponsor_credit_units = models.PositiveBigIntegerField(default=0)
     closed_by_sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
                                           related_name="deliveries")
     title_snapshot = models.CharField(max_length=100)
@@ -304,6 +311,9 @@ class MarketOrder(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(price_units__gt=0),
                                    name="community_order_price_positive"),
+            models.CheckConstraint(
+                condition=Q(sponsor_credit_units=0) | Q(sponsor__isnull=False),
+                name="community_order_credit_requires_sponsor"),
             models.CheckConstraint(
                 condition=Q(closed_by_sponsor__isnull=True) | Q(
                     closed_by__isnull=True, sponsor__isnull=False,
