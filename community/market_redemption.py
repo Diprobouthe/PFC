@@ -58,3 +58,20 @@ def redeem_collection(*, actor_id, token):
     # No extra ledger entry: payment was already made at purchase.
     return close_order(actor_id=actor_id, order_id=order_id, action="deliver",
                        reason="QR verified", expected_buyer_id=buyer_id)
+
+
+def preview_partner_collection(*, access_id, version, token):
+    from .partner_access import require_partner_access
+    access = require_partner_access(access_id, version)
+    order_id, buyer_id = decode_collection_token(token)
+    order = MarketOrder.objects.filter(pk=order_id, buyer_id=buyer_id,
+        sponsor_id=access.sponsor_id, status=MarketOrder.Status.PENDING).first()
+    if not order:
+        raise EconomyError("This coupon is not awaiting delivery at your shop")
+    return order
+
+
+def redeem_partner_collection(*, access_id, version, token):
+    order_id, buyer_id = decode_collection_token(token)
+    return close_order(order_id=order_id, action="deliver", reason="Partner QR verified",
+        expected_buyer_id=buyer_id, partner_access_id=access_id, partner_version=version)

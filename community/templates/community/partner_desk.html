@@ -1,0 +1,29 @@
+{% load i18n %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{ sponsor.name }} — PFC Partner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#183d29;font:16px system-ui,sans-serif}
+main{width:min(92%,460px);margin:8vh auto;background:white;border-radius:20px;padding:24px;box-shadow:0 6px 24px #1232;text-align:center}
+button,input{font:inherit}button{cursor:pointer} .primary{display:block;width:100%;background:#16734c;color:white;border:0;border-radius:12px;padding:18px;font-weight:700;margin:16px 0}
+input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-align:center;font-size:1.3rem}
+.notice{padding:10px;border-radius:8px;background:#edf7ef;margin:12px 0}.error{background:#fff1f0;color:#9b2424}
+.logout{border:0;background:transparent;color:#365b4b;text-decoration:underline;padding:12px}
+</style></head>
+<body><main>
+<p>PFC Partner</p><h1>{{ sponsor.name }}</h1>
+{% for message in messages %}<p role="status" class="notice {% if message.tags == 'error' %}error{% endif %}">{{ message }}</p>{% endfor %}
+{% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+{% if authorized %}
+<button type="button" class="primary" onclick="openQrScanner()">▦ {% translate "Scan collection QR" %}</button>
+<p>{% translate "Confirm only when this order is being handed over." %}</p>
+<form method="post">{% csrf_token %}<button class="logout" name="action" value="logout">{% translate "Log out" %}</button></form>
+{% include "community/market_collection_scanner.html" %}
+{% elif enabled %}
+<form method="post">{% csrf_token %}<label for="partnerPin">PIN</label>
+<input id="partnerPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required>
+<button class="primary" name="action" value="login">{% translate "Sign in" %}</button></form>
+{% else %}<p>{% translate "Partner access is disabled." %}</p>{% endif %}
+</main></body></html>

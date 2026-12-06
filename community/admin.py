@@ -6,7 +6,9 @@ from urllib.parse import urlencode
 
 from teams.models import Player
 from .market_permissions import configured_role, legacy_role_ids, Role
-from .models import MarketPermission, Sponsor, Wallet
+from .models import MarketPermission, Sponsor, SponsorAccess, Wallet
+from .partner_access import configure_access
+from django.utils.html import format_html
 from .services import EconomyError, UNITS_PER_CREDIT, sponsor_wallet
 from decimal import Decimal
 from django.db import transaction
@@ -96,11 +98,32 @@ class MarketPermissionAdmin(admin.ModelAdmin):
         return super().changelist_view(request, context)
 
 
+class SponsorForm(forms.ModelForm):
+    partner_pin = forms.RegexField(regex=r"^[0-9]{8}$", required=False,
+        widget=forms.PasswordInput(render_value=False),
+        label="Set / change partner PIN",
+        help_text="Eight digits; choose a random PIN. Leave blank to keep current access.")
+    revoke_partner_access = forms.BooleanField(required=False,
+        help_text="Disable partner login and revoke every existing partner session.")
+
+    class Meta:
+        model = Sponsor
+        fields = ("name", "is_active")
+
+    def clean(self):
+        data = super().clean()
+        if data.get("partner_pin") and data.get("revoke_partner_access"):
+            raise forms.ValidationError("Choose either a new PIN or revoke access.")
+        return data
+
+
 @admin.register(Sponsor)
 class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
-    fields = ("name", "is_active", "wallet_balance", "created_at", "updated_at")
-    readonly_fields = ("wallet_balance", "created_at", "updated_at")
+    form = SponsorForm
+    fields = ("name", "is_active", "wallet_balance", "partner_link", "partner_pin",
+              "revoke_partner_access", "created_at", "updated_at")
+    readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at")
     list_display = ("name", "is_active", "wallet_balance", "updated_at")
     list_filter = ("is_active",)
     search_fields = ("name",)
@@ -108,6 +131,18 @@ class SponsorAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("wallet")
+
+    @admin.display(description="Partner link")
+    def partner_link(self, obj):
+        if not obj or not obj.pk:
+            return "Save with a PIN to create the link."
+        try:
+            access = obj.partner_access
+        except SponsorAccess.DoesNotExist:
+            return "Set a PIN to create the link."
+        url = reverse("community:partner", args=[access.link_id])
+        return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>{}',
+                           url, url, "" if access.pin_hash else " (disabled)")
 
     @admin.display(description="Wallet balance (CB)")
     def wallet_balance(self, obj):
@@ -135,5 +170,10 @@ class SponsorAdmin(admin.ModelAdmin):
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):
+        old_active = (Sponsor.objects.select_for_update().get(pk=obj.pk).is_active
+                      if change else obj.is_active)
         super().save_model(request, obj, form, change)
         sponsor_wallet(obj.pk)
+        configure_access(obj, pin=form.cleaned_data.get("partner_pin", ""),
+            revoke=form.cleaned_data.get("revoke_partner_access", False),
+            invalidate=old_active != obj.is_active)

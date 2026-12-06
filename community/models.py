@@ -21,6 +21,16 @@ class Sponsor(models.Model):
         return self.name
 
 
+class SponsorAccess(models.Model):
+    """One stable partner link; rotating the PIN invalidates old sessions."""
+    sponsor = models.OneToOneField(Sponsor, on_delete=models.PROTECT, related_name="partner_access")
+    link_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    pin_hash = models.CharField(max_length=128, blank=True)
+    version = models.PositiveBigIntegerField(default=1)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+
+
 class Wallet(models.Model):
     class Kind(models.TextChoices):
         PLAYER = "player", "Player"
@@ -248,6 +258,8 @@ class MarketOffer(models.Model):
     image = models.ImageField(upload_to=offer_image_path, blank=True)
     is_active = models.BooleanField(default=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+    sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="offers")
     created_by = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
                                    related_name="market_offers_created")
     updated_by = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
@@ -271,6 +283,11 @@ class MarketOrder(models.Model):
     buyer = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
                               related_name="community_orders")
     offer = models.ForeignKey(MarketOffer, on_delete=models.PROTECT, related_name="orders")
+    sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="orders")
+    sponsor_name_snapshot = models.CharField(max_length=200, blank=True)
+    closed_by_sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+                                          related_name="deliveries")
     title_snapshot = models.CharField(max_length=100)
     description_snapshot = models.TextField(max_length=2000)
     price_units = models.PositiveBigIntegerField()
@@ -284,8 +301,15 @@ class MarketOrder(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        constraints = [models.CheckConstraint(condition=Q(price_units__gt=0),
-                                               name="community_order_price_positive")]
+        constraints = [
+            models.CheckConstraint(condition=Q(price_units__gt=0),
+                                   name="community_order_price_positive"),
+            models.CheckConstraint(
+                condition=Q(closed_by_sponsor__isnull=True) | Q(
+                    closed_by__isnull=True, sponsor__isnull=False,
+                    closed_by_sponsor=models.F("sponsor"), status="delivered"),
+                name="community_partner_delivery_actor"),
+        ]
         indexes = [models.Index(fields=["status", "created_at"], name="community_order_status_idx")]
 
 

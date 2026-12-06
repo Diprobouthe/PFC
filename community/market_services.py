@@ -70,13 +70,16 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
     if offer.updated_at != revision:
         raise EconomyError("Offer changed; review its current terms")
     if not offer.is_active or not offer.available_quantity or (
-            offer.expires_at and offer.expires_at <= now):
+            offer.expires_at and offer.expires_at <= now) or (
+            offer.sponsor_id and not offer.sponsor.is_active):
         raise EconomyError("Offer no longer available")
     units = _amount(offer.price_units)
     award_reward(player_id=buyer_id, reward="initial", source_type="player", source_id=buyer_id)
     order = MarketOrder.objects.create(
         id=order_id, buyer_id=buyer_id, offer=offer, title_snapshot=offer.title,
-        description_snapshot=offer.description, price_units=units, offer_revision=revision)
+        description_snapshot=offer.description, price_units=units, offer_revision=revision,
+        sponsor_id=offer.sponsor_id,
+        sponsor_name_snapshot=offer.sponsor.name if offer.sponsor_id else "")
     _post(event_key=f"market:{order.pk}:purchase", kind=LedgerTransaction.Kind.TRANSFER,
           reason="market_purchase", source_type="market_order", source_id=order.pk,
           changes=[(player_wallet(buyer_id), -units), (treasury_wallet(), units)])
@@ -87,15 +90,22 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
 
 
 @transaction.atomic
-def close_order(*, actor_id, order_id, action, reason="", expected_buyer_id=None):
-    if action == "deliver" and expected_buyer_id is not None:
+def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id=None,
+                partner_access_id=None, partner_version=None):
+    partner = None
+    if partner_access_id is not None:
+        if actor_id is not None or action != "deliver" or expected_buyer_id is None:
+            raise EconomyError("Invalid partner delivery action")
+        from .partner_access import require_partner_access
+        partner = require_partner_access(partner_access_id, partner_version, lock=True)
+    elif action == "deliver" and expected_buyer_id is not None:
         # Only the verified QR redemption service supplies this buyer binding.
         require_delivery_permission(actor_id)
         require_delivery_buyer(actor_id, expected_buyer_id)
     else:
         require_manager(actor_id)
     order = MarketOrder.objects.select_for_update().filter(pk=order_id).first()
-    if not order:
+    if not order or (partner and order.sponsor_id != partner.sponsor_id):
         raise EconomyError("Order not found")
     target = {"deliver": S.DELIVERED, "refund": S.REFUNDED}.get(action)
     if not target:
@@ -123,9 +133,10 @@ def close_order(*, actor_id, order_id, action, reason="", expected_buyer_id=None
         offer.save(update_fields=["available_quantity"])
     order.status = target
     order.closed_by_id = actor_id
+    order.closed_by_sponsor_id = partner.sponsor_id if partner else None
     order.closed_at = timezone.now()
     order.close_reason = reason[:200]
-    order.save(update_fields=["status", "closed_by", "closed_at", "close_reason"])
+    order.save(update_fields=["status", "closed_by", "closed_by_sponsor", "closed_at", "close_reason"])
     return order
 
 
