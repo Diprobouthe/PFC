@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% translate "My Purchases" %} — PFC{% endblock %}
+{% block title %}{% translate "My Purchases & Prizes" %} — PFC{% endblock %}
 {% block content %}
 <div class="container py-3" style="max-width:720px">
     <a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
@@ -8,9 +8,10 @@
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     {% for row in rows %}
     <article class="card mb-2"><div class="card-body">
-        <div class="d-flex justify-content-between gap-2"><strong>{{ row.order.title_snapshot }}</strong><span>{{ row.price|floatformat:"-3" }} CB</span></div>
+        <div class="d-flex justify-content-between gap-2"><strong>{{ row.order.title_snapshot }}</strong><span>{% if row.order.prize_plan_id %}{% translate "Prize · No charge" %}{% else %}{{ row.price|floatformat:"-3" }} CB{% endif %}</span></div>
         <div class="small text-muted">{{ row.order.created_at|date:"d/m/Y H:i" }} · {{ row.order.get_status_display }}</div>
         {% if row.order.sponsor_name_snapshot %}<div class="small">{% translate "Sponsor" %}: {{ row.order.sponsor_name_snapshot }}</div>{% endif %}
+        {% if row.order.prize_plan_id %}<div class="small text-success">{{ row.order.prize_plan.tournament.name }}</div>{% endif %}
         <p class="mt-2 mb-0" style="white-space:pre-wrap">{{ row.order.description_snapshot }}</p>
         {% if row.order.close_reason %}<div class="small mt-2">{{ row.order.close_reason }}</div>{% endif %}
         <small class="text-muted">{{ row.order.pk }}</small>
