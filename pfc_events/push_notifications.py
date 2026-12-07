@@ -257,3 +257,28 @@ def valid_subscription_payload(payload):
         "auth": auth[:255],
         "content_encoding": str(payload.get("contentEncoding", "aes128gcm"))[:32],
     }
+
+
+def notify_tournament_checkin(tournament, player_ids):
+    """Reuse the private live-session and opt-in Web Push channels."""
+    from django.urls import reverse
+    target = reverse("tournament_checkin_player", args=[tournament.pk])
+    tournament_id = tournament.pk
+    name = _safe_preview(tournament.name)
+    ids = sorted(set(player_ids))
+
+    def deliver():
+        for player_id in ids:
+            _send_open_session_event(player_id, "tournament_checkin_requested", {
+                "tournament_id": tournament_id, "name": name, "url": target,
+            })
+            locales = {_locale(value) for value in WebPushSubscription.objects.filter(
+                player_id=player_id, is_active=True).values_list("locale", flat=True)}
+            for locale in locales:
+                body = ("Επιβεβαίωσε την παρουσία σου." if locale == "el"
+                        else "Confirm your tournament attendance.")
+                _send_web_push(player_id, {
+                    "type": "tournament_checkin", "title": name, "body": body,
+                    "tag": f"pfc-checkin-{tournament_id}", "url": target,
+                }, dedupe_key=f"checkin:{tournament_id}:{player_id}:{locale}", ttl=180, locale=locale)
+    transaction.on_commit(deliver, robust=True)
