@@ -198,3 +198,16 @@ offers start at zero credit; there is no retroactive mint. Editing a rate
 applies to future purchases only. All other sponsor wallet postings are
 blocked, including generic grants/transfers/reversals. No automatic burn,
 bulk receipt mint or sponsor spending in this step.
+
+
+## Community Treasury contributions
+
+Eligible players can see the available community balance and the last 50
+treasury entries (amount, reason and timestamp, without private identities).
+Authenticated sponsors may contribute their own CB through the partner desk.
+Contributions are one-way transfers, not purchases, and require no QR,
+deliverable, mint, or financial payment. Each submitted UUID is idempotent.
+Sponsor wallets cannot spend in the Market or transfer to personal wallets.
+The treasury's pending Market refund liabilities remain unavailable for spending.
+General contributions only in this increment; targeted funding and tournament
+prizes require their own reservation and final placement integration.
