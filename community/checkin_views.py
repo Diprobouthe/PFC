@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from invites.views import _get_current_player
 from tournaments.models import Tournament, MeleePlayer
 from .models import TournamentCheckIn, TournamentCheckInRecord
-from .checkin_services import request_checkin, roster, mark_registration, self_checkin, physical_venue, minimum_confirmed, PRESENT, S
+from .checkin_services import request_checkin, roster, mark_registration, physical_venue, minimum_confirmed, PRESENT, S
 from .services import EconomyError
 
 
@@ -66,14 +66,14 @@ def manage(request, tournament_id):
         "signature": signature,
         "minimum_confirmed": minimum_confirmed(t),
         "present_count": sum(row["status"] in PRESENT for row in rows),
-        "pending_count": sum(row["status"] == S.PENDING for row in rows),
+        "pending_count": sum(row["status"] in (S.PENDING, S.SELF) for row in rows),
         "absent_count": sum(row["status"] == S.ABSENT for row in rows),
     })
 
 
 @never_cache
 @csrf_protect
-@require_http_methods(["GET", "POST"])
+@require_GET
 def player_checkin(request, tournament_id):
     t = get_object_or_404(Tournament, pk=tournament_id)
     player = _get_current_player(request)
@@ -81,17 +81,11 @@ def player_checkin(request, tournament_id):
         return render(request, "community/checkin_player.html", {"tournament": t, "login_required": True}, status=403)
     checkin = get_object_or_404(TournamentCheckIn, tournament=t)
     reg = get_object_or_404(MeleePlayer, tournament=t, player=player)
-    if request.method == "POST":
-        try:
-            self_checkin(tournament_id=t.pk, player_id=player.pk,
-                         method=request.POST.get("method"), location=request.POST)
-            messages.success(request, "Your tournament attendance was recorded.")
-        except EconomyError as exc:
-            messages.error(request, str(exc))
-        return redirect("tournament_checkin_player", tournament_id=t.pk)
     record = checkin.records.filter(registration_id_snapshot=reg.pk, player=player).first()
+    venue = physical_venue(t)
     return render(request, "community/checkin_player.html", {
         "tournament": t, "checkin": checkin, "record": record,
+        "here_url": f"{reverse('billboard:list')}?action=arrival&court_id={venue.pk}" if venue else None,
         "gps_available": physical_venue(t) is not None,
         "closed": bool(checkin.closed_at or t.melee_teams_generated or not t.is_active or t.is_archived),
     })
@@ -106,7 +100,7 @@ def pending(request):
         return JsonResponse({"pending": []})
     confirmed = TournamentCheckInRecord.objects.filter(
         checkin__tournament_id=OuterRef("tournament_id"), registration_id_snapshot=OuterRef("pk"),
-        player_id=player.pk).exclude(status=S.PENDING)
+        player_id=player.pk).exclude(status__in=(S.PENDING, S.SELF))
     regs = MeleePlayer.objects.filter(player=player,
         tournament__attendance_checkin__isnull=False,
         tournament__attendance_checkin__closed_at__isnull=True,
