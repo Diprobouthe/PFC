@@ -4,7 +4,7 @@ from django.urls import reverse
 from .models import Sponsor, LedgerTransaction, Wallet
 from .partner_access import configure_access
 from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
-from .market_services import treasury_summary
+from .market_services import treasury_summary, close_order
 from .treasury_services import contribute_player, contribute_sponsor
 from .test_market import MarketFixture
 from .tests import award, balance
@@ -64,7 +64,8 @@ class TreasuryTests(MarketFixture, TestCase):
         self.offer.sponsor = sponsor
         self.offer.sponsor_credit_units = 6000
         self.offer.save()
-        self.close(self.buy())
+        order = self.buy()
+        close_order(actor_id=self.a.pk, order_id=order.pk, action="deliver", reason="Handed over")
         before = treasury_summary()["outstanding"]
         url = reverse("community:partner", args=[access.link_id])
         data = {"action": "contribute", "amount": "2", "contribution_id": uuid.uuid4()}
