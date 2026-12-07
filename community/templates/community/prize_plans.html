@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Funded tournaments" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'community:wallet' %}">← {% translate "My Wallet" %}</a>
+<h1 class="h4 mt-3">{% translate "Funded tournaments" %}</h1>
+{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+{% for plan in plans %}
+<article class="card card-body mb-3">
+<h2 class="h6"><a href="{% url 'tournament_detail' plan.tournament_id %}">{{ plan.tournament.name }}</a></h2>
+<p>{{ plan.get_status_display }} · {% if plan.community_funded %}{% translate "Community Treasury" %}{% else %}{{ plan.organizer.name }}{% endif %}</p>
+<p>{% translate "Original budget" %}: <strong>{{ plan.total_credits|floatformat:"-3" }} CB</strong> · {% translate "Athletic prize pool" %}: {{ plan.pool_credits|floatformat:"-3" }} CB</p>
+{% if plan.offer_id %}<p>{{ plan.title_snapshot }} · {{ plan.sponsor_name_snapshot }} · {{ plan.sponsor_credits|floatformat:"-3" }} CB</p>{% endif %}
+{% if plan.status == 'reserved' %}
+{% if plan.tournament.automation_status == 'completed' %}
+<form method="post" action="{% url 'community:prize_action' plan.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" name="action" value="retry">{% translate "Retry settlement" %}</button></form>
+{% elif plan.tournament.is_archived and not plan.tournament.is_active %}
+<form method="post" action="{% url 'community:prize_action' plan.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" name="action" value="cancel">{% translate "Return cancelled event budget" %}</button></form>
+{% else %}<small>{% translate "Funds are reserved until authoritative completion or cancellation." %}</small>{% endif %}
+{% endif %}
+</article>
+{% empty %}<p>{% translate "No funded tournaments." %}</p>{% endfor %}
+</div>
+{% endblock %}
