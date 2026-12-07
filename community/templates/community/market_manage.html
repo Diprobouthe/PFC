@@ -11,10 +11,11 @@
         <div class="col-6"><div class="card card-body"><small>{% translate "Player wallets" %}</small><strong class="fs-4">{{ totals.players|floatformat:"-3" }} CB</strong></div></div>
         <div class="col-6"><div class="card card-body"><small>{% translate "Sponsor wallets" %}</small><strong class="fs-4">{{ totals.sponsors|floatformat:"-3" }} CB</strong></div></div>
         <div class="col-6"><div class="card card-body"><small>{% translate "Treasury balance" %}</small><strong class="fs-4">{{ totals.treasury|floatformat:"-3" }} CB</strong></div></div>
-        <div class="col-6"><div class="card card-body"><small>{% translate "Task escrow" %}</small><strong class="fs-4">{{ totals.escrow|floatformat:"-3" }} CB</strong></div></div>
+        <div class="col-6"><div class="card card-body"><small>{% translate "Task and prize escrow" %}</small><strong class="fs-4">{{ totals.escrow|floatformat:"-3" }} CB</strong></div></div>
         <div class="col-6"><div class="card card-body"><small>{% translate "Reserved for refunds" %}</small><strong>{{ totals.pending|floatformat:"-3" }} CB</strong></div></div>
         <div class="col-6"><div class="card card-body"><small>{% translate "Available treasury" %}</small><strong>{{ totals.available|floatformat:"-3" }} CB</strong></div></div>
     </div>
+    <a class="btn btn-outline-primary mb-3" href="{% url 'community:prize_plans' %}">{% translate "Manage tournament prizes" %}</a>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:tasks' %}">{% translate "Fund Community Tasks" %}</a>
     {% if can_grant %}<a class="btn btn-outline-primary mb-3" href="{% url 'community:manage_grants' %}">{% translate "Grant Chinese Boules" %}</a>{% endif %}
     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -30,12 +31,12 @@
     </div></a>
     {% empty %}<p class="text-muted">{% translate "No offers yet." %}</p>{% endfor %}
     <div class="d-flex justify-content-between align-items-center gap-2 mt-4 mb-2">
-        <h2 class="h5 mb-0">{% translate "Pending purchases" %}</h2>
+        <h2 class="h5 mb-0">{% translate "Pending purchases & prizes" %}</h2>
         <button type="button" class="btn btn-primary" onclick="openQrScanner()"><i class="fas fa-qrcode"></i> {% translate "Scan collection QR" %}</button>
     </div>
     {% for row in pending %}
     <article class="card mb-2"><div class="card-body">
-        <strong>{{ row.order.title_snapshot }}</strong> · {{ row.price|floatformat:"-3" }} CB
+        <strong>{{ row.order.title_snapshot }}</strong> · {% if row.order.prize_plan_id %}{% translate "Tournament prize" %} · {% endif %}{{ row.price|floatformat:"-3" }} CB
         <div>{{ row.order.buyer.name }} · {{ row.order.created_at|date:"d/m/Y H:i" }}</div>
         {% if row.order.sponsor_name_snapshot %}<div class="small">{% translate "Sponsor" %}: {{ row.order.sponsor_name_snapshot }} · {% translate "Credit on delivery" %}: {{ row.sponsor_credit|floatformat:"-3" }} CB</div>{% endif %}
         <small class="text-muted">{{ row.order.pk }}</small>
