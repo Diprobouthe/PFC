@@ -62,6 +62,7 @@ def record_finalized_tournament_history(tournament, *, include_melee_awards=Fals
         )
     from community.integration import schedule_reward
     schedule_reward("super_melee", tournament.pk)
+    schedule_reward("tournament_prize", tournament.pk)
     return {
         "recorded": True,
         "history_rows_created": rows_created,
