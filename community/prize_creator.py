@@ -10,7 +10,6 @@ from .integration import pilot_config, _eligible
 from .models import MarketOffer, Wallet
 from .market_services import is_manager, treasury_summary
 from .services import EconomyError, UNITS_PER_CREDIT
-from .prize_services import reserve_prize
 
 
 class PrizeForm(forms.Form):
