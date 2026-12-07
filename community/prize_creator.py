@@ -14,8 +14,9 @@ from .prize_services import reserve_prize
 
 
 class PrizeForm(forms.Form):
-    prize_funding = forms.ChoiceField(choices=[("wallet", "My Wallet"), ("treasury", "Community Treasury")])
+    prize_funding = forms.ChoiceField(choices=[("free", "Free"), ("wallet", "My Wallet"), ("treasury", "Community Treasury")])
     prize_pool = forms.DecimalField(required=False, min_value=Decimal(0), max_digits=12, decimal_places=3)
+    entry_fee = forms.DecimalField(required=False, min_value=Decimal(0), max_digits=12, decimal_places=3)
     prize_offer = forms.CharField(required=False, max_length=100)
 
 
@@ -66,7 +67,10 @@ def parse(request):
         except (ValueError, TypeError):
             raise EconomyError("Invalid sponsor prize selection")
     units = int((data["prize_pool"] or Decimal(0)) * UNITS_PER_CREDIT)
-    if units == 0 and not offer_id:
+    fee_units = int((data["entry_fee"] or Decimal(0)) * UNITS_PER_CREDIT)
+    if mode == "free" and (units or offer_id):
+        raise EconomyError("Choose a funding source for prizes")
+    if mode != "free" and units == 0 and not offer_id:
         raise EconomyError("Enter a prize budget or choose a sponsor prize")
     return dict(actor_id=player.pk, funding=mode, pool_units=units,
-                offer_id=offer_id, offer_revision=revision)
+                offer_id=offer_id, offer_revision=revision, fee_units=fee_units)
