@@ -334,6 +334,9 @@ def api_im_here(request):
     # A successful manual GPS check-in is the authoritative reward source.
     from community.integration import schedule_reward
     schedule_reward('presence', entry.pk)
+    # The existing GPS-verified I'm here also confirms open tournament check-ins.
+    from community.checkin_services import confirm_from_billboard
+    transaction.on_commit(lambda: confirm_from_billboard(entry.pk), robust=True)
 
     # Trigger analytics snapshot
     try:
