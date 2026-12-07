@@ -66,12 +66,14 @@ class EntryFeeTests(MarketFixture, TestCase):
             reverse_transaction(transaction_id=debit.pk, reason="invalid")
 
     def test_legacy_and_qr_routes_cannot_charge_other_wallet(self):
-        self.login(self.b and self.cb)
+        self.login(self.cb)
         url = reverse("tournament_register_melee", args=[self.t.pk])
         response = self.client.get(url)
         self.assertContains(response, "Join")
         self.assertContains(response, "confirmed_entry_units")
         self.assertNotContains(response, 'id="mrQrBtn"')
+        qr_url = reverse("tournament_melee_qr_resolve", args=[self.t.pk])
+        self.assertEqual(self.client.post(qr_url, {}, content_type="application/json").status_code, 403)
         session = self.client.session
         session["qr_resolved_melee_player_id"] = self.a.pk
         session.save()
@@ -211,3 +213,18 @@ class EntryCreatorTests(MarketFixture, TestCase):
         self.assertEqual(plan.beneficiary.player_id, self.b.pk)
         self.assertEqual(plan.tournament.registration_type, "free")
         self.assertEqual(plan.tournament.melee_players.count(), 0)
+
+
+    def test_fee_and_prize_creation_reserves_only_prize_budget(self):
+        award(self.b)
+        url = reverse("create_simple_tournament")
+        self.assertRedirects(self.client.post(url, {**self.data, "entry_fee": "2",
+            "prize_funding": "wallet", "prize_pool": "30"}),
+            reverse("simple_creator_success"), fetch_redirect_response=False)
+        plan = TournamentEntryPlan.objects.get()
+        prize = plan.tournament.community_prize_plan
+        self.assertEqual(plan.fee_units, 2000)
+        self.assertEqual(prize.pool_units, 30000)
+        self.assertEqual(balance(self.b), 70000)
+        self.assertEqual(prize_escrow(prize).balance_units, 30000)
+        self.assertFalse(plan.payments.exists())
