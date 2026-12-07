@@ -732,6 +732,10 @@ def remove_simple_tournament_player(request, tournament_id, melee_player_id):
                 messages.error(request, 'Player registration can no longer be removed after teams have been generated.')
                 return redirect('manage_tournament', tournament_id=tournament.id)
 
+            from community.models import TournamentCheckIn
+            if TournamentCheckIn.objects.filter(tournament=tournament, closed_at__isnull=True).exists():
+                messages.info(request, 'Use the active tournament check-in to manage attendance.')
+                return redirect('tournament_checkin_manage', tournament_id=tournament.id)
             player_name = registration.player.name
             registration.delete()
 
@@ -754,7 +758,7 @@ def start_tournament(request, tournament_id):
         from community.entry_services import entry_plan
         from community.models import TournamentCheckIn
         if (entry_plan(tournament) or TournamentCheckIn.objects.filter(tournament=tournament).exists()) and not _has_simple_tournament_management_access(request, tournament):
-            messages.error(request, 'Paid tournament management access is required.')
+            messages.error(request, 'Tournament management access is required.')
             return redirect('manage_tournament', tournament_id=tournament_id)
 
         if tournament.is_melee:
