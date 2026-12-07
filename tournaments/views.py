@@ -824,11 +824,17 @@ def tournament_register_melee(request, tournament_id):
         except PlayerCodename.DoesNotExist:
             session_player = None
 
+    from community.entry_services import entry_plan
+    paid_entry = entry_plan(tournament)
+
     # ── Handle POST (one-tap registration or QR registration) ───────────────────
     if request.method == 'POST':
         voucher_code = request.POST.get('voucher_code', '')
         # ── QR branch: register a player whose QR card was just scanned ──────────
         _qr_player_id = request.session.pop('qr_resolved_melee_player_id', None)
+        if _qr_player_id and paid_entry:
+            messages.error(request, 'Paid entry requires the player to register and pay from their own signed-in Wallet.')
+            return redirect('tournament_register_melee', tournament_id=tournament.id)
         if _qr_player_id:
             from teams.models import Player as _Player
             try:
@@ -875,6 +881,10 @@ def tournament_register_melee(request, tournament_id):
                 tournament=tournament,
                 player=session_player,
                 voucher_code=voucher_code,
+                entry_actor_id=session_player.pk,
+                confirmed_entry_units=(int(request.POST['confirmed_entry_units'])
+                    if paid_entry and request.POST.get('confirmed_entry_units') == str(paid_entry.fee_units)
+                    else None),
             )
         except TournamentRegistrationEligibilityError as exc:
             messages.error(request, ' '.join(exc.messages))
@@ -919,6 +929,7 @@ def tournament_register_melee(request, tournament_id):
     context = {
         'tournament': tournament,
         'session_player': session_player,
+        'paid_entry': paid_entry,
         'already_registered': already_registered,
         'current_registrations': current_registrations,
         'registration_count': reg_count,
@@ -1137,6 +1148,10 @@ def tournament_melee_qr_resolve(request, tournament_id):
         return JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
 
     tournament = get_object_or_404(Tournament, id=tournament_id)
+
+    from community.entry_services import entry_plan
+    if entry_plan(tournament):
+        return JsonResponse({'ok': False, 'error': 'Paid entry requires the player to use their own signed-in Wallet.'}, status=403)
 
     # Guard: must still be accepting registrations
     if not tournament.is_melee or not tournament.is_active or tournament.melee_teams_generated:

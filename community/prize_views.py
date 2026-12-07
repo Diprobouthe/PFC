@@ -34,7 +34,11 @@ def action(request, plan_id):
     plan = get_object_or_404(_plans(actor), pk=plan_id)
     try:
         if request.POST.get("action") == "cancel":
-            cancel_prize(tournament_id=plan.tournament_id, actor_id=actor.pk)
+            from .entry_services import entry_plan, cancel_paid_event
+            if entry_plan(plan.tournament):
+                cancel_paid_event(tournament_id=plan.tournament_id, actor_id=actor.pk)
+            else:
+                cancel_prize(tournament_id=plan.tournament_id, actor_id=actor.pk)
             messages.success(request, "Prize budget released.")
         elif request.POST.get("action") == "retry":
             result = settle_prize(plan.tournament_id)

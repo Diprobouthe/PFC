@@ -257,10 +257,10 @@
                     
                     {% if prize_economy %}
                     <section class="mb-4 border rounded p-3" id="prize-economy">
-                        <h4 class="mb-3">Tournament prizes</h4>
+                        <h4 class="mb-3">Tournament economy</h4>
                         <label class="form-label" for="prize-funding">Funding</label>
                         <select class="form-select" name="prize_funding" id="prize-funding">
-                            <option value="free">Free — no economic prizes</option>
+                            <option value="free">No economic prizes</option>
                             <option value="wallet">My Wallet ({{ prize_wallet_balance|floatformat:"-3" }} CB available)</option>
                             {% if prize_manager %}<option value="treasury">Community Treasury ({{ prize_treasury_balance|floatformat:"-3" }} CB available)</option>{% endif %}
                         </select>
@@ -276,7 +276,13 @@
                                 {% endfor %}
                             </select>
                             <p class="mt-2 mb-0">Total reserved: <strong id="prize-total">0 CB</strong></p>
-                            <div class="form-text">The full budget and prize stock are reserved at creation. Unused amounts return to the funding source. Registration remains free.</div>
+                            <div class="form-text">The full budget and prize stock are reserved at creation. Unused amounts return to the funding source.</div>
+                        </div>
+                        <div id="entry-fee-fields" class="mt-3" hidden>
+                            <label class="form-label" for="entry-fee">Entry fee (CB per player)</label>
+                            <input class="form-control" name="entry_fee" id="entry-fee" type="number" min="0" step="0.001" max="999999999.999" value="0" disabled>
+                            <div class="form-text">0 = free entry. Players pay directly from their own Wallet when joining. No voucher required. Revenue stays reserved until the tournament completes.</div>
+                            <div class="form-text" id="entry-beneficiary"></div>
                         </div>
                     </section>
                     <script>
@@ -286,9 +292,15 @@
                         const offer=document.getElementById('prize-offer');
                         const fields=document.getElementById('prize-fields');
                         const scenario=document.getElementById('scenario-dropdown');
+                        const fee=document.getElementById('entry-fee');
+                        const feeFields=document.getElementById('entry-fee-fields');
                         function refresh(){
                             const selected=scenario && scenario.options[scenario.selectedIndex];
                             const mode=selected && selected.dataset.mode;
+                            const paidSupported=mode==='melee'||mode==='super_melee';
+                            feeFields.hidden=!paidSupported;fee.disabled=!paidSupported;
+                            if(!paidSupported) fee.value='0';
+                            document.getElementById('entry-beneficiary').textContent=source.value==='treasury'?'Revenue returns to the Community Treasury.':'Revenue is credited to your Wallet on completion.';
                             if(mode==='vs_mode') source.value='free';
                             source.disabled=mode==='vs_mode';
                             const enabled=source.value!=='free';

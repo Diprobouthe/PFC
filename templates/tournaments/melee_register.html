@@ -283,6 +283,13 @@
     </div>
   {% endfor %}
 
+  {% if paid_entry %}
+    <div style="margin:0 16px 16px;padding:12px;border:1px solid #3b5280;border-radius:12px;color:#f9fafb;background:#17233a">
+      <strong>Entry fee: {{ paid_entry.fee_credits|floatformat:"-3" }} CB</strong>
+      <div style="font-size:13px">Payment from your own Wallet. Held until completion; returned if the tournament is cancelled or you are removed before the start.</div>
+    </div>
+  {% endif %}
+
   {# ── Identity card ────────────────────────────────────────────────── #}
   {% if already_registered %}
     <div class="mr-identity registered">
@@ -367,7 +374,7 @@
 </div>{# end shell #}
 
 {# ── Hidden form for QR registration ─────────────────────────────────────── #}
-{% if not is_full %}
+{% if not is_full and not paid_entry %}
 <form id="qrRegisterForm" method="post" style="display:none;">
   {% csrf_token %}
   <input type="hidden" name="voucher_code" id="mrQrVoucherCode">
@@ -389,22 +396,23 @@
     <form method="post" id="mrSelfRegisterForm" style="flex:1;display:flex;" onsubmit="document.getElementById('mrSelfVoucherCode').value = document.getElementById('mrVoucherCode')?.value || '';">
       {% csrf_token %}
       <input type="hidden" name="voucher_code" id="mrSelfVoucherCode">
-      <button type="submit" class="mr-btn-register active" style="width:100%;">
-        &#43; Register for {% if is_singles %}Tête-à-tête{% else %}Mêlée{% endif %}
+      {% if paid_entry %}<input type="hidden" name="confirmed_entry_units" value="{{ paid_entry.fee_units|slugify }}">{% endif %}
+      <button type="submit" class="mr-btn-register active" style="width:100%;" {% if paid_entry %}onclick="return confirm('Pay the displayed entry fee from your Wallet and join this tournament?')"{% endif %}>
+        {% if paid_entry %}Join · {{ paid_entry.fee_credits|floatformat:"-3" }} CB{% else %}&#43; Register for {% if is_singles %}Tête-à-tête{% else %}Mêlée{% endif %}{% endif %}
       </button>
     </form>
     {# QR button — register another player by scanning their QR card #}
-    <button type="button" class="mr-btn-qr" id="mrQrBtn" title="Register another player via QR">&#x1F4F7;</button>
+    {% if not paid_entry %}<button type="button" class="mr-btn-qr" id="mrQrBtn" title="Register another player via QR">&#x1F4F7;</button>{% endif %}
 
   {% else %}
     {# Not logged in: can still register others via QR #}
     <button class="mr-btn-register disabled" disabled>Log in to Register</button>
-    <button type="button" class="mr-btn-qr" id="mrQrBtn" title="Register another player via QR">&#x1F4F7;</button>
+    {% if not paid_entry %}<button type="button" class="mr-btn-qr" id="mrQrBtn" title="Register another player via QR">&#x1F4F7;</button>{% endif %}
   {% endif %}
 </div>
 
 {# ── QR scanner modal ───────────────────────────────────────────────────────────── #}
-{% if not is_full %}
+{% if not is_full and not paid_entry and not already_registered %}
 <script>
   window.QR_RESOLVE_URL = "{% url 'tournament_melee_qr_resolve' tournament.id %}";
 </script>

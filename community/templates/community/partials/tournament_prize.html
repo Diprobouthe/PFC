@@ -13,3 +13,14 @@
 </section>
 {% endif %}
 {% endwith %}
+
+
+{% with entry=tournament.community_entry_plan %}
+{% if entry %}
+<section class="card card-body mb-3 mx-2 mt-3" style="color:#172938;background:#fff;border:1px solid #d5e0dc" aria-label="{% translate 'Tournament entry' %}">
+  <strong>{% translate "Entry fee" %}: {{ entry.fee_credits|floatformat:"-3" }} CB</strong>
+  <div class="small text-muted">{% if entry.community_funded %}{% translate "Community Treasury" %}{% else %}{% translate "Organizer" %}: {{ entry.organizer.name }}{% endif %} · {{ entry.get_status_display }}</div>
+  <small>{% translate "Direct Wallet payment on registration. Refund if the event is cancelled." %}</small>
+</section>
+{% endif %}
+{% endwith %}

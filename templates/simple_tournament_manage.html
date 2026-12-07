@@ -48,6 +48,7 @@
 
             <div class="p-4">
                 {% include "community/partials/tournament_prize.html" %}
+                {% if tournament.community_entry_plan %}<a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:entry_plans' %}">Entry income and refunds</a>{% endif %}
                 {% if messages %}
                     {% for message in messages %}
                         <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
