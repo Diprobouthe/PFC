@@ -12,7 +12,7 @@ from .services import (EconomyError, InsufficientFunds, _amount, _lock_issuer, _
                        escrow_wallet, player_wallet, treasury_wallet)
 from .task_services import require_pilot
 from .market_services import require_manager, is_manager, available_treasury_units
-from .prize_policy import melee_weights, allocate, team_distribution
+from .prize_policy import melee_weights, allocate, team_distribution, PODIUM
 
 S = TournamentPrizePlan.Status
 
@@ -101,9 +101,9 @@ def _official_allocations(t, pool):
             weights = melee_weights(histories, stats)
             allocations = allocate(pool, weights)
         else:
-            weights = {h.player_id: 4-h.melee_final_rank for h in histories.values()
-                       if h.melee_final_rank <= 3}
-            allocations = allocate(pool, weights)
+            rank_shares = allocate(pool, PODIUM)
+            allocations = {h.player_id: rank_shares[h.melee_final_rank]
+                           for h in histories.values() if h.melee_final_rank in rank_shares}
         return allocations, winner
     from matches.models import MatchLifecycleTransition
     from tournaments.final_placements import final_four_podium
