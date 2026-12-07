@@ -1,0 +1,19 @@
+{% load i18n %}
+<section class="cb-panel mt-3 mb-3" aria-label="{% translate 'Community Treasury' %}">
+  <h2 class="h5">{% translate "Community Treasury" %}</h2>
+  <div class="d-flex justify-content-between align-items-center gap-2">
+    <strong class="h3 mb-0">{{ treasury.available|floatformat:"-3" }} CB</strong>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'community:treasury' %}">{% translate "Treasury and history" %}</a>
+  </div>
+  <p class="small text-muted mb-2">{% translate "Available community credits" %} · {% translate "Total" %}: {{ treasury.treasury|floatformat:"-3" }} CB · {% translate "Reserved for refunds" %}: {{ treasury.pending|floatformat:"-3" }} CB</p>
+  <form method="post" action="{% url 'community:treasury_contribute' %}">
+    {% csrf_token %}
+    <input type="hidden" name="contribution_id" value="{{ contribution_id }}">
+    <label class="form-label" for="treasuryAmount">{% translate "Contribution in CB" %}</label>
+    <div class="input-group">
+      <input id="treasuryAmount" class="form-control" type="number" name="amount" min="0.001" step="0.001" required>
+      <button class="btn btn-success" type="submit">{% translate "Donate CB" %}</button>
+    </div>
+    <small class="text-muted">{% translate "Transfers your own CB to the community. No goods, QR or cash involved." %}</small>
+  </form>
+</section>
