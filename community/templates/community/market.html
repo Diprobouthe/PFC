@@ -16,6 +16,7 @@
         {% if manager %}<a class="btn btn-primary" href="{% url 'community:market_manage' %}">{% translate "Manage Market" %}</a>
         {% endif %}{% if can_deliver %}<a class="btn btn-primary" href="{% url 'community:market_collection_desk' %}"><i class="fas fa-qrcode"></i> {% translate "Deliver orders" %}</a>{% endif %}
     </div>
+    {% include "community/partials/treasury_card.html" %}
     <div class="cb-filters">
         <a class="btn btn-sm {% if not category %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="{% url 'community:market' %}">{% translate "All" %}</a>
         {% for key, name in categories %}<a class="btn btn-sm {% if category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?category={{ key }}">{{ name }}</a>{% endfor %}
