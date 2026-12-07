@@ -491,6 +491,9 @@ class Tournament(models.Model):
             logger.warning(f"Teams already generated for tournament {self.name}")
             return 0
         
+        from community.entry_services import verify_paid_roster
+        verify_paid_roster(self)
+
         # Clear any existing mêlée teams for this tournament to prevent duplicates
         self._clear_existing_melee_teams()
         
