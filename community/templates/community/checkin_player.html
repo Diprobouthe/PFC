@@ -1,44 +1,18 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block title %}I'm here — PFC{% endblock %}
 {% block content %}
 <div class="container py-4" style="max-width:500px">
 <h1 class="h4">{{ tournament.name }}</h1>
 <h2 class="h5">Tournament check-in</h2>
-{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
 {% if login_required %}<p>Sign in with your PFC identity or ask the organizer to confirm your arrival manually.</p>
 {% elif closed %}<p>Check-in is closed.</p>
 {% elif record.status == 'gps' %}<p class="text-success">✓ GPS-confirmed. Your attendance is protected from organizer removal.</p>
+{% elif record.status == 'manual' %}<p class="text-success">✓ Organizer verified.</p>
 {% else %}
-<p>Confirm that you are physically at the tournament venue. GPS is optional and used only for this check; coordinates are not saved.</p>
-{% if record.status == 'self' %}<p class="text-success">✓ Self check-in recorded. You may optionally verify with GPS.</p>{% endif %}
-{% if record.status == 'manual' %}<p class="text-success">✓ Organizer verified. You may optionally verify with GPS.</p>{% endif %}
-{% if record.status == 'absent' %}<p class="text-danger">Marked absent. Verify with GPS before the draw, or ask the organizer to correct it.</p>{% endif %}
-<form method="post" id="checkin-form">{% csrf_token %}
-<input type="hidden" name="method" value="self">
-<input type="hidden" name="latitude">
-<input type="hidden" name="longitude">
-<input type="hidden" name="accuracy">
-{% if gps_available %}<button type="button" class="btn btn-success w-100 mb-2" id="gps-check">📍 I'm here · GPS</button>{% endif %}
-{% if record.status != 'self' and record.status != 'manual' and record.status != 'absent' %}<button type="submit" class="btn btn-outline-success w-100">I'm here · without GPS</button>{% endif %}
-</form>
-<p id="gps-status" role="status" class="small mt-2"></p>
-<script>
-(function(){
-const form=document.getElementById('checkin-form'),btn=document.getElementById('gps-check'),status=document.getElementById('gps-status');
-if(!btn)return;
-btn.addEventListener('click',function(){
- if(!navigator.geolocation){status.textContent='GPS unavailable. Use self check-in or ask the organizer.';return;}
- btn.disabled=true;
- status.textContent='Checking location…';
- navigator.geolocation.getCurrentPosition(function(p){
-  form.elements.method.value='gps';form.elements.latitude.value=p.coords.latitude;
-  form.elements.longitude.value=p.coords.longitude;form.elements.accuracy.value=p.coords.accuracy;
-  form.submit();
- },function(){btn.disabled=false;status.textContent='Location unavailable. Use self check-in or ask the organizer.';},
- {enableHighAccuracy:true,maximumAge:0,timeout:10000});
-});
-})();
-</script>
+{% if record.status == 'absent' %}<p class="text-danger">Marked absent. Verify your presence before the draw, or ask the organizer to correct it.</p>{% endif %}
+<p>Use the existing PFC I'm here action to confirm you are at the tournament venue. If location access is unavailable, ask the organizer to accept you manually.</p>
+{% if here_url %}<a class="btn btn-success w-100" href="{{ here_url }}">{% translate "I'm here" %}</a>{% else %}<p>This venue has no GPS location configured. Ask the organizer to accept you manually.</p>{% endif %}
 {% endif %}
 <a class="btn btn-link mt-3" href="{% url 'tournament_detail' tournament.id %}">Tournament</a>
 </div>
