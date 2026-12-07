@@ -27,7 +27,7 @@ def _post_prize(plan, suffix, kind, reason, changes):
 
 
 @transaction.atomic
-def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None):
+def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None, offer_revision=None):
     """Call only from the new-tournament creator in its atomic transaction."""
     from tournaments.models import Tournament
     require_pilot(actor_id)
@@ -58,8 +58,9 @@ def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None):
         offer = MarketOffer.objects.select_for_update().filter(pk=offer_id).first()
         if (not offer or not offer.sponsor_id or not offer.sponsor.is_active
                 or not offer.is_active or not offer.available_quantity
-                or (offer.expires_at and offer.expires_at <= timezone.now())):
-            raise EconomyError("Sponsor prize no longer available")
+                or (offer.expires_at and offer.expires_at <= timezone.now())
+                or offer.updated_at != offer_revision):
+            raise EconomyError("Sponsor prize changed or is no longer available. Review its current terms.")
     total = _amount(pool_units + (offer.price_units if offer else 0))
     _lock_issuer()
     payer = treasury_wallet() if funding == "treasury" else player_wallet(actor_id)
