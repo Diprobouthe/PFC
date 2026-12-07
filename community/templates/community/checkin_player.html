@@ -7,18 +7,19 @@
 {% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
 {% if login_required %}<p>Sign in with your PFC identity or ask the organizer to confirm your arrival manually.</p>
 {% elif closed %}<p>Check-in is closed.</p>
-{% elif record.status == 'absent' %}<p class="text-danger">The organizer marked you absent. If you are here, ask them to correct this.</p>
-{% elif record.status == 'gps' or record.status == 'manual' %}<p class="text-success">✓ {{ record.get_status_display }}</p>
+{% elif record.status == 'gps' %}<p class="text-success">✓ GPS-confirmed. Your attendance is protected from organizer removal.</p>
 {% else %}
 <p>Confirm that you are physically at the tournament venue. GPS is optional and used only for this check; coordinates are not saved.</p>
 {% if record.status == 'self' %}<p class="text-success">✓ Self check-in recorded. You may optionally verify with GPS.</p>{% endif %}
+{% if record.status == 'manual' %}<p class="text-success">✓ Organizer verified. You may optionally verify with GPS.</p>{% endif %}
+{% if record.status == 'absent' %}<p class="text-danger">Marked absent. Verify with GPS before the draw, or ask the organizer to correct it.</p>{% endif %}
 <form method="post" id="checkin-form">{% csrf_token %}
 <input type="hidden" name="method" value="self">
 <input type="hidden" name="latitude">
 <input type="hidden" name="longitude">
 <input type="hidden" name="accuracy">
 {% if gps_available %}<button type="button" class="btn btn-success w-100 mb-2" id="gps-check">📍 I'm here · GPS</button>{% endif %}
-{% if record.status != 'self' %}<button type="submit" class="btn btn-outline-success w-100">I'm here · without GPS</button>{% endif %}
+{% if record.status != 'self' and record.status != 'manual' and record.status != 'absent' %}<button type="submit" class="btn btn-outline-success w-100">I'm here · without GPS</button>{% endif %}
 </form>
 <p id="gps-status" role="status" class="small mt-2"></p>
 <script>
