@@ -255,6 +255,46 @@
                         </div>
                     </div>
                     
+                    {% if prize_economy %}
+                    <section class="mb-4 border rounded p-3" id="prize-economy">
+                        <h4 class="mb-3">Tournament prizes</h4>
+                        <label class="form-label" for="prize-funding">Funding</label>
+                        <select class="form-select" name="prize_funding" id="prize-funding">
+                            <option value="free">Free — no economic prizes</option>
+                            <option value="wallet">My Wallet ({{ prize_wallet_balance|floatformat:"-3" }} CB available)</option>
+                            {% if prize_manager %}<option value="treasury">Community Treasury ({{ prize_treasury_balance|floatformat:"-3" }} CB available)</option>{% endif %}
+                        </select>
+                        <div id="prize-fields" hidden>
+                            <label class="form-label mt-3" for="prize-pool">Total CB prize pool</label>
+                            <input class="form-control" name="prize_pool" id="prize-pool" type="number" min="0" step="0.001" max="999999999.999" value="0" disabled>
+                            <div class="form-text">The system distributes the fixed budget from final standings: 3:2:1, or Super Mêlée award weights. No new CB are issued.</div>
+                            <label class="form-label mt-3" for="prize-offer">Additional sponsor prize (individual winner)</label>
+                            <select class="form-select" name="prize_offer" id="prize-offer" disabled>
+                                <option value="">None</option>
+                                {% for prize in prize_offers %}
+                                <option value="{{ prize.value }}" data-price="{{ prize.price|stringformat:'s' }}">{{ prize.title }} · {{ prize.sponsor }} · {{ prize.price|floatformat:"-3" }} CB</option>
+                                {% endfor %}
+                            </select>
+                            <p class="mt-2 mb-0">Total reserved: <strong id="prize-total">0 CB</strong></p>
+                            <div class="form-text">The full budget and prize stock are reserved at creation. Unused amounts return to the funding source. Registration remains free.</div>
+                        </div>
+                    </section>
+                    <script>
+                    (function(){
+                        const source=document.getElementById('prize-funding');
+                        const pool=document.getElementById('prize-pool');
+                        const offer=document.getElementById('prize-offer');
+                        const fields=document.getElementById('prize-fields');
+                        function refresh(){
+                            const enabled=source.value!=='free';
+                            fields.hidden=!enabled;pool.disabled=!enabled;offer.disabled=!enabled;
+                            const price=Number(offer.options[offer.selectedIndex].dataset.price||0);
+                            document.getElementById('prize-total').textContent=((Number(pool.value)||0)+price).toFixed(3).replace(/\.?0+$/,'')+' CB';
+                        }
+                        source.addEventListener('change',refresh);pool.addEventListener('input',refresh);offer.addEventListener('change',refresh);refresh();
+                    })();
+                    </script>
+                    {% endif %}
                     <!-- Submit Button -->
                     <div class="text-center mt-4">
                         <button type="submit" class="btn btn-primary btn-lg" id="create-btn">
