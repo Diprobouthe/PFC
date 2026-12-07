@@ -548,5 +548,5 @@ class TournamentCheckInRecord(models.Model):
                                       on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["checkin", "registration_id_snapshot"],
+        constraints = [models.UniqueConstraint(fields=["checkin", "registration_id_snapshot", "player"],
                                                 name="community_checkin_registration_unique")]
