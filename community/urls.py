@@ -1,11 +1,13 @@
 from django.urls import path
-from . import task_views, market_views, admin_grant_views, partner_views, treasury_views
+from . import task_views, market_views, admin_grant_views, partner_views, treasury_views, prize_views
 
 app_name = "community"
 urlpatterns = [
     path("partner/<uuid:link_id>/", partner_views.desk, name="partner"),
     path("partner/<uuid:link_id>/preview/", partner_views.preview, name="partner_preview"),
     path("partner/<uuid:link_id>/confirm/", partner_views.confirm, name="partner_confirm"),
+    path("prizes/", prize_views.plans, name="prize_plans"),
+    path("prizes/<int:plan_id>/", prize_views.action, name="prize_action"),
     path("treasury/", treasury_views.treasury, name="treasury"),
     path("treasury/contribute/", treasury_views.contribute, name="treasury_contribute"),
     path("wallet/", market_views.wallet, name="wallet"),
