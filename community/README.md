@@ -315,3 +315,17 @@ GPS attendance before the draw, but cannot override absence with a bare
 self-declaration. These rules are checked on the server, not just in the
 UI. Browser geolocation is corroborating evidence, not tamper-proof
 identity or proof of continued presence. No automatic penalties are added.
+
+### Shared I'm here flow
+
+The tournament request now reuses active, same-venue, GPS-protected manual
+Billboard presence (within the existing two-hour manual check-in window).
+Already verified entrants lock automatically and receive no prompt. Match-
+generated occupancy and legacy manual rows without GPS provenance are not
+accepted as equivalent evidence. Other entrants are directed to the existing
+Billboard I'm here action, including its GPS and venue resolution. Successful
+Billboard check-in also confirms their open same-venue tournament registrations.
+There is no independent self-declaration or second GPS endpoint. Manual
+organizer acceptance remains available for anyone whose location cannot be
+verified. GPS confirmation is a point-in-time device observation, not proof
+of continued attendance. No cancellation charge or automatic penalty is added.
