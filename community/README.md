@@ -279,53 +279,43 @@ of paid-entry prize events; no cash settlement or exchange is implemented.
 
 ## Tournament check-in (version 1)
 
-The organizer may open a check-in for an individual-registration tournament
-before team generation. An authenticated organizer/staff workflow sends
-the existing private WebSocket and opted-in Web Push prompts. A persisted
-pending roster and open/resume fallback cover missed delivery; no push is
-assumed to have been received. Resend is limited to once per minute.
+The organizer may open check-in for an individual-registration tournament
+before team generation. The request first reuses active, same-venue,
+GPS-protected manual Billboard presence within the existing two-hour
+manual check-in window. Already verified entrants lock automatically and
+receive no prompt. Match-generated occupancy and legacy manual rows
+without GPS provenance do not qualify.
 
-Players confirm their own registration. Browser GPS is optional and
-checked server-side against the uniquely configured physical venue using
-the existing configured proximity radius and a bounded accuracy reading.
-Raw coordinates are discarded; GPS is corroboration, not proof of identity.
-QR-only players and those without location access can be manually accepted.
-Only the organizer can explicitly mark an absence; silence remains pending.
-Source and time of confirmation are retained. The final roster lock prevents
-generation with unresolved registrations and excludes explicitly marked
-absent registrations before the existing draft. Late/recreated registrations
-do not inherit another check-in. If no check-in was opened, the old start
-path is unchanged. Paid registration removals use the existing refund hook.
+Only remaining pending entrants receive existing private WebSocket and
+opted-in Web Push prompts. A persisted pending roster and open/resume
+fallback cover missed delivery; no push is assumed delivered. Resend is
+limited to once per minute. Prompts lead to the existing Billboard
+I'm here action. Successful GPS-protected Billboard check-in confirms
+open same-venue tournament registrations. There is no independent
+self-declaration or second GPS endpoint. Raw coordinates are not stored
+by this attendance integration.
+
+Any player whose location cannot be verified may be manually accepted
+by the organizer, regardless of device or QR-card usage. Silence is not
+proof of absence. Only the organizer can explicitly mark an absence
+after checking in person. Manual acceptance remains correctable.
+GPS confirmation locks the registration against organizer absence,
+reset, manual-status changes, pre-start removal and the existing admin
+swap action. A player marked absent may still establish GPS attendance
+before the draw. GPS is a point-in-time device observation, not
+tamper-proof proof of identity or continued presence.
+
+The final roster lock prevents generation with unresolved registrations
+and excludes explicitly marked absences before the existing draft.
+Absent registrations currently occupy places until the draw; earlier
+release of vacant places is a separate workflow. New registrations do
+not inherit another registration's check-in record. If no check-in was
+opened, the old start path is unchanged. Paid registration removals use
+the existing refund hook.
 
 No automatic cancellation charge or no-show penalty is introduced.
-An absence record is not a determination of fault. Financial sanctions,
-self-cancellation policy, and team-entry individual payer flows require
-a separate agreed policy. No continuous location tracking or location
-history is added. No existing tournaments are backfilled.
-
-
-### GPS attendance protection
-
-Pending and self-declared attendance without valid location evidence can
-be corrected by the organizer after checking in person. Manual acceptance
-is also correctable. A successful GPS check locks the registration against
-organizer absence/reset/manual status changes, pre-start removal and the
-existing admin swap action. An absent-marked player may still establish
-GPS attendance before the draw, but cannot override absence with a bare
-self-declaration. These rules are checked on the server, not just in the
-UI. Browser geolocation is corroborating evidence, not tamper-proof
-identity or proof of continued presence. No automatic penalties are added.
-
-### Shared I'm here flow
-
-The tournament request now reuses active, same-venue, GPS-protected manual
-Billboard presence (within the existing two-hour manual check-in window).
-Already verified entrants lock automatically and receive no prompt. Match-
-generated occupancy and legacy manual rows without GPS provenance are not
-accepted as equivalent evidence. Other entrants are directed to the existing
-Billboard I'm here action, including its GPS and venue resolution. Successful
-Billboard check-in also confirms their open same-venue tournament registrations.
-There is no independent self-declaration or second GPS endpoint. Manual
-organizer acceptance remains available for anyone whose location cannot be
-verified. GPS confirmation is a point-in-time device observation, not proof
-of continued attendance. No cancellation charge or automatic penalty is added.
+An absence record is not a determination of fault. Self-cancellation,
+early vacancy release, financial sanctions and individual payments in
+team-entry tournaments remain separate work. No continuous location
+tracking or location history is added. No existing tournaments are
+backfilled.
