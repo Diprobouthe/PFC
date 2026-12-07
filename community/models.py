@@ -425,3 +425,22 @@ class TournamentPrizePlan(models.Model):
     @property
     def total_units(self):
         return self.pool_units + self.sponsor_units
+
+    @property
+    def pool_credits(self):
+        from decimal import Decimal
+        return Decimal(self.pool_units) / 1000
+
+    @property
+    def sponsor_credits(self):
+        from decimal import Decimal
+        return Decimal(self.sponsor_units) / 1000
+
+    @property
+    def total_credits(self):
+        from decimal import Decimal
+        return Decimal(self.total_units) / 1000
+
+    @property
+    def community_funded(self):
+        return self.payer.kind == Wallet.Kind.TREASURY
