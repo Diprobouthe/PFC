@@ -285,13 +285,20 @@
                         const pool=document.getElementById('prize-pool');
                         const offer=document.getElementById('prize-offer');
                         const fields=document.getElementById('prize-fields');
+                        const scenario=document.getElementById('scenario-dropdown');
                         function refresh(){
+                            const selected=scenario && scenario.options[scenario.selectedIndex];
+                            const mode=selected && selected.dataset.mode;
+                            if(mode==='vs_mode') source.value='free';
+                            source.disabled=mode==='vs_mode';
                             const enabled=source.value!=='free';
-                            fields.hidden=!enabled;pool.disabled=!enabled;offer.disabled=!enabled;
+                            fields.hidden=!enabled;pool.disabled=!enabled;
+                            if(mode==='team') offer.value='';
+                            offer.disabled=!enabled||mode==='team';
                             const price=Number(offer.options[offer.selectedIndex].dataset.price||0);
                             document.getElementById('prize-total').textContent=((Number(pool.value)||0)+price).toFixed(3).replace(/\.?0+$/,'')+' CB';
                         }
-                        source.addEventListener('change',refresh);pool.addEventListener('input',refresh);offer.addEventListener('change',refresh);refresh();
+                        source.addEventListener('change',refresh);pool.addEventListener('input',refresh);offer.addEventListener('change',refresh);if(scenario) scenario.addEventListener('change',refresh);document.addEventListener('DOMContentLoaded',refresh);refresh();
                     })();
                     </script>
                     {% endif %}
