@@ -14,7 +14,7 @@
 <div class="col"><strong class="text-danger fs-4">{{ absent_count }}</strong><br>Reported absent</div>
 </div>
 {% if not checkin.closed_at %}
-<p class="small text-muted">Silence is not absence. Manually accept anyone still pending, regardless of device. Unverified self check-ins may be corrected. GPS-confirmed attendance is locked. Mark absent only after checking in person. No CB penalty is applied automatically.</p>
+<p class="small text-muted">Silence is not absence. Manually accept anyone still pending, regardless of device. GPS-confirmed attendance is locked. Mark absent only after checking in person. No CB penalty is applied automatically.</p>
 <div class="d-flex gap-2 mb-3">
 <form method="post" action="{% url 'tournament_checkin_open' tournament.id %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm">Resend to pending players</button></form>
 <a class="btn btn-outline-secondary btn-sm" href="{% url 'tournament_checkin_manage' tournament.id %}">Refresh</a>
@@ -24,7 +24,7 @@
 <div class="card card-body mb-2">
 <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
 <strong>{{ row.registration.player.name }}</strong>
-<span class="{% if row.status == 'pending' %}text-warning{% elif row.status == 'absent' %}text-danger{% else %}text-success{% endif %}">
+<span class="{% if row.status == 'pending' or row.status == 'self' %}text-warning{% elif row.status == 'absent' %}text-danger{% else %}text-success{% endif %}">
 {% if row.record %}{{ row.record.get_status_display }}{% else %}Awaiting confirmation{% endif %}</span>
 </div>
 {% if row.record.self_confirmed_at %}<small>Self confirmation: {{ row.record.self_confirmed_at|date:"H:i" }}</small>{% endif %}
