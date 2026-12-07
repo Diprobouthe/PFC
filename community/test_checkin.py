@@ -5,11 +5,13 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from courts.models import Court, CourtComplex
+from billboard.models import BillboardEntry
+from friendly_games.models import PlayerCodename
 from teams.models import Player
 from tournaments.models import Tournament, TournamentCourt, MeleePlayer, Stage
 from tournaments.registration_services import register_melee_player_for_tournament
 from .models import TournamentCheckIn, TournamentCheckInRecord, LedgerTransaction
-from .checkin_services import (request_checkin, self_checkin, mark_registration, roster,
+from .checkin_services import (request_checkin, confirm_from_billboard, mark_registration, roster,
                               prepare_checked_roster, close_checked_roster)
 from .entry_services import create_entry_plan, entry_escrow
 from .services import EconomyError
@@ -29,6 +31,21 @@ class TournamentCheckInTests(MarketFixture, TestCase):
         self.players = [self.a, self.b, self.c] + [
             Player.objects.create(name=f"Extra {i}", team=self.a.team) for i in range(2)]
         self.regs = [MeleePlayer.objects.create(tournament=self.t, player=p) for p in self.players]
+        self.venue = CourtComplex.objects.create(name='Physical test venue', description='Test', latitude=38, longitude=23.7)
+        court = Court.objects.create(number=89211, is_available=True)
+        self.venue.courts.add(court)
+        TournamentCourt.objects.create(tournament=self.t, court=court)
+
+    def presence(self, player, venue=None, verification='normal_radius', active=True, source='manual'):
+        code = PlayerCodename.objects.get_or_create(player=player)[0].codename
+        return BillboardEntry.objects.create(codename=code, court_complex=venue or self.venue,
+            action_type='AT_COURTS', is_active=active, location_verification=verification,
+            presence_source=source)
+
+    def manual(self, player):
+        reg = self.t.melee_players.get(player=player)
+        return mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
+                                 status='manual', operator_player_id=self.a.pk)
 
     def login(self, code, manager=False):
         session = self.client.session
@@ -56,7 +73,7 @@ class TournamentCheckInTests(MarketFixture, TestCase):
     def test_manual_exception_and_explicit_absent_only(self):
         checkin = self.open()
         for p in self.players[:3]:
-            self_checkin(tournament_id=self.t.pk, player_id=p.pk, method="self")
+            self.manual(p)
         mark_registration(tournament_id=self.t.pk, registration_id=self.regs[3].pk,
                           status="manual", operator_player_id=self.a.pk)
         with self.assertRaises(EconomyError):
@@ -78,7 +95,7 @@ class TournamentCheckInTests(MarketFixture, TestCase):
     def test_late_registration_is_pending_and_cannot_inherit_another_checkin(self):
         checkin = self.open()
         for p in self.players:
-            self_checkin(tournament_id=self.t.pk, player_id=p.pk, method="self")
+            self.manual(p)
         self.regs[0].delete()
         new, _, _ = register_melee_player_for_tournament(tournament=self.t, player=self.a)
         self.assertNotEqual(new.pk, self.regs[0].pk)
@@ -87,22 +104,36 @@ class TournamentCheckInTests(MarketFixture, TestCase):
         with self.assertRaises(EconomyError):
             self.t.generate_melee_teams()
 
-    def test_gps_is_optional_and_out_of_range_never_confirms(self):
-        venue = CourtComplex.objects.create(name="Physical test venue", description="Test",
-                                            latitude=38, longitude=23.7)
-        court = Court.objects.create(number=89211, is_available=True)
-        venue.courts.add(court)
-        TournamentCourt.objects.create(tournament=self.t, court=court)
+    def test_existing_verified_presence_skips_notification(self):
+        old = self.presence(self.a)
+        self.presence(self.b, verification='')
+        self.presence(self.c, active=False)
+        self.presence(self.players[3], source='tournament_match')
+        other = CourtComplex.objects.create(name='Other courts', latitude=40, longitude=24)
+        self.presence(self.players[4], venue=other)
+        with patch("pfc_events.push_notifications.notify_tournament_checkin") as notify:
+            checkin = request_checkin(self.t.pk)
+        self.assertEqual(set(notify.call_args.args[1]), {p.pk for p in self.players[1:]})
+        row = checkin.records.get(player=self.a)
+        self.assertEqual(row.status, 'gps')
+        self.assertEqual(row.gps_confirmed_at, old.created_at)
+
+    def test_shared_im_here_api_confirms_same_venue_only(self):
         self.open()
-        with self.assertRaises(EconomyError):
-            self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="gps",
-                         location={"latitude": 40, "longitude": 23.7, "accuracy": 5})
-        row = self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="gps",
-                           location={"latitude": 38, "longitude": 23.7, "accuracy": 5})
-        self.assertEqual(row.status, "gps")
+        self.login(self.cb)
+        url = reverse('billboard:api_im_here')
+        response = self.client.post(url, {'latitude': 40, 'longitude': 23.7, 'accuracy': 5},
+                                    content_type='application/json')
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(TournamentCheckInRecord.objects.get(player=self.b).status, 'pending')
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, {'latitude': 38, 'longitude': 23.7, 'accuracy': 5,
+                                             'is_anonymous': True}, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        row = TournamentCheckInRecord.objects.get(player=self.b)
+        self.assertEqual(row.status, 'gps')
         self.assertIsNotNone(row.gps_confirmed_at)
-        self.assertEqual(self_checkin(tournament_id=self.t.pk, player_id=self.b.pk,
-                                     method="self").status, "gps")
+        self.assertTrue(BillboardEntry.objects.get(pk=response.json()['entry_id']).is_anonymous)
 
     def test_http_permissions_and_private_pending_fallback(self):
         manage = reverse("tournament_checkin_manage", args=[self.t.pk])
@@ -122,10 +153,14 @@ class TournamentCheckInTests(MarketFixture, TestCase):
         self.assertEqual(self.client.post(manage, {"status": "absent", "registration_id": self.regs[0].pk}).status_code, 404)
         pending = reverse("tournament_checkin_pending")
         self.assertEqual(self.client.get(pending).json()["pending"][0]["id"], self.t.pk)
-        self.client.post(reverse("tournament_checkin_player", args=[self.t.pk]),
-                         {"method": "self", "player_id": self.a.pk})
+        self.assertEqual(self.client.post(reverse("tournament_checkin_player", args=[self.t.pk]),
+                         {"method": "self", "player_id": self.a.pk}).status_code, 405)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("billboard:api_im_here"),
+                {"latitude": 38, "longitude": 23.7, "accuracy": 5, "player_id": self.a.pk},
+                content_type="application/json")
         self.assertEqual(self.client.get(pending).json()["pending"], [])
-        self.assertEqual(TournamentCheckInRecord.objects.get(player=self.b).status, "self")
+        self.assertEqual(TournamentCheckInRecord.objects.get(player=self.b).status, "gps")
         self.assertEqual(TournamentCheckInRecord.objects.get(player=self.a).status, "pending")
 
     def test_paid_absent_is_refunded_not_penalized(self):
@@ -141,7 +176,7 @@ class TournamentCheckInTests(MarketFixture, TestCase):
                     entry_actor_id=p.pk, confirmed_entry_units=2000)
             checkin = self.open()
             for p in self.players[:4]:
-                self_checkin(tournament_id=self.t.pk, player_id=p.pk, method="self")
+                self.manual(p)
             absent = self.t.melee_players.get(player=self.players[4])
             mark_registration(tournament_id=self.t.pk, registration_id=absent.pk,
                               status="absent", operator_player_id=self.a.pk)
@@ -157,8 +192,8 @@ class TournamentCheckInTests(MarketFixture, TestCase):
         reg = self.regs[1]
         mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
                           status="absent", operator_player_id=self.a.pk)
-        with patch("community.checkin_services.gps_in_range", return_value=True):
-            row = self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="gps")
+        confirm_from_billboard(self.presence(self.b).pk)
+        row = TournamentCheckInRecord.objects.get(player=self.b)
         self.assertEqual(row.status, "gps")
         for status in ("absent", "pending", "manual"):
             with self.assertRaises(EconomyError):
@@ -171,19 +206,11 @@ class TournamentCheckInTests(MarketFixture, TestCase):
         self.assertEqual(row.status, "gps")
         self.assertTrue(MeleePlayer.objects.filter(pk=self.regs[1].pk).exists())
 
-    def test_unverified_self_confirmation_can_be_corrected(self):
+    def test_unverified_presence_does_not_override_absence(self):
         self.open()
-        reg = self.regs[1]
-        self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="self")
-        row = mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
+        row = mark_registration(tournament_id=self.t.pk, registration_id=self.regs[1].pk,
                                 status="absent", operator_player_id=self.a.pk)
-        self.assertEqual(row.status, "absent")
-        self.assertIsNotNone(row.self_confirmed_at)
-        self.assertIsNone(row.gps_confirmed_at)
-        with self.assertRaises(EconomyError):
-            self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="self")
-        with patch("community.checkin_services.gps_in_range", return_value=False):
-            with self.assertRaises(EconomyError):
-                self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="gps")
+        confirm_from_billboard(self.presence(self.b, verification="").pk)
         row.refresh_from_db()
         self.assertEqual(row.status, "absent")
+        self.assertIsNone(row.gps_confirmed_at)
