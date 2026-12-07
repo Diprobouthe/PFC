@@ -1,0 +1,13 @@
+{% load i18n %}
+{% with prize=tournament.community_prize_plan %}
+{% if prize %}
+<section class="card card-body mb-3 mx-2 mt-3" style="color:#172938;background:#fff;border:1px solid #d5e0dc" aria-label="{% translate 'Tournament prizes' %}">
+  <h2 class="h5 mb-2"><i class="fas fa-trophy" aria-hidden="true"></i> {% translate "Tournament prizes" %}</h2>
+  <div class="small text-muted">{% if prize.community_funded %}{% translate "Community funded" %}{% else %}{% translate "Funded by" %} {{ prize.organizer.name }}{% endif %} · {{ prize.get_status_display }}</div>
+  {% if prize.pool_units %}<div class="mt-2"><strong>{{ prize.pool_credits|floatformat:"-3" }} CB</strong> {% translate "Prize pool" %}</div>
+  <small>{% if tournament.shuffle_players_after_round %}{% translate "Shared proportionally by athletic distinctions." %}{% else %}{% translate "Podium shares: 3:2:1." %}{% endif %}</small>{% endif %}
+  {% if prize.offer_id %}<div class="mt-2"><strong>{{ prize.title_snapshot }}</strong> · {{ prize.sponsor_name_snapshot }}</div><small>{% translate "Additional sponsored prize for first place." %}</small>{% endif %}
+  {% if prize.status == 'settled' %}<a class="btn btn-outline-success btn-sm mt-2" href="{% url 'community:market_orders' %}">{% translate "My rewards and collection QR" %}</a>{% endif %}
+</section>
+{% endif %}
+{% endwith %}
