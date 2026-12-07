@@ -48,6 +48,25 @@
 <button type="submit" class="btn btn-success w-100" {% if pending_count or present_count < 4 %}disabled{% endif %} onclick="return confirm('Start with confirmed players only? Reported absent registrations will be removed before the draw.')">Confirm &amp; Start · {{ present_count }} players</button>
 </form>
 {% if pending_count %}<small>Resolve all pending registrations first.</small>{% endif %}
+{{ signature|json_script:"checkin-roster-signature" }}
+<script>
+(function(){
+ const sig=JSON.parse(document.getElementById("checkin-roster-signature").textContent);
+ let posting=false;
+ document.addEventListener("submit",function(){posting=true;});
+ async function refresh(){
+   if(posting || document.hidden)return;
+   try{
+     const response=await fetch("?state=1",{cache:"no-store"});
+     if(!response.ok)return;
+     const state=await response.json();
+     if(!posting && (state.closed || state.signature!==sig))location.reload();
+   }catch(e){}
+ }
+ setInterval(refresh,8000);
+ document.addEventListener("visibilitychange",refresh);
+})();
+</script>
 {% endif %}
 </div>
 {% endblock %}
