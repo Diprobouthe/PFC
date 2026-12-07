@@ -117,7 +117,7 @@ def refund_removed_registration(registration):
 @transaction.atomic
 def settle_entries(tournament_id):
     from tournaments.models import Tournament
-    from tournaments.player_history import _is_finalized_for_history
+    from tournaments.player_history import _is_finalized_for_history, _completed_participation_by_player
     if not TournamentEntryPlan.objects.filter(tournament_id=tournament_id).exists():
         return None
     t = Tournament.objects.select_for_update().get(pk=tournament_id)
@@ -136,8 +136,11 @@ def settle_entries(tournament_id):
     from tournaments.models import PlayerTournamentHistory
     played = set(PlayerTournamentHistory.objects.filter(tournament=t, matches_played__gt=0)
                  .values_list("player_id", flat=True))
-    if not played:
+    actual = set(_completed_participation_by_player(t))
+    if not played or played != actual:
         return None
+    if not played.issubset({p.player_id for p in payments}):
+        raise EconomyError("Completed match participation includes an unpaid player")
     for payment in payments:
         if payment.player_id not in played:
             _refund(payment, plan)
