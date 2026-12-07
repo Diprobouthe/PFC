@@ -31,6 +31,10 @@ def create_entry_plan(*, tournament, actor_id, fee_units, treasury_funded=False)
             or t.matches.exists() or t.melee_players.exists()
             or t.registration_type != "free"):
         raise EconomyError("CB entry fees require a new individual-registration tournament")
+    from .models import TournamentPrizePlan
+    prize = TournamentPrizePlan.objects.filter(tournament=t).first()
+    if treasury_funded != bool(prize and prize.community_funded):
+        raise EconomyError("Entry revenue must follow the approved prize funding source")
     if treasury_funded and not is_manager(actor_id):
         raise EconomyError("Community treasury authorization required")
     _lock_issuer()
@@ -127,6 +131,17 @@ def settle_entries(tournament_id):
             (p.registration_id, p.player_id) for p in payments}:
         raise EconomyError("Paid roster mismatch; review before settling")
     _lock_issuer()
+    # Players who never actually played (e.g. unmatched waitlist) do not
+    # pay for a service they did not receive. Final history is the evidence.
+    from tournaments.models import PlayerTournamentHistory
+    played = set(PlayerTournamentHistory.objects.filter(tournament=t, matches_played__gt=0)
+                 .values_list("player_id", flat=True))
+    if not played:
+        return None
+    for payment in payments:
+        if payment.player_id not in played:
+            _refund(payment, plan)
+    payments = [p for p in payments if p.status == P.HELD]
     total = sum(p.units for p in payments)
     if total:
         # Settle per payment to preserve bounded ledger deltas and exact audit.
