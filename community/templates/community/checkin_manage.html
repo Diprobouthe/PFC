@@ -45,9 +45,9 @@
 {% endif %}
 {% if not checkin.closed_at %}
 <form method="post" action="{% url 'start_tournament' tournament.id %}" class="mt-3">{% csrf_token %}
-<button type="submit" class="btn btn-success w-100" {% if pending_count or present_count < 4 %}disabled{% endif %} onclick="return confirm('Start with confirmed players only? Reported absent registrations will be removed before the draw.')">Confirm &amp; Start · {{ present_count }} players</button>
+<button type="submit" class="btn btn-success w-100" {% if pending_count or present_count < minimum_confirmed %}disabled{% endif %} onclick="return confirm('Start with confirmed players only? Reported absent registrations will be removed before the draw.')">Confirm &amp; Start · {{ present_count }} players</button>
 </form>
-{% if pending_count %}<small>Resolve all pending registrations first.</small>{% endif %}
+{% if pending_count %}<small>Resolve all pending registrations first.</small>{% elif present_count < minimum_confirmed %}<small>At least {{ minimum_confirmed }} confirmed players are required for this format.</small>{% endif %}
 {{ signature|json_script:"checkin-roster-signature" }}
 <script>
 (function(){
