@@ -165,7 +165,8 @@ def simple_creator_home(request):
 
 def create_simple_tournament(request):
     """Keep the original free path; funded creation is an atomic opt-in."""
-    if request.method != "POST" or request.POST.get("prize_funding", "free") == "free":
+    if request.method != "POST" or (request.POST.get("prize_funding", "free") == "free"
+            and request.POST.get("entry_fee", "0") in ("", "0", "0.0", "0.00", "0.000")):
         return _create_simple_tournament(request)
     from community.prize_creator import parse
     from community.services import EconomyError
@@ -498,7 +499,13 @@ def _create_simple_tournament(request, funding=None):
         
         if funding is not None:
             from community.prize_services import reserve_prize
-            reserve_prize(tournament=tournament, **funding)
+            from community.entry_services import create_entry_plan
+            fee_units = funding.get("fee_units", 0)
+            if funding["funding"] != "free":
+                reserve_prize(tournament=tournament, **{k: v for k, v in funding.items() if k != "fee_units"})
+            if fee_units:
+                create_entry_plan(tournament=tournament, actor_id=funding["actor_id"],
+                                  fee_units=fee_units, treasury_funded=funding["funding"] == "treasury")
 
         # No real court assignment needed for virtual courts
         
@@ -573,6 +580,13 @@ def simple_creator_success(request):
 
 def _has_simple_tournament_management_access(request, tournament):
     """Return whether this request has the existing creator-session or staff access."""
+    from community.entry_services import entry_plan
+    from community.prize_creator import _player
+    from community.market_services import is_manager
+    plan = entry_plan(tournament)
+    if plan:
+        actor = _player(request)
+        return bool(actor and (plan.organizer_id == actor.pk or is_manager(actor.pk)))
     if request.user.is_staff:
         return True
     tournament_info = request.session.get('simple_tournament_info') or {}
@@ -732,6 +746,11 @@ def start_tournament(request, tournament_id):
 
     try:
         tournament = Tournament.objects.get(id=tournament_id)
+
+        from community.entry_services import entry_plan
+        if entry_plan(tournament) and not _has_simple_tournament_management_access(request, tournament):
+            messages.error(request, 'Paid tournament management access is required.')
+            return redirect('manage_tournament', tournament_id=tournament_id)
 
         if tournament.is_melee:
             # ---- Mêlée / Super Mêlée path ----
