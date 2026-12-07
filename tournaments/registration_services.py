@@ -108,7 +108,8 @@ def register_team_for_tournament(*, team, tournament, voucher_code=None):
 
 
 @transaction.atomic
-def register_melee_player_for_tournament(*, player, tournament, voucher_code=None):
+def register_melee_player_for_tournament(*, player, tournament, voucher_code=None,
+                                         entry_actor_id=None, confirmed_entry_units=None):
     """Create one Mêlée player registration after centralized eligibility checks."""
     tournament = _lock_tournament(tournament)
     if not tournament.is_melee:
@@ -137,5 +138,12 @@ def register_melee_player_for_tournament(*, player, tournament, voucher_code=Non
         tournament=tournament,
         player=player,
     )
+    from community.entry_services import collect_entry
+    from community.services import EconomyError
+    try:
+        collect_entry(tournament=tournament, registration=registration,
+                      actor_id=entry_actor_id, confirmed_units=confirmed_entry_units)
+    except EconomyError as exc:
+        raise TournamentRegistrationEligibilityError(str(exc)) from exc
     redemption = _consume_voucher(voucher=voucher, player=player)
     return registration, True, redemption
