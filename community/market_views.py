@@ -90,9 +90,9 @@ class OfferForm(StyledForm):
         if offer and offer.sponsor_id:
             qs = Sponsor.objects.filter(Q(is_active=True) | Q(pk=offer.sponsor_id))
         self.fields["sponsor"].queryset = qs
-        if offer and offer.orders.exists():
+        if offer and (offer.orders.exists() or offer.tournamentprizeplan_set.exists()):
             self.fields["sponsor"].disabled = True
-            self.fields["sponsor"].help_text = "Sponsor is fixed after the first purchase."
+            self.fields["sponsor"].help_text = "Sponsor is fixed after the first purchase or prize reservation."
 
     def clean(self):
         data = super().clean()
@@ -308,8 +308,8 @@ def offer_editor(request, offer_id=None):
                     offer = MarketOffer(created_by=player)
                 sponsor = data["sponsor"]
                 sponsor_id = sponsor.pk if sponsor else None
-                if offer_id and offer.sponsor_id != sponsor_id and offer.orders.exists():
-                    raise EconomyError("Sponsor cannot change after the first purchase.")
+                if offer_id and offer.sponsor_id != sponsor_id and (offer.orders.exists() or offer.tournamentprizeplan_set.exists()):
+                    raise EconomyError("Sponsor cannot change after the first purchase or prize reservation.")
                 if sponsor and not sponsor.is_active and data["is_active"]:
                     raise EconomyError("An inactive Sponsor cannot publish an offer.")
                 offer.sponsor = sponsor

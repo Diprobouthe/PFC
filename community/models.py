@@ -295,6 +295,8 @@ class MarketOrder(models.Model):
     sponsor_credit_units = models.PositiveBigIntegerField(default=0)
     closed_by_sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
                                           related_name="deliveries")
+    prize_plan = models.OneToOneField("TournamentPrizePlan", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="collection_order")
     title_snapshot = models.CharField(max_length=100)
     description_snapshot = models.TextField(max_length=2000)
     price_units = models.PositiveBigIntegerField()
@@ -392,3 +394,63 @@ class MarketPermission(models.Model):
 
     def __str__(self):
         return f"{self.player} — {self.get_role_display()}"
+
+
+class TournamentPrizePlan(models.Model):
+    """Immutable funding terms; athletic results remain in tournaments."""
+    class Status(models.TextChoices):
+        RESERVED = "reserved", "Funded"
+        SETTLED = "settled", "Awarded"
+        CANCELLED = "cancelled", "Cancelled"
+
+    tournament = models.OneToOneField("tournaments.Tournament", on_delete=models.PROTECT,
+                                       related_name="community_prize_plan")
+    organizer = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    payer = models.ForeignKey(Wallet, on_delete=models.PROTECT)
+    pool_units = models.PositiveBigIntegerField(default=0)
+    offer = models.ForeignKey(MarketOffer, null=True, blank=True, on_delete=models.PROTECT)
+    sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT)
+    sponsor_units = models.PositiveBigIntegerField(default=0)
+    sponsor_credit_units = models.PositiveBigIntegerField(default=0)
+    title_snapshot = models.CharField(max_length=100, blank=True)
+    description_snapshot = models.TextField(blank=True)
+    sponsor_name_snapshot = models.CharField(max_length=200, blank=True)
+    offer_revision = models.DateTimeField(null=True, blank=True)
+    policy_version = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.RESERVED)
+    result = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def total_units(self):
+        return self.pool_units + self.sponsor_units
+
+    @property
+    def pool_credits(self):
+        from decimal import Decimal
+        return Decimal(self.pool_units) / 1000
+
+    @property
+    def sponsor_credits(self):
+        from decimal import Decimal
+        return Decimal(self.sponsor_units) / 1000
+
+    @property
+    def total_credits(self):
+        from decimal import Decimal
+        return Decimal(self.total_units) / 1000
+
+    @property
+    def community_funded(self):
+        return self.payer.kind == Wallet.Kind.TREASURY
+
+    @property
+    def award_rows(self):
+        from decimal import Decimal
+        from teams.models import Player
+        allocations = self.result.get("allocations", {})
+        players = Player.objects.in_bulk([int(pid) for pid in allocations])
+        return [{"name": players[int(pid)].name, "credits": Decimal(units) / 1000}
+                for pid, units in sorted(allocations.items(), key=lambda row: (-row[1], int(row[0])))
+                if int(pid) in players]

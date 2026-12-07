@@ -211,3 +211,37 @@ Sponsor wallets cannot spend in the Market or transfer to personal wallets.
 The treasury's pending Market refund liabilities remain unavailable for spending.
 General contributions only in this increment; targeted funding and tournament
 prizes require their own reservation and final placement integration.
+
+
+## Tournament prize budgets (version 1)
+
+Scenario creation remains unchanged unless an eligible signed-in player
+chooses funded prizes. The personal Wallet is available to members; only
+the existing Market manager role can choose the Community Treasury. Reserve
+the complete CB pool and any separately selected sponsor product in one
+atomic creation. No existing tournaments are backfilled.
+
+For Super Mêlée, distribute the fixed pool by accumulated Great Journey
+weights: 3/2/1 podium, 4/7/10 for 3/4/5+ consecutive wins, 6 for top points
+and 6 for best win rate (minimum 3 games, at least 80%). Ordinary Mêlée and
+team formats use 3:2:1, shared tied places and actual match participants,
+not current team affiliations. Missing or ineligible shares return to the
+funder; VS and team formats lacking an authoritative supported podium are
+not funded in this version. All allocations conserve integer milli-CB.
+Sporting finalization and existing organizer rewards are unchanged.
+Settlement is an idempotent after-commit projection of finalized history;
+an authorized retry is available under Funded tournaments.
+
+A sponsor product is reserved from real stock with frozen terms and issued
+to the eligible individual first-place winner as an ordinary single-use
+collection QR, without debiting the winner. The reserved CB are burned on
+delivery and the existing sponsor credit is minted exactly once. Unfulfilled
+prizes refund the original funding source, not the recipient. Cancelled,
+archived tournaments release funds/stock through the authorized funding
+page; no destructive deletion of financial history is permitted.
+
+Entry remains free or uses the legacy registration system as before.
+Direct CB entry fees and organizer revenue/refund escrow are intentionally
+not enabled by this PR; all registration paths and payer consent must be
+covered by a separate release. No automatic funding request or issuance
+covers an underfunded prize; creation fails and rolls back.

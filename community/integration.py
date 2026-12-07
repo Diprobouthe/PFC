@@ -168,6 +168,11 @@ def process_super_melee(tournament_id):
     return reward_super_melee(tournament_id)
 
 
+def process_tournament_prize(tournament_id):
+    from .prize_services import settle_prize
+    return settle_prize(tournament_id)
+
+
 def process_score_helper(event_id):
     from .helper_rewards import reward_score_helper
     return reward_score_helper(event_id)
@@ -176,7 +181,8 @@ def process_score_helper(event_id):
 PROCESSORS = {"presence": process_presence, "friendly": process_friendly,
               "training": process_training, "crowd": process_crowd,
               "training_helpers": process_training_helpers,
-              "super_melee": process_super_melee, "score_helper": process_score_helper}
+              "super_melee": process_super_melee, "score_helper": process_score_helper,
+              "tournament_prize": process_tournament_prize}
 
 
 def schedule_reward(kind, source_id):
