@@ -20,6 +20,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from PIL import Image, ImageOps
 
 from .integration import pilot_config, private_wallet_summary
+from .treasury_views import contribution_context
 from .market_services import (is_manager, require_manager, purchase, close_order,
                               burn_credits, treasury_summary, can_confirm_delivery)
 from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry, Sponsor
@@ -159,6 +160,7 @@ def wallet(request):
                for entry in entries]
     return render(request, "community/wallet.html", {
         "player": player, "community_wallet": summary, "history": history,
+        **contribution_context(),
     })
 
 
@@ -175,6 +177,7 @@ def market(request):
     balance = _balance(player)
     return render(request, "community/market.html", {
         "rows": offer_rows(offers), "balance": balance, "manager": is_manager(player.pk),
+        **contribution_context(),
         "can_deliver": can_confirm_delivery(player.pk),
         "categories": MarketOffer.Category.choices, "category": category,
     })
