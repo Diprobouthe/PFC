@@ -245,3 +245,33 @@ Direct CB entry fees and organizer revenue/refund escrow are intentionally
 not enabled by this PR; all registration paths and payer consent must be
 covered by a separate release. No automatic funding request or issuance
 covers an underfunded prize; creation fails and rolls back.
+
+
+## Tournament entry fees (version 1)
+
+Independent of the prize pool. Only newly created Scenario tournaments
+with individual registration (Mêlée, Super Mêlée, Tête-à-tête) may have a
+positive CB fee in this release. Team-entry and VS remain free/manual;
+a future team-entry release must define a consenting payer and fee basis.
+A zero fee preserves the existing free registration path. Legacy Scenario
+creation vouchers and manual registration vouchers remain independent.
+
+A signed-in player sees the fixed fee and explicitly confirms payment;
+registration and ledger reserve commit atomically. Legacy QR delegation,
+manual codename sign-in and team sign-in cannot debit a Wallet. Starting
+a paid event requires a fully paid roster. Before start, removing a
+registration refunds its original payer, and re-registration requires
+fresh consent. Swapping paid identities is disallowed.
+
+Entry fees are held separately from the independently funded prize pool.
+Upon authoritative completion, proceeds for actual participants go to
+the organizer; for Treasury-funded events, proceeds return to the
+Treasury. Players without any completed-match participation are refunded.
+No additional credits are issued. If the event is cancelled, the authorized
+organizer/manager can return all entries and any reserved prize budget in
+one transaction. Financial records are retained and cannot be reversed
+through generic ledger reversal. No existing tournaments are backfilled.
+
+This implementation is not a determination of the legal status of paid
+competitions with prizes. Review applicable rules before production rollout
+of paid-entry prize events; no cash settlement or exchange is implemented.
