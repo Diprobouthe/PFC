@@ -192,3 +192,11 @@ class InviteConsumer(AsyncWebsocketConsumer):
             "object_type": event.get("object_type", ""),
             "object_id": event.get("object_id"),
         }))
+
+
+    async def tournament_checkin_requested(self, event):
+        await self.send(text_data=json.dumps({
+            "type": "tournament.checkin_requested",
+            "tournament_id": event["tournament_id"],
+            "name": event["name"], "url": event["url"],
+        }))

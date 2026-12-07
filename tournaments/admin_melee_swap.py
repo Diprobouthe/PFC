@@ -127,6 +127,10 @@ def perform_melee_swap(tournament, outgoing_player, incoming_player, admin_user,
                     ),
                 }
 
+            from community.checkin_services import protected_registration
+            if protected_registration(melee_reg):
+                return {"success": False, "message": "GPS-confirmed players cannot be replaced."}
+
             # ── 2. Guard: immutable round history after generation ─────────
             if tournament.melee_teams_generated:
                 return {

@@ -1,9 +1,14 @@
 from django.urls import path, include
 from . import views
+from community import checkin_views
 
 from cert_ratings.peta_audit_pdf import peta_audit_pdf
 
 urlpatterns = [
+    path('checkin/pending/', checkin_views.pending, name='tournament_checkin_pending'),
+    path('<int:tournament_id>/checkin/request/', checkin_views.open_checkin, name='tournament_checkin_open'),
+    path('<int:tournament_id>/checkin/manage/', checkin_views.manage, name='tournament_checkin_manage'),
+    path('<int:tournament_id>/checkin/', checkin_views.player_checkin, name='tournament_checkin_player'),
     path('<int:tournament_id>/peta/audit/pdf/', peta_audit_pdf, name='peta_audit_pdf'),
     path('', views.tournament_list, name='tournament_list'),
     path('<int:tournament_id>/', views.tournament_detail, name='tournament_detail'),

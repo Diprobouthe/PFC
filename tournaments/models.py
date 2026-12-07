@@ -493,6 +493,8 @@ class Tournament(models.Model):
         
         from community.entry_services import verify_paid_roster
         verify_paid_roster(self)
+        from community.checkin_services import prepare_checked_roster, close_checked_roster
+        attendance = prepare_checked_roster(self)
 
         # Clear any existing mêlée teams for this tournament to prevent duplicates
         self._clear_existing_melee_teams()
@@ -547,6 +549,10 @@ class Tournament(models.Model):
         else:  # default to random
             teams_created = self._generate_random_teams(melee_players, team_size)
         
+        if attendance and not teams_created:
+            raise ValueError('No teams generated; check-in remains open')
+        close_checked_roster(attendance)
+
         # Mark Teams as generated after their assignment state is prepared.
         self.melee_teams_generated = True
         self.save(update_fields=['melee_teams_generated'])

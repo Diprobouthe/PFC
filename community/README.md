@@ -275,3 +275,47 @@ through generic ledger reversal. No existing tournaments are backfilled.
 This implementation is not a determination of the legal status of paid
 competitions with prizes. Review applicable rules before production rollout
 of paid-entry prize events; no cash settlement or exchange is implemented.
+
+
+## Tournament check-in (version 1)
+
+The organizer may open check-in for an individual-registration tournament
+before team generation. The request first reuses active, same-venue,
+GPS-protected manual Billboard presence within the existing two-hour
+manual check-in window. Already verified entrants lock automatically and
+receive no prompt. Match-generated occupancy and legacy manual rows
+without GPS provenance do not qualify.
+
+Only remaining pending entrants receive existing private WebSocket and
+opted-in Web Push prompts. A persisted pending roster and open/resume
+fallback cover missed delivery; no push is assumed delivered. Resend is
+limited to once per minute. Prompts lead to the existing Billboard
+I'm here action. Successful GPS-protected Billboard check-in confirms
+open same-venue tournament registrations. There is no independent
+self-declaration or second GPS endpoint. Raw coordinates are not stored
+by this attendance integration.
+
+Any player whose location cannot be verified may be manually accepted
+by the organizer, regardless of device or QR-card usage. Silence is not
+proof of absence. Only the organizer can explicitly mark an absence
+after checking in person. Manual acceptance remains correctable.
+GPS confirmation locks the registration against organizer absence,
+reset, manual-status changes, pre-start removal and the existing admin
+swap action. A player marked absent may still establish GPS attendance
+before the draw. GPS is a point-in-time device observation, not
+tamper-proof proof of identity or continued presence.
+
+The final roster lock prevents generation with unresolved registrations
+and excludes explicitly marked absences before the existing draft.
+Absent registrations currently occupy places until the draw; earlier
+release of vacant places is a separate workflow. New registrations do
+not inherit another registration's check-in record. If no check-in was
+opened, the old start path is unchanged. Paid registration removals use
+the existing refund hook.
+
+No automatic cancellation charge or no-show penalty is introduced.
+An absence record is not a determination of fault. Self-cancellation,
+early vacancy release, financial sanctions and individual payments in
+team-entry tournaments remain separate work. No continuous location
+tracking or location history is added. No existing tournaments are
+backfilled.
