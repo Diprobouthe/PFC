@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Tournament entry income" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'community:wallet' %}">← {% translate "My Wallet" %}</a>
+<h1 class="h4 mt-3">{% translate "Tournament entry income" %}</h1>
+{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+{% for plan in plans %}
+<article class="card card-body mb-3">
+<h2 class="h6"><a href="{% url 'tournament_detail' plan.tournament_id %}">{{ plan.tournament.name }}</a></h2>
+<p>{{ plan.get_status_display }} · {% if plan.community_funded %}{% translate "Community Treasury" %}{% else %}{{ plan.organizer.name }}{% endif %}</p>
+<p>{% translate "Entry per player" %}: <strong>{{ plan.fee_credits|floatformat:"-3" }} CB</strong></p>
+<p>{% if plan.status == 'open' %}{% translate "Reserved revenue" %}{% else %}{% translate "Settled revenue" %}{% endif %}: <strong>{{ plan.revenue_credits|floatformat:"-3" }} CB</strong></p>
+{% if plan.status == 'open' %}
+{% if plan.tournament.automation_status == 'completed' %}
+<form method="post" action="{% url 'community:entry_action' plan.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" name="action" value="retry">{% translate "Retry settlement" %}</button></form>
+{% elif plan.tournament.is_archived or not plan.tournament.melee_teams_generated %}
+<form method="post" action="{% url 'community:entry_action' plan.pk %}" onsubmit="return confirm('Cancel this tournament and refund all entry fees and reserved prizes?')">{% csrf_token %}<button class="btn btn-outline-danger" name="action" value="cancel">{% translate "Cancel and refund" %}</button></form>
+{% else %}<small>{% translate "Revenue stays reserved until authoritative completion." %}</small>{% endif %}
+{% endif %}
+</article>
+{% empty %}<p>{% translate "No paid-entry tournaments." %}</p>{% endfor %}
+</div>
+{% endblock %}
