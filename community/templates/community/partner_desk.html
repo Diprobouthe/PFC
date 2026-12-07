@@ -28,6 +28,18 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 <strong id="partnerWalletBalance">{{ wallet_balance|floatformat:"-3" }}</strong>
 <small>{% translate "Available balance" %}</small>
 </section>
+<section class="wallet">
+<small>{% translate "Available community credits" %}</small>
+<strong>{{ treasury.available|floatformat:"-3" }} CB</strong>
+<form method="post">
+{% csrf_token %}
+<input type="hidden" name="contribution_id" value="{{ contribution_id }}">
+<label for="partnerContribution">{% translate "Contribution in CB" %}</label>
+<input id="partnerContribution" type="number" name="amount" min="0.001" step="0.001" required>
+<button class="primary" name="action" value="contribute" {% if not wallet_balance %}disabled{% endif %}>{% translate "Donate CB" %}</button>
+</form>
+<small>{% translate "Direct contribution to the community. No personal redemption." %}</small>
+</section>
 <button type="button" class="primary" onclick="openQrScanner()">▦ {% translate "Scan collection QR" %}</button>
 <p>{% translate "Confirm only when this order is being handed over." %}</p>
 <section class="history">
