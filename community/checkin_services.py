@@ -100,14 +100,17 @@ def self_checkin(*, tournament_id, player_id, method, location=None):
     if not checkin or not reg:
         raise EconomyError("No open check-in for your registration")
     row = _record(checkin, reg)
-    if row.status == S.MANUAL:
-        return row
-    if row.status == S.ABSENT:
-        raise EconomyError("The organizer has marked you absent. Ask the organizer to correct it.")
     if method not in ("self", "gps"):
         raise EconomyError("Invalid check-in method")
-    if method == "gps" and not gps_in_range(t, location):
-        raise EconomyError("GPS could not verify this venue. Use self check-in or ask the organizer.")
+    if row.gps_confirmed_at is not None:
+        return row
+    if method == "gps":
+        if not gps_in_range(t, location):
+            raise EconomyError("GPS could not verify this venue. Use self check-in or ask the organizer.")
+    elif row.status == S.MANUAL:
+        return row
+    elif row.status == S.ABSENT:
+        raise EconomyError("The organizer marked you absent. Verify with GPS or ask them to correct it.")
     now = timezone.now()
     row.self_confirmed_at = row.self_confirmed_at or now
     if method == "gps":
@@ -129,6 +132,8 @@ def mark_registration(*, tournament_id, registration_id, status, operator_player
     if status not in (S.MANUAL, S.ABSENT, S.PENDING):
         raise EconomyError("Invalid organizer decision")
     row = _record(checkin, reg)
+    if row.gps_confirmed_at is not None or row.status == S.GPS:
+        raise EconomyError("GPS-confirmed attendance is locked; the organizer cannot remove or reset it")
     row.status = status
     row.operator_at = timezone.now()
     row.operator_player_id = operator_player_id
@@ -160,6 +165,9 @@ def prepare_checked_roster(tournament):
     required = minimum_confirmed(tournament)
     if len(present) < required:
         raise EconomyError(f"At least {required} confirmed players are required for this format")
+    if any(row["record"] and row["record"].gps_confirmed_at
+           and row["status"] != S.GPS for row in rows):
+        raise EconomyError("GPS-confirmed attendance cannot be overridden")
     absent_ids = [row["registration"].pk for row in rows if row["status"] == S.ABSENT]
     if absent_ids:
         tournament.melee_players.filter(pk__in=absent_ids).delete()
@@ -170,3 +178,26 @@ def close_checked_roster(checkin):
     if checkin:
         checkin.closed_at = timezone.now()
         checkin.save(update_fields=["closed_at"])
+
+
+def protected_registration(registration):
+    """Call under the tournament lock for any removal or identity replacement."""
+    return TournamentCheckInRecord.objects.filter(
+        checkin__tournament_id=registration.tournament_id,
+        checkin__closed_at__isnull=True,
+        registration_id_snapshot=registration.pk,
+        player_id=registration.player_id,
+        gps_confirmed_at__isnull=False,
+    ).exists()
+
+
+@transaction.atomic
+def guard_registration_delete(registration):
+    # Skip legacy tournaments without any check-in, preserving their lifecycle.
+    if not TournamentCheckIn.objects.filter(tournament_id=registration.tournament_id,
+                                            closed_at__isnull=True).exists():
+        return
+    from tournaments.models import Tournament
+    t = Tournament.objects.select_for_update().get(pk=registration.tournament_id)
+    if t.is_active and not t.is_archived and not t.melee_teams_generated and protected_registration(registration):
+        raise EconomyError("GPS-confirmed player cannot be removed by the organizer")
