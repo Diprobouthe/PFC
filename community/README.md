@@ -302,3 +302,16 @@ An absence record is not a determination of fault. Financial sanctions,
 self-cancellation policy, and team-entry individual payer flows require
 a separate agreed policy. No continuous location tracking or location
 history is added. No existing tournaments are backfilled.
+
+
+### GPS attendance protection
+
+Pending and self-declared attendance without valid location evidence can
+be corrected by the organizer after checking in person. Manual acceptance
+is also correctable. A successful GPS check locks the registration against
+organizer absence/reset/manual status changes, pre-start removal and the
+existing admin swap action. An absent-marked player may still establish
+GPS attendance before the draw, but cannot override absence with a bare
+self-declaration. These rules are checked on the server, not just in the
+UI. Browser geolocation is corroborating evidence, not tamper-proof
+identity or proof of continued presence. No automatic penalties are added.
