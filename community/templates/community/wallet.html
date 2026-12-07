@@ -7,6 +7,7 @@
 <a class="cb-back" href="{% url 'player_profile' player.pk %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "My Profile" %}</a>
 {% include "community/partials/wallet_summary.html" %}
 {% include "community/partials/treasury_card.html" %}
+<a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:prize_plans' %}">{% translate "My funded tournaments" %}</a>
 <section class="cb-panel cb-collection mt-3" aria-label="{% translate 'Chinese Boules banknotes' %}">
 <div class="cb-collection-head"><h2 class="h6 mb-0">{% translate "Chinese Boules banknotes" %}</h2><small class="text-muted">{% translate "Christmas Edition 2024" %}</small></div>
 <div class="cb-notes">
@@ -20,7 +21,7 @@
 <p class="small text-muted">{% translate "Latest 30 transactions" %}</p>
 <ul class="cb-history">
 {% for row in history %}
-<li><span>{% if row.entry.transaction.reason == 'treasury_contribution' %}{% translate 'Community contribution' %}{% elif row.entry.transaction.reason == 'practice_deposit' %}{% translate 'Practice deposit' %}{% elif row.entry.transaction.reason == 'practice_refund' %}{% translate 'Practice deposit returned' %}{% elif row.entry.transaction.reason == 'practice_fee' %}{% translate 'Expired practice deposit' %}{% elif row.entry.transaction.reason == 'coach_deposit' %}{% translate 'Coach Report reservation' %}{% elif row.entry.transaction.reason == 'coach_refund' %}{% translate 'Coach Report refund' %}{% elif row.entry.transaction.reason == 'match_broadcast' %}{% translate 'Match Broadcast reward' %}{% else %}{{ row.entry.transaction.get_kind_display }}{% endif %}<small>{{ row.entry.transaction.created_at|date:"d/m/Y H:i" }}</small></span><strong>{% if row.amount > 0 %}+{% endif %}{{ row.amount|floatformat:"-3" }} CB</strong></li>
+<li><span>{% if row.entry.transaction.reason == 'tournament_prize_reserve' %}{% translate 'Tournament prize budget' %}{% elif row.entry.transaction.reason == 'tournament_prize_settle' %}{% translate 'Athletic prize' %}{% elif row.entry.transaction.reason == 'tournament_prize_unused' or row.entry.transaction.reason == 'tournament_prize_cancel' or row.entry.transaction.reason == 'tournament_prize_refund' %}{% translate 'Prize budget returned' %}{% elif row.entry.transaction.reason == 'treasury_contribution' %}{% translate 'Community contribution' %}{% elif row.entry.transaction.reason == 'practice_deposit' %}{% translate 'Practice deposit' %}{% elif row.entry.transaction.reason == 'practice_refund' %}{% translate 'Practice deposit returned' %}{% elif row.entry.transaction.reason == 'practice_fee' %}{% translate 'Expired practice deposit' %}{% elif row.entry.transaction.reason == 'coach_deposit' %}{% translate 'Coach Report reservation' %}{% elif row.entry.transaction.reason == 'coach_refund' %}{% translate 'Coach Report refund' %}{% elif row.entry.transaction.reason == 'match_broadcast' %}{% translate 'Match Broadcast reward' %}{% else %}{{ row.entry.transaction.get_kind_display }}{% endif %}<small>{{ row.entry.transaction.created_at|date:"d/m/Y H:i" }}</small></span><strong>{% if row.amount > 0 %}+{% endif %}{{ row.amount|floatformat:"-3" }} CB</strong></li>
 {% empty %}<li>{% translate "No transactions yet." %}</li>{% endfor %}
 </ul>
 </section>
