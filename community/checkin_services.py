@@ -27,25 +27,16 @@ def _locked(tournament_id):
 def _record(checkin, registration):
     row, _ = TournamentCheckInRecord.objects.get_or_create(
         checkin=checkin, registration_id_snapshot=registration.pk,
-        defaults={"player_id": registration.player_id})
-    if row.player_id != registration.player_id:
-        # A legacy pre-start player swap must not inherit another's attendance.
-        row.player_id = registration.player_id
-        row.status = S.PENDING
-        row.self_confirmed_at = row.gps_confirmed_at = row.operator_at = None
-        row.operator_player_id = row.operator_user_id = None
-        row.save()
+        player_id=registration.player_id)
     return row
 
 
 def roster(checkin):
     regs = list(checkin.tournament.melee_players.select_related("player").order_by("player__name", "pk"))
-    records = {r.registration_id_snapshot: r for r in checkin.records.all()}
+    records = {(r.registration_id_snapshot, r.player_id): r for r in checkin.records.all()}
     result = []
     for reg in regs:
-        record = records.get(reg.pk)
-        if record and record.player_id != reg.player_id:
-            record = None
+        record = records.get((reg.pk, reg.player_id))
         result.append({"registration": reg, "status": record.status if record else S.PENDING,
                        "record": record})
     return result
