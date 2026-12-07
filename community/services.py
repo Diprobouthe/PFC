@@ -174,7 +174,17 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
     # into a Sponsor wallet. Generic grants, transfers, reversals and spending
     # remain forbidden. Verify the persisted terms, not caller-supplied amounts.
     sponsor_wallets = [w for w in wallets.values() if w.kind == Wallet.Kind.SPONSOR]
-    if sponsor_wallets:
+    if sponsor_wallets and reason == "treasury_contribution":
+        sponsor = sponsor_wallets[0]
+        if (len(sponsor_wallets) != 1 or len(wallets) != 2 or
+                kind != LedgerTransaction.Kind.TRANSFER or
+                source_type != "treasury_contribution" or policy is not None or
+                reverses is not None or event_key != f"treasury:contribution:{source_id}" or
+                merged[sponsor.pk] >= 0 or not any(
+                    w.kind == Wallet.Kind.TREASURY and w.key == "treasury:pilot" and
+                    merged[w.pk] == -merged[sponsor.pk] for w in wallets.values())):
+            raise EconomyError("Invalid sponsor contribution")
+    elif sponsor_wallets:
         if (len(sponsor_wallets) != 1 or len(wallets) != 2 or
                 kind != LedgerTransaction.Kind.MINT or reason != "sponsor_delivery"
                 or source_type != "market_order" or policy is not None or reverses is not None
@@ -331,7 +341,7 @@ def reverse_transaction(*, transaction_id, reason):
     """
     require_enabled()
     original = LedgerTransaction.objects.get(pk=transaction_id)
-    if original.source_type in {"market_order", "treasury_burn"}:
+    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution"}:
         raise EconomyError("Use the lifecycle-aware market refund workflow")
     if original.kind not in (LedgerTransaction.Kind.MINT,
                              LedgerTransaction.Kind.TRANSFER,
