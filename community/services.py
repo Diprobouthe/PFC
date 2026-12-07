@@ -76,8 +76,8 @@ def sponsor_wallet(sponsor_id):
     """Provision or retrieve a zero-opening-balance Sponsor wallet.
 
     Provisioning is identity setup, not an economic event, and is allowed
-    while the economy is disabled. Only explicitly verified sponsorship
-    delivery credits may post to these wallets.
+    while the economy is disabled. Verified delivery credits and restricted
+    outgoing community contributions may post to these wallets.
     """
     if sponsor_id is None:
         raise EconomyError("Sponsor identity required")
@@ -170,9 +170,8 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
                .filter(pk__in=merged).order_by("pk")}
     if len(wallets) != len(merged):
         raise EconomyError("Unknown wallet")
-    # Only the exact canonical credit for a delivered Market order may mint
-    # into a Sponsor wallet. Generic grants, transfers, reversals and spending
-    # remain forbidden. Verify the persisted terms, not caller-supplied amounts.
+    # Sponsor wallets accept verified delivery credits and one-way treasury
+    # contributions only. All other transfers, reversals and spending stay blocked.
     sponsor_wallets = [w for w in wallets.values() if w.kind == Wallet.Kind.SPONSOR]
     if sponsor_wallets and reason == "treasury_contribution":
         sponsor = sponsor_wallets[0]
