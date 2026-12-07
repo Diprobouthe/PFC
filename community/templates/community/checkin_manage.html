@@ -14,7 +14,7 @@
 <div class="col"><strong class="text-danger fs-4">{{ absent_count }}</strong><br>Reported absent</div>
 </div>
 {% if not checkin.closed_at %}
-<p class="small text-muted">Silence is not absence. Confirm anyone without a phone manually; mark absent only after checking in person. No CB penalty is applied automatically.</p>
+<p class="small text-muted">Silence is not absence. Manually accept anyone still pending, regardless of device. Unverified self check-ins may be corrected. GPS-confirmed attendance is locked. Mark absent only after checking in person. No CB penalty is applied automatically.</p>
 <div class="d-flex gap-2 mb-3">
 <form method="post" action="{% url 'tournament_checkin_open' tournament.id %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm">Resend to pending players</button></form>
 <a class="btn btn-outline-secondary btn-sm" href="{% url 'tournament_checkin_manage' tournament.id %}">Refresh</a>
@@ -29,10 +29,12 @@
 </div>
 {% if row.record.self_confirmed_at %}<small>Self confirmation: {{ row.record.self_confirmed_at|date:"H:i" }}</small>{% endif %}
 {% if row.record.gps_confirmed_at %}<small>GPS check: {{ row.record.gps_confirmed_at|date:"H:i" }}</small>{% endif %}
-{% if not checkin.closed_at %}
+{% if row.status == 'gps' or row.record.gps_confirmed_at %}
+<small class="text-success">🔒 GPS-confirmed · protected from removal</small>
+{% elif not checkin.closed_at %}
 <form class="mt-2 d-flex gap-2 flex-wrap" method="post">{% csrf_token %}
 <input type="hidden" name="registration_id" value="{{ row.registration.pk }}">
-{% if row.status != 'manual' and row.status != 'gps' and row.status != 'self' %}<button class="btn btn-outline-success btn-sm" name="status" value="manual">Accept</button>{% endif %}
+{% if row.status != 'manual' and row.status != 'gps'  %}<button class="btn btn-outline-success btn-sm" name="status" value="manual">Accept</button>{% endif %}
 {% if row.status != 'absent' %}<button class="btn btn-outline-danger btn-sm" name="status" value="absent" onclick="return confirm('Have you personally checked that this player is absent?')">Absent</button>{% endif %}
 {% if row.status != 'pending' %}<button class="btn btn-outline-secondary btn-sm" name="status" value="pending">Reset</button>{% endif %}
 </form>
