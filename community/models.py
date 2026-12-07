@@ -454,3 +454,65 @@ class TournamentPrizePlan(models.Model):
         return [{"name": players[int(pid)].name, "credits": Decimal(units) / 1000}
                 for pid, units in sorted(allocations.items(), key=lambda row: (-row[1], int(row[0])))
                 if int(pid) in players]
+
+
+class TournamentEntryPlan(models.Model):
+    """Fixed fee, distinct from prize funding and legacy vouchers."""
+    class Status(models.TextChoices):
+        OPEN = "open", "Collecting"
+        SETTLED = "settled", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    tournament = models.OneToOneField("tournaments.Tournament", on_delete=models.PROTECT,
+                                       related_name="community_entry_plan")
+    organizer = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    beneficiary = models.ForeignKey(Wallet, on_delete=models.PROTECT)
+    fee_units = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    settled_units = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(fee_units__gt=0),
+                                               name="community_entry_fee_positive")]
+
+    @property
+    def fee_credits(self):
+        from decimal import Decimal
+        return Decimal(self.fee_units) / 1000
+
+    @property
+    def revenue_credits(self):
+        from decimal import Decimal
+        from django.db.models import Sum
+        units = self.payments.filter(status="held").aggregate(n=Sum("units"))["n"] or 0
+        return Decimal(units if self.status == self.Status.OPEN else self.settled_units) / 1000
+
+    @property
+    def community_funded(self):
+        return self.beneficiary.kind == Wallet.Kind.TREASURY
+
+
+class TournamentEntryPayment(models.Model):
+    """One explicit, authenticated payment per registration attempt."""
+    class Status(models.TextChoices):
+        HELD = "held", "Reserved"
+        SETTLED = "settled", "Paid to organizer"
+        REFUNDED = "refunded", "Refunded"
+
+    plan = models.ForeignKey(TournamentEntryPlan, on_delete=models.PROTECT, related_name="payments")
+    registration = models.OneToOneField("tournaments.MeleePlayer", on_delete=models.SET_NULL,
+                                         null=True, blank=True, related_name="community_entry_payment")
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    units = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.HELD)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(units__gt=0), name="community_entry_payment_positive"),
+            models.UniqueConstraint(fields=["plan", "player"], condition=Q(status="held"),
+                                    name="community_one_held_entry_per_player"),
+        ]
