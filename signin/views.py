@@ -36,6 +36,11 @@ def tournament_signin(request):
         except Tournament.DoesNotExist:
             pass
     
+    if selected_tournament and selected_tournament.is_melee:
+        from community.entry_services import entry_plan
+        if entry_plan(selected_tournament):
+            return redirect('tournament_register_melee', tournament_id=selected_tournament.id)
+
     # Handle Mêlée tournament registration
     if selected_tournament and selected_tournament.is_melee:
         if request.method == 'POST':
