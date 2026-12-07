@@ -155,13 +155,33 @@ def get_available_scenarios():
 
 def simple_creator_home(request):
     """Simple tournament creator home page"""
+    from community.prize_creator import context as prize_context
     return render(request, 'simple_creator.html', {
         'scenarios': get_available_scenarios(),
+        **prize_context(request),
         # No longer need court_complexes for virtual courts
     })
 
 
 def create_simple_tournament(request):
+    """Keep the original free path; funded creation is an atomic opt-in."""
+    if request.method != "POST" or request.POST.get("prize_funding", "free") == "free":
+        return _create_simple_tournament(request)
+    from community.prize_creator import parse
+    from community.services import EconomyError
+    try:
+        funding = parse(request)
+        with transaction.atomic():
+            response = _create_simple_tournament(request, funding=funding)
+            if getattr(response, "url", None) != reverse("simple_creator_success"):
+                transaction.set_rollback(True)
+            return response
+    except EconomyError as exc:
+        messages.error(request, str(exc))
+        return redirect("simple_creator_home")
+
+
+def _create_simple_tournament(request, funding=None):
     """Create a simple tournament using virtual courts"""
     if request.method != 'POST':
         return redirect('simple_creator_home')
@@ -476,6 +496,10 @@ def create_simple_tournament(request):
                     stage.num_matches_per_team = scenario.get('matches_per_team') or None
                 stage.save()
         
+        if funding is not None:
+            from community.prize_services import reserve_prize
+            reserve_prize(tournament=tournament, **funding)
+
         # No real court assignment needed for virtual courts
         
         # Use voucher if provided
