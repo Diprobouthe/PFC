@@ -44,7 +44,7 @@ def require_delivery_buyer(actor_id, buyer_id):
 
 
 def pending_liability_units():
-    return MarketOrder.objects.filter(status=S.PENDING).aggregate(
+    return MarketOrder.objects.filter(status=S.PENDING, prize_plan__isnull=True).aggregate(
         total=Sum("price_units"))["total"] or 0
 
 
@@ -127,7 +127,19 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
     if action == "deliver" and order.sponsor_credit_units and expected_buyer_id is None and not reason.strip():
         raise EconomyError("Manual sponsored delivery requires a reason")
     issuer = _lock_issuer()
-    if action == "refund":
+    if order.prize_plan_id:
+        from .prize_services import prize_escrow, _post_prize
+        plan = order.prize_plan
+        if plan.status != plan.Status.SETTLED or plan.sponsor_units != order.price_units:
+            raise EconomyError("Invalid prize collection")
+        _post_prize(plan, "collection", LedgerTransaction.Kind.BURN if action == "deliver" else LedgerTransaction.Kind.REFUND,
+                    "tournament_prize_delivery" if action == "deliver" else "tournament_prize_refund",
+                    [(prize_escrow(plan), -order.price_units),
+                     (issuer if action == "deliver" else plan.payer, order.price_units)])
+        if action == "refund":
+            offer.available_quantity += 1
+            offer.save(update_fields=["available_quantity"])
+    elif action == "refund":
         _post(event_key=f"market:{order.pk}:refund", kind=LedgerTransaction.Kind.REFUND,
               reason="market_refund", source_type="market_order", source_id=order.pk,
               changes=[(treasury_wallet(), -order.price_units),
