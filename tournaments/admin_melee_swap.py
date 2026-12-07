@@ -107,6 +107,12 @@ def perform_melee_swap(tournament, outgoing_player, incoming_player, admin_user,
     try:
         with transaction.atomic():
 
+            from tournaments.models import Tournament
+            from community.entry_services import entry_plan
+            tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+            if entry_plan(tournament):
+                return {"success": False, "message": "Paid entries cannot be swapped. Refund the outgoing registration and let the incoming player pay from their own Wallet."}
+
             # ── 1. Fetch the MeleePlayer registration record ──────────────
             try:
                 melee_reg = MeleePlayer.objects.select_for_update().get(
