@@ -53,6 +53,9 @@ def manage(request, tournament_id):
             messages.error(request, str(exc))
         return redirect("tournament_checkin_manage", tournament_id=t.pk)
     rows = roster(checkin)
+    signature = ','.join(f'{row["registration"].pk}:{row["status"]}' for row in rows)
+    if request.GET.get('state') == '1':
+        return JsonResponse({'signature': signature, 'closed': bool(checkin.closed_at)})
     if checkin.closed_at:
         # After the draw, the actual roster no longer contains absent players.
         records = checkin.records.filter(status=S.ABSENT).select_related("player")
@@ -60,6 +63,7 @@ def manage(request, tournament_id):
         records = []
     return render(request, "community/checkin_manage.html", {
         "tournament": t, "checkin": checkin, "rows": rows, "absent_records": records,
+        "signature": signature,
         "present_count": sum(row["status"] in PRESENT for row in rows),
         "pending_count": sum(row["status"] == S.PENDING for row in rows),
         "absent_count": sum(row["status"] == S.ABSENT for row in rows),
