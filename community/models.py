@@ -516,3 +516,37 @@ class TournamentEntryPayment(models.Model):
             models.UniqueConstraint(fields=["plan", "player"], condition=Q(status="held"),
                                     name="community_one_held_entry_per_player"),
         ]
+
+
+class TournamentCheckIn(models.Model):
+    """Optional pre-draw attendance gate; no economic penalty is inferred."""
+    tournament = models.OneToOneField("tournaments.Tournament", on_delete=models.CASCADE,
+                                      related_name="attendance_checkin")
+    opened_at = models.DateTimeField(auto_now_add=True)
+    last_requested_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+
+class TournamentCheckInRecord(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting confirmation"
+        SELF = "self", "Self check-in"
+        GPS = "gps", "GPS check-in"
+        MANUAL = "manual", "Organizer verified"
+        ABSENT = "absent", "Reported absent"
+
+    checkin = models.ForeignKey(TournamentCheckIn, on_delete=models.CASCADE, related_name="records")
+    registration_id_snapshot = models.PositiveBigIntegerField()
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    self_confirmed_at = models.DateTimeField(null=True, blank=True)
+    gps_confirmed_at = models.DateTimeField(null=True, blank=True)
+    operator_at = models.DateTimeField(null=True, blank=True)
+    operator_player = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="+")
+    operator_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                      on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["checkin", "registration_id_snapshot"],
+                                                name="community_checkin_registration_unique")]
