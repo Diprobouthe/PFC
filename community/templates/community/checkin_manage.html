@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}Tournament check-in — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'manage_tournament' tournament.id %}">← Tournament management</a>
+<h1 class="h4 mt-3">{{ tournament.name }}</h1>
+<h2 class="h5">Tournament check-in</h2>
+{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+{% if checkin.closed_at %}<p>Check-in closed. The starting roster is frozen.</p>{% endif %}
+<div class="row text-center mb-3">
+<div class="col"><strong class="text-success fs-4">{{ present_count }}</strong><br>Present</div>
+<div class="col"><strong class="text-warning fs-4">{{ pending_count }}</strong><br>Pending</div>
+<div class="col"><strong class="text-danger fs-4">{{ absent_count }}</strong><br>Reported absent</div>
+</div>
+{% if not checkin.closed_at %}
+<p class="small text-muted">Silence is not absence. Confirm anyone without a phone manually; mark absent only after checking in person. No CB penalty is applied automatically.</p>
+<div class="d-flex gap-2 mb-3">
+<form method="post" action="{% url 'tournament_checkin_open' tournament.id %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm">Resend to pending players</button></form>
+<a class="btn btn-outline-secondary btn-sm" href="{% url 'tournament_checkin_manage' tournament.id %}">Refresh</a>
+</div>
+{% endif %}
+{% for row in rows %}
+<div class="card card-body mb-2">
+<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+<strong>{{ row.registration.player.name }}</strong>
+<span class="{% if row.status == 'pending' %}text-warning{% elif row.status == 'absent' %}text-danger{% else %}text-success{% endif %}">
+{% if row.record %}{{ row.record.get_status_display }}{% else %}Awaiting confirmation{% endif %}</span>
+</div>
+{% if row.record.self_confirmed_at %}<small>Self confirmation: {{ row.record.self_confirmed_at|date:"H:i" }}</small>{% endif %}
+{% if row.record.gps_confirmed_at %}<small>GPS check: {{ row.record.gps_confirmed_at|date:"H:i" }}</small>{% endif %}
+{% if not checkin.closed_at %}
+<form class="mt-2 d-flex gap-2 flex-wrap" method="post">{% csrf_token %}
+<input type="hidden" name="registration_id" value="{{ row.registration.pk }}">
+{% if row.status != 'manual' and row.status != 'gps' and row.status != 'self' %}<button class="btn btn-outline-success btn-sm" name="status" value="manual">Accept</button>{% endif %}
+{% if row.status != 'absent' %}<button class="btn btn-outline-danger btn-sm" name="status" value="absent" onclick="return confirm('Have you personally checked that this player is absent?')">Absent</button>{% endif %}
+{% if row.status != 'pending' %}<button class="btn btn-outline-secondary btn-sm" name="status" value="pending">Reset</button>{% endif %}
+</form>
+{% endif %}
+</div>
+{% empty %}<p>No registered players.</p>{% endfor %}
+{% if absent_records %}
+<h3 class="h6 mt-3">Reported absent before start</h3>
+{% for record in absent_records %}<p>{{ record.player.name }} — {{ record.operator_at|date:"H:i" }}</p>{% endfor %}
+{% endif %}
+{% if not checkin.closed_at %}
+<form method="post" action="{% url 'start_tournament' tournament.id %}" class="mt-3">{% csrf_token %}
+<button type="submit" class="btn btn-success w-100" {% if pending_count or present_count < 4 %}disabled{% endif %} onclick="return confirm('Start with confirmed players only? Reported absent registrations will be removed before the draw.')">Confirm &amp; Start · {{ present_count }} players</button>
+</form>
+{% if pending_count %}<small>Resolve all pending registrations first.</small>{% endif %}
+{% endif %}
+</div>
+{% endblock %}
