@@ -283,6 +283,9 @@
     </div>
   {% endfor %}
 
+  {% if already_registered and tournament.attendance_checkin and not tournament.attendance_checkin.closed_at %}
+  <div style="margin:0 16px 16px"><a class="btn btn-success w-100" href="{% url 'tournament_checkin_player' tournament.id %}">Tournament check-in · I'm here</a></div>
+  {% endif %}
   {% if paid_entry %}
     <div style="margin:0 16px 16px;padding:12px;border:1px solid #3b5280;border-radius:12px;color:#f9fafb;background:#17233a">
       <strong>Entry fee: {{ paid_entry.fee_credits|floatformat:"-3" }} CB</strong>
