@@ -444,3 +444,13 @@ class TournamentPrizePlan(models.Model):
     @property
     def community_funded(self):
         return self.payer.kind == Wallet.Kind.TREASURY
+
+    @property
+    def award_rows(self):
+        from decimal import Decimal
+        from teams.models import Player
+        allocations = self.result.get("allocations", {})
+        players = Player.objects.in_bulk([int(pid) for pid in allocations])
+        return [{"name": players[int(pid)].name, "credits": Decimal(units) / 1000}
+                for pid, units in sorted(allocations.items(), key=lambda row: (-row[1], int(row[0])))
+                if int(pid) in players]
