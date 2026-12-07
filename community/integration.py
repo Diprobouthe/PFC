@@ -217,7 +217,8 @@ def private_wallet_summary(player_id):
         entries = LedgerEntry.objects.filter(wallet=wallet)
         earned = entries.filter(delta_units__gt=0).filter(
             Q(transaction__kind="mint") & ~Q(transaction__reason="initial") |
-            Q(transaction__kind="settle")
+            (Q(transaction__kind="settle") & ~Q(transaction__reason="tournament_entry_revenue"))
+            | Q(transaction__reason="tournament_entry_revenue", transaction__kind="settle")
         ).aggregate(total=Sum("delta_units"))["total"] or 0
         reversed_earned = entries.filter(
             transaction__kind="reversal", transaction__reverses__kind="mint",
