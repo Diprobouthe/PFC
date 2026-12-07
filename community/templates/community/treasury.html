@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Community Treasury" %} — PFC{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'community/wallet.css' %}">
+<div class="cb-shell">
+<a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
+{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+{% include "community/partials/treasury_card.html" %}
+<section class="cb-panel">
+<h2 class="h5">{% translate "Treasury history" %}</h2>
+<p class="small text-muted">{% translate "Latest 50 entries; personal wallet data is not displayed." %}</p>
+<ul class="cb-history">
+{% for row in history %}
+<li><span>{% if row.reason == 'treasury_contribution' %}{% translate "Community contribution" %}{% elif row.reason == 'market_purchase' %}{% translate "Market purchase" %}{% elif row.reason == 'market_refund' %}{% translate "Market refund" %}{% elif row.reason == 'treasury_burn' %}{% translate "Credits retired" %}{% elif row.reason == 'task_reserve' %}{% translate "Community task budget" %}{% elif row.reason == 'task_refund' %}{% translate "Task budget returned" %}{% else %}{{ row.kind }}{% endif %}<small>{{ row.created_at|date:"d/m/Y H:i" }}</small></span><strong>{% if row.amount > 0 %}+{% endif %}{{ row.amount|floatformat:"-3" }} CB</strong></li>
+{% empty %}<li>{% translate "No transactions yet." %}</li>{% endfor %}
+</ul>
+</section>
+</div>
+{% endblock %}
