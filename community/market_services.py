@@ -63,7 +63,7 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
     _lock_issuer()
     prior = MarketOrder.objects.filter(pk=order_id).first()
     if prior:
-        if prior.buyer_id != buyer_id or prior.offer_id != offer_id or prior.offer_revision != revision:
+        if prior.prize_plan_id or prior.buyer_id != buyer_id or prior.offer_id != offer_id or prior.offer_revision != revision:
             raise EventConflict("Purchase reference already used")
         return prior
     now = timezone.now()
