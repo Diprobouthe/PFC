@@ -184,3 +184,52 @@ class PrizeTests(MarketFixture, TestCase):
         self.assertEqual(plan.result["winner_id"], self.a.pk)
         self.assertEqual(plan.result["allocations"], {str(self.a.pk): 8500, str(self.b.pk): 7556, str(self.c.pk): 944})
         self.assertEqual(prize_escrow(plan).balance_units, 0)
+
+
+class PrizeCreatorTests(MarketFixture, TestCase):
+    def setUp(self):
+        self.setup_market()
+        from courts.models import Court, CourtComplex
+        from simple_creator.models import TournamentScenario
+        venue = CourtComplex.objects.create(name="Prize creation complex", description="Test")
+        venue.courts.add(Court.objects.create(number=89201, is_available=True))
+        self.scenario = TournamentScenario.objects.create(
+            name="funded-sm-test", display_name="Funded test Mêlée", description="Test",
+            default_court_complex=venue, scenario_mode="super_melee", tournament_type="swiss",
+            num_rounds=3, draft_type="random", is_free=True, requires_voucher=False,
+            max_courts=1, recommended_courts=1)
+        self.data = {"scenario": self.scenario.name, "format": "doubles", "num_courts": "1"}
+
+    def login(self, code):
+        session = self.client.session
+        session["player_codename"] = code
+        session.save()
+
+    def test_free_unchanged_and_funded_creation_atomic(self):
+        self.login(self.cb)
+        url = reverse("create_simple_tournament")
+        self.assertRedirects(self.client.post(url, self.data),
+                             reverse("simple_creator_success"), fetch_redirect_response=False)
+        self.assertFalse(TournamentPrizePlan.objects.exists())
+        self.assertFalse(Wallet.objects.exists())
+        n = Tournament.objects.count()
+        data = {**self.data, "prize_funding": "wallet", "prize_pool": "30"}
+        self.assertRedirects(self.client.post(url, data), reverse("simple_creator_home"),
+                             fetch_redirect_response=False)
+        self.assertEqual(Tournament.objects.count(), n)
+        award(self.b)
+        self.assertRedirects(self.client.post(url, data), reverse("simple_creator_success"),
+                             fetch_redirect_response=False)
+        self.assertEqual(Tournament.objects.count(), n+1)
+        plan = TournamentPrizePlan.objects.get()
+        self.assertEqual(plan.pool_units, 30000)
+        self.assertEqual(balance(self.b), 70000)
+        self.assertEqual(prize_escrow(plan).balance_units, 30000)
+
+    def test_non_manager_cannot_charge_treasury(self):
+        self.login(self.cb)
+        n = Tournament.objects.count()
+        self.client.post(reverse("create_simple_tournament"),
+            {**self.data, "prize_funding": "treasury", "prize_pool": "1"})
+        self.assertEqual(Tournament.objects.count(), n)
+        self.assertFalse(TournamentPrizePlan.objects.exists())
