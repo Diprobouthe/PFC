@@ -275,3 +275,30 @@ through generic ledger reversal. No existing tournaments are backfilled.
 This implementation is not a determination of the legal status of paid
 competitions with prizes. Review applicable rules before production rollout
 of paid-entry prize events; no cash settlement or exchange is implemented.
+
+
+## Tournament check-in (version 1)
+
+The organizer may open a check-in for an individual-registration tournament
+before team generation. An authenticated organizer/staff workflow sends
+the existing private WebSocket and opted-in Web Push prompts. A persisted
+pending roster and open/resume fallback cover missed delivery; no push is
+assumed to have been received. Resend is limited to once per minute.
+
+Players confirm their own registration. Browser GPS is optional and
+checked server-side against the uniquely configured physical venue using
+the existing configured proximity radius and a bounded accuracy reading.
+Raw coordinates are discarded; GPS is corroboration, not proof of identity.
+QR-only players and those without location access can be manually accepted.
+Only the organizer can explicitly mark an absence; silence remains pending.
+Source and time of confirmation are retained. The final roster lock prevents
+generation with unresolved registrations and excludes explicitly marked
+absent registrations before the existing draft. Late/recreated registrations
+do not inherit another check-in. If no check-in was opened, the old start
+path is unchanged. Paid registration removals use the existing refund hook.
+
+No automatic cancellation charge or no-show penalty is introduced.
+An absence record is not a determination of fault. Financial sanctions,
+self-cancellation policy, and team-entry individual payer flows require
+a separate agreed policy. No continuous location tracking or location
+history is added. No existing tournaments are backfilled.
