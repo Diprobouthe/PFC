@@ -1,5 +1,6 @@
 """Dedicated PIN-scoped partner redemption desk and read-only wallet."""
 import json
+import uuid
 from decimal import Decimal
 from django.contrib import messages
 from django.http import Http404, JsonResponse
@@ -14,6 +15,8 @@ from .models import LedgerEntry, MarketOrder, SponsorAccess, Wallet
 from .partner_access import authenticate_partner, grant_session, session_matches, SESSION_KEY
 from .market_redemption import preview_partner_collection, redeem_partner_collection
 from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
+from .treasury_services import contribute_sponsor, treasury_context
+from .treasury_views import ContributionForm
 
 
 def _access(link_id):
@@ -35,6 +38,8 @@ def _render(request, access, error=""):
     }
     if allowed:
         wallet = Wallet.objects.filter(sponsor_id=access.sponsor_id, kind=Wallet.Kind.SPONSOR).first()
+        context["contribution_id"] = uuid.uuid4()
+        context["treasury"] = treasury_context()
         context["wallet_balance"] = Decimal(wallet.balance_units if wallet else 0) / UNITS_PER_CREDIT
         context["recent_credits"] = []
         if wallet:
@@ -65,6 +70,20 @@ def desk(request, link_id):
     if request.method == "POST":
         if request.POST.get("action") == "logout":
             request.session.pop(SESSION_KEY, None)
+            return redirect("community:partner", link_id=link_id)
+        if request.POST.get("action") == "contribute":
+            if not session_matches(request.session, access):
+                return redirect("community:partner", link_id=link_id)
+            form = ContributionForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, _("Enter a valid CB contribution."))
+            else:
+                try:
+                    contribute_sponsor(access_id=access.pk, version=access.version,
+                        contribution_id=form.cleaned_data["contribution_id"], units=form.units())
+                    messages.success(request, _("Community contribution recorded."))
+                except EconomyError as exc:
+                    messages.error(request, str(exc))
             return redirect("community:partner", link_id=link_id)
         if request.POST.get("action") != "login":
             return _render(request, access, _("Invalid request."))
