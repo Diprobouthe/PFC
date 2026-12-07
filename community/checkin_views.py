@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from invites.views import _get_current_player
 from tournaments.models import Tournament, MeleePlayer
 from .models import TournamentCheckIn, TournamentCheckInRecord
-from .checkin_services import request_checkin, roster, mark_registration, physical_venue, minimum_confirmed, PRESENT, S
+from .checkin_services import request_checkin, roster, mark_registration, physical_venue, checkin_url, minimum_confirmed, PRESENT, S
 from .services import EconomyError
 
 
@@ -108,6 +108,6 @@ def pending(request):
         tournament__melee_teams_generated=False).annotate(done=Exists(confirmed)).filter(done=False)
     return JsonResponse({"pending": [
         {"id": reg.tournament_id, "name": reg.tournament.name,
-         "url": reverse("tournament_checkin_player", args=[reg.tournament_id])}
+         "url": checkin_url(reg.tournament)}
         for reg in regs.select_related("tournament").order_by("tournament__start_date")[:5]
     ]})
