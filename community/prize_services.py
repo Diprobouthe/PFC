@@ -11,7 +11,7 @@ from .models import LedgerTransaction, MarketOffer, MarketOrder, TournamentPrize
 from .services import (EconomyError, InsufficientFunds, _amount, _lock_issuer, _post,
                        escrow_wallet, player_wallet, treasury_wallet)
 from .task_services import require_pilot
-from .market_services import require_manager, available_treasury_units
+from .market_services import require_manager, is_manager, available_treasury_units
 from .prize_policy import melee_weights, allocate, team_distribution
 
 S = TournamentPrizePlan.Status
@@ -46,11 +46,10 @@ def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None, o
     if t.format == "independent_games":
         raise EconomyError("This format does not yet have an official prize podium")
     if not t.is_melee and pool_units:
-        # The existing team history only defines authoritative multi-stage
-        # podiums for a final-four knockout; fail closed for other scenarios.
         final = t.stages.order_by("-stage_number").first()
-        if t.format == "multi_stage" and (not final or final.format != "knockout"):
-            raise EconomyError("This team scenario has no authoritative prize podium yet")
+        if t.format == "multi_stage" and (not final or final.format not in
+                ("knockout", "swiss", "smart_swiss", "round_robin")):
+            raise EconomyError("This team scenario has no supported prize podium yet")
     offer = None
     if offer_id:
         if not t.is_melee:
@@ -86,7 +85,7 @@ def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None, o
 
 
 def _official_allocations(t, pool):
-    from tournaments.models import PlayerTournamentHistory, PlayerTournamentAchievement
+    from tournaments.models import PlayerTournamentHistory
     from tournaments.partnership_models import MeleePlayerStats
     from tournaments.player_history import _is_finalized_for_history
     if t.automation_status != "completed" or not _is_finalized_for_history(t):
@@ -106,14 +105,39 @@ def _official_allocations(t, pool):
                        if h.melee_final_rank <= 3}
             allocations = allocate(pool, weights)
         return allocations, winner
-    groups = defaultdict(lambda: defaultdict(list))
-    ranks = {"medal_gold": 1, "medal_silver": 2, "medal_bronze": 3}
-    for a in PlayerTournamentAchievement.objects.filter(tournament=t, award_type__in=ranks):
-        if a.historical_team_id:
-            groups[ranks[a.award_type]][a.historical_team_id].append(a.player_id)
-    if not groups.get(1):
+    from matches.models import MatchLifecycleTransition
+    from tournaments.final_placements import final_four_podium
+    from tournaments.player_history import _actual_tournament_players_for_team
+    from leaderboards.models import LeaderboardEntry
+    from teams.models import Team
+
+    # Final scores and actual match participants must have been projected.
+    if MatchLifecycleTransition.objects.filter(match__tournament=t,
+            status=MatchLifecycleTransition.COMPLETED).count() != t.matches.count():
         return None
-    return team_distribution(pool, {rank: list(teams.items()) for rank, teams in groups.items()}), None
+    final = t.stages.order_by("-stage_number").first()
+    podium = final_four_podium(t)
+    if podium:
+        places = {tid: row["rank"] for tid, row in podium.items() if row["rank"] <= 3}
+    elif final and final.format == "knockout":
+        finals = list(t.matches.filter(round__stage=final, status="completed"))
+        if len(finals) != 1 or not finals[0].winner_id or not finals[0].loser_id:
+            return None
+        places = {finals[0].winner_id: 1, finals[0].loser_id: 2}
+    else:
+        entries = LeaderboardEntry.objects.filter(leaderboard__tournament=t,
+                        matches_played__gt=0).order_by("position")
+        places = {e.team_id: e.official_place or e.position for e in entries
+                  if (e.official_place or e.position) <= 3}
+    if not places or 1 not in places.values():
+        return None
+    groups = defaultdict(list)
+    for team in Team.objects.filter(pk__in=places):
+        players = _actual_tournament_players_for_team(t, team)
+        if not players:
+            return None
+        groups[places[team.pk]].append((team.pk, [p.pk for p in players]))
+    return team_distribution(pool, groups), None
 
 
 @transaction.atomic
@@ -144,13 +168,14 @@ def settle_prize(tournament_id):
     refund = plan.pool_units - sum(payable.values())
     if not issue_offer:
         refund += plan.sponsor_units
-    changes = [(player_wallet(pid), units) for pid, units in payable.items()]
-    if refund:
-        changes.append((plan.payer, refund))
-    distributed = sum(payable.values()) + refund
+    distributed = sum(payable.values())
     if distributed:
         _post_prize(plan, "settle", LedgerTransaction.Kind.SETTLE, "tournament_prize_settle",
-                    [(prize_escrow(plan), -distributed), *changes])
+                    [(prize_escrow(plan), -distributed),
+                     *((player_wallet(pid), units) for pid, units in payable.items())])
+    if refund:
+        _post_prize(plan, "unused", LedgerTransaction.Kind.REFUND, "tournament_prize_unused",
+                    [(prize_escrow(plan), -refund), (plan.payer, refund)])
     if issue_offer:
         MarketOrder.objects.create(
             prize_plan=plan, buyer_id=winner, offer_id=plan.offer_id,
@@ -174,11 +199,14 @@ def settle_prize(tournament_id):
 def cancel_prize(*, tournament_id, actor_id):
     """Release a cancelled event after the existing sporting archive action."""
     from tournaments.models import Tournament
-    require_manager(actor_id)
+    require_pilot(actor_id)
     t = Tournament.objects.select_for_update().get(pk=tournament_id)
     plan = TournamentPrizePlan.objects.select_for_update().filter(tournament=t).first()
     if not plan:
         raise EconomyError("No funded prize plan")
+    if not is_manager(actor_id) and (plan.payer.kind != Wallet.Kind.PLAYER or
+                                     plan.organizer_id != actor_id):
+        raise EconomyError("Prize funding authorization required")
     if plan.status == S.CANCELLED:
         return plan
     if (plan.status != S.RESERVED or t.is_active or not t.is_archived
