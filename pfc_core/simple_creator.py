@@ -673,8 +673,12 @@ def manage_tournament(request, tournament_id):
         else:
             mode_label = 'Team Tournament'
 
+        from community.models import TournamentCheckIn
+        checkin = TournamentCheckIn.objects.filter(tournament=tournament).first() if is_melee_mode else None
         context = {
             'tournament': tournament,
+            'attendance_checkin': checkin,
+            'can_manage_checkin': is_melee_mode and _has_simple_tournament_management_access(request, tournament),
             'is_melee_mode': is_melee_mode,
             'mode_label': mode_label,
             'registered_players': registered_players,
@@ -748,7 +752,8 @@ def start_tournament(request, tournament_id):
         tournament = Tournament.objects.get(id=tournament_id)
 
         from community.entry_services import entry_plan
-        if entry_plan(tournament) and not _has_simple_tournament_management_access(request, tournament):
+        from community.models import TournamentCheckIn
+        if (entry_plan(tournament) or TournamentCheckIn.objects.filter(tournament=tournament).exists()) and not _has_simple_tournament_management_access(request, tournament):
             messages.error(request, 'Paid tournament management access is required.')
             return redirect('manage_tournament', tournament_id=tournament_id)
 
