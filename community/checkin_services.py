@@ -72,6 +72,14 @@ def physical_venue(tournament):
     return venues[0]
 
 
+def checkin_url(tournament):
+    from django.urls import reverse
+    venue = physical_venue(tournament)
+    if venue:
+        return f"{reverse('billboard:list')}?action=arrival&court_id={venue.pk}"
+    return reverse('tournament_checkin_player', args=[tournament.pk])
+
+
 def _confirm_from_presence(row, entry):
     """The persisted, GPS-protected Billboard entry is the authority."""
     if row.gps_confirmed_at is not None:
@@ -151,6 +159,7 @@ def mark_registration(*, tournament_id, registration_id, status, operator_player
         raise EconomyError("Registration is no longer available")
     if status not in (S.MANUAL, S.ABSENT, S.PENDING):
         raise EconomyError("Invalid organizer decision")
+    sync_existing_presence(t, checkin, [reg])
     row = _record(checkin, reg)
     if row.gps_confirmed_at is not None or row.status == S.GPS:
         raise EconomyError("GPS-confirmed attendance is locked; the organizer cannot remove or reset it")
@@ -178,6 +187,7 @@ def prepare_checked_roster(tournament):
         return None
     if checkin.closed_at:
         raise EconomyError("Check-in was already finalized")
+    sync_existing_presence(tournament, checkin, list(tournament.melee_players.all()))
     rows = roster(checkin)
     if any(row["status"] in (S.PENDING, S.SELF) for row in rows):
         raise EconomyError("Resolve every pending check-in before generating teams")
