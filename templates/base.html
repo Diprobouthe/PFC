@@ -706,6 +706,7 @@
         var ARRIVAL_REMINDER_FALLBACK_MS = 60000;
         var arrivalReminderTimer = null;
         var arrivalPromptedEntryId = null;
+        var promptedCheckins = new Set();
         var badge       = document.getElementById('pfc-invite-badge');
         var toast       = document.getElementById('pfc-notify-toast');
         var toastTimer  = null;
@@ -767,8 +768,18 @@
 
         // ── Fallback HTTP poll ───────────────────────────────────────
         // Only runs when the tab is visible and only as a safety net.
+        function promptTournamentCheckin(item, force) {
+            if (!item || !item.id || !item.url || (!force && promptedCheckins.has(String(item.id)))) return;
+            if (location.pathname === item.url) return;
+            promptedCheckins.add(String(item.id));
+            showToast(item.name || 'PFC', "Confirm your tournament attendance · I'm here", {icon:'fa-map-marker-alt', url:item.url});
+        }
         function pollInbox() {
             if (document.visibilityState === 'hidden') return;
+            fetch('{% url "tournament_checkin_pending" %}')
+                .then(function(r){return r.ok?r.json():null;})
+                .then(function(data){if(data && data.pending) data.pending.forEach(function(item){promptTournamentCheckin(item,false);});})
+                .catch(function(){});
             fetch('/invites/inbox/')
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (data) {
@@ -855,6 +866,8 @@
                     // If the invite hub is open on this page, tell it to
                     // refresh its inbox without coupling to its internals.
                     document.dispatchEvent(new CustomEvent('pfc:invite.received', { detail: msg }));
+                } else if (msg.type === 'tournament.checkin_requested') {
+                    promptTournamentCheckin({id:msg.tournament_id,name:msg.name,url:msg.url},true);
                 } else if (msg.type === 'match.action_required') {
                     showToast('PFC', matchActionBody(msg.event_kind), { icon: 'fa-bell' });
                 }
