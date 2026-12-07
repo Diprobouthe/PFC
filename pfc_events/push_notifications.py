@@ -261,8 +261,8 @@ def valid_subscription_payload(payload):
 
 def notify_tournament_checkin(tournament, player_ids):
     """Reuse the private live-session and opt-in Web Push channels."""
-    from django.urls import reverse
-    target = reverse("tournament_checkin_player", args=[tournament.pk])
+    from community.checkin_services import checkin_url
+    target = checkin_url(tournament)
     tournament_id = tournament.pk
     name = _safe_preview(tournament.name)
     ids = sorted(set(player_ids))
