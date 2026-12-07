@@ -77,6 +77,9 @@ def register_team_for_tournament(*, team, tournament, voucher_code=None):
     tournament = _lock_tournament(tournament)
     if not tournament.is_active:
         raise TournamentRegistrationEligibilityError(TOURNAMENT_CLOSED_MESSAGE)
+    from community.entry_services import entry_plan
+    if entry_plan(tournament):
+        raise TournamentRegistrationEligibilityError(_("This tournament requires individual paid registration."))
     if is_system_tournament_team(team):
         raise TournamentRegistrationEligibilityError(SYSTEM_TEAM_TOURNAMENT_MESSAGE)
 
