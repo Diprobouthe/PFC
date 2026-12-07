@@ -179,3 +179,34 @@ def cancel_entries(*, tournament_id, actor_id):
     plan.closed_at = timezone.now()
     plan.save(update_fields=["status", "closed_at"])
     return plan
+
+
+@transaction.atomic
+def cancel_paid_event(*, tournament_id, actor_id):
+    """Cancel before start, or refund an already archived cancelled event.
+
+    The prize and fee escrows are released together. A played or running
+    event must first be closed through existing sporting administration.
+    """
+    from tournaments.models import Tournament
+    from .models import TournamentPrizePlan
+    from .prize_services import cancel_prize
+    require_pilot(actor_id)
+    t = Tournament.objects.select_for_update().get(pk=tournament_id)
+    plan = TournamentEntryPlan.objects.select_for_update().get(tournament=t)
+    if not is_manager(actor_id) and (plan.community_funded or plan.organizer_id != actor_id):
+        raise EconomyError("Entry fee management authorization required")
+    if plan.status == S.CANCELLED:
+        return plan
+    if plan.status != S.OPEN or t.automation_status == "completed":
+        raise EconomyError("A completed event cannot be cancelled")
+    if t.is_active and not t.is_archived:
+        if t.melee_teams_generated or t.matches.exists():
+            raise EconomyError("Close the sporting event before refunding entries")
+        t.is_active = False
+        t.is_archived = True
+        t.save(update_fields=["is_active", "is_archived", "updated_at"])
+    prize = TournamentPrizePlan.objects.filter(tournament=t).first()
+    if prize and prize.status != prize.Status.CANCELLED:
+        cancel_prize(tournament_id=t.pk, actor_id=actor_id)
+    return cancel_entries(tournament_id=t.pk, actor_id=actor_id)
