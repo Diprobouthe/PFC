@@ -182,7 +182,5 @@ class PrizeTests(MarketFixture, TestCase):
         plan.refresh_from_db()
         self.assertEqual(plan.status, "settled")
         self.assertEqual(plan.result["winner_id"], self.a.pk)
-        self.assertEqual(plan.result["allocations"], {
-            str(self.a.pk): 9000, str(self.b.pk): 8000, str(self.c.pk): 1000
-        } if False else {str(self.a.pk): 8500, str(self.b.pk): 7556, str(self.c.pk): 944})
+        self.assertEqual(plan.result["allocations"], {str(self.a.pk): 8500, str(self.b.pk): 7556, str(self.c.pk): 944})
         self.assertEqual(prize_escrow(plan).balance_units, 0)
