@@ -150,3 +150,40 @@ class TournamentCheckInTests(MarketFixture, TestCase):
             self.assertEqual(balance(self.players[4]), 100000)
             self.assertEqual(entry_escrow(plan).balance_units, 8000)
             self.assertEqual(checkin.records.get(player=self.players[4]).status, "absent")
+
+
+    def test_gps_lock_cannot_be_overridden_by_organizer(self):
+        self.open()
+        reg = self.regs[1]
+        mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
+                          status="absent", operator_player_id=self.a.pk)
+        with patch("community.checkin_services.gps_in_range", return_value=True):
+            row = self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="gps")
+        self.assertEqual(row.status, "gps")
+        for status in ("absent", "pending", "manual"):
+            with self.assertRaises(EconomyError):
+                mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
+                                  status=status, operator_player_id=self.a.pk)
+        with self.assertRaises(EconomyError):
+            with transaction.atomic():
+                reg.delete()
+        row.refresh_from_db()
+        self.assertEqual(row.status, "gps")
+        self.assertTrue(MeleePlayer.objects.filter(pk=self.regs[1].pk).exists())
+
+    def test_unverified_self_confirmation_can_be_corrected(self):
+        self.open()
+        reg = self.regs[1]
+        self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="self")
+        row = mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
+                                status="absent", operator_player_id=self.a.pk)
+        self.assertEqual(row.status, "absent")
+        self.assertIsNotNone(row.self_confirmed_at)
+        self.assertIsNone(row.gps_confirmed_at)
+        with self.assertRaises(EconomyError):
+            self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="self")
+        with patch("community.checkin_services.gps_in_range", return_value=False):
+            with self.assertRaises(EconomyError):
+                self_checkin(tournament_id=self.t.pk, player_id=self.b.pk, method="gps")
+        row.refresh_from_db()
+        self.assertEqual(row.status, "absent")
