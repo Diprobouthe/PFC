@@ -137,6 +137,10 @@ def mark_registration(*, tournament_id, registration_id, status, operator_player
     return row
 
 
+def minimum_confirmed(tournament):
+    return max(4, 2 * {'tete_a_tete': 1, 'doublets': 2, 'triplets': 3}.get(tournament.melee_format, 2))
+
+
 def prepare_checked_roster(tournament):
     """Called under the existing atomic Tournament generation lock.
 
@@ -153,8 +157,9 @@ def prepare_checked_roster(tournament):
     if any(row["status"] == S.PENDING for row in rows):
         raise EconomyError("Resolve every pending check-in before generating teams")
     present = [row for row in rows if row["status"] in PRESENT]
-    if len(present) < 4:
-        raise EconomyError("At least four confirmed players are required")
+    required = minimum_confirmed(tournament)
+    if len(present) < required:
+        raise EconomyError(f"At least {required} confirmed players are required for this format")
     absent_ids = [row["registration"].pk for row in rows if row["status"] == S.ABSENT]
     if absent_ids:
         tournament.melee_players.filter(pk__in=absent_ids).delete()
