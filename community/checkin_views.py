@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from invites.views import _get_current_player
 from tournaments.models import Tournament, MeleePlayer
 from .models import TournamentCheckIn, TournamentCheckInRecord
-from .checkin_services import request_checkin, roster, mark_registration, self_checkin, physical_venue, PRESENT, S
+from .checkin_services import request_checkin, roster, mark_registration, self_checkin, physical_venue, minimum_confirmed, PRESENT, S
 from .services import EconomyError
 
 
@@ -64,6 +64,7 @@ def manage(request, tournament_id):
     return render(request, "community/checkin_manage.html", {
         "tournament": t, "checkin": checkin, "rows": rows, "absent_records": records,
         "signature": signature,
+        "minimum_confirmed": minimum_confirmed(t),
         "present_count": sum(row["status"] in PRESENT for row in rows),
         "pending_count": sum(row["status"] == S.PENDING for row in rows),
         "absent_count": sum(row["status"] == S.ABSENT for row in rows),
