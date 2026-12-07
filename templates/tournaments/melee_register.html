@@ -397,7 +397,7 @@
       {% csrf_token %}
       <input type="hidden" name="voucher_code" id="mrSelfVoucherCode">
       {% if paid_entry %}<input type="hidden" name="confirmed_entry_units" value="{{ paid_entry.fee_units|slugify }}">{% endif %}
-      <button type="submit" class="mr-btn-register active" style="width:100%;">
+      <button type="submit" class="mr-btn-register active" style="width:100%;" {% if paid_entry %}onclick="return confirm('Pay the displayed entry fee from your Wallet and join this tournament?')"{% endif %}>
         {% if paid_entry %}Join · {{ paid_entry.fee_credits|floatformat:"-3" }} CB{% else %}&#43; Register for {% if is_singles %}Tête-à-tête{% else %}Mêlée{% endif %}{% endif %}
       </button>
     </form>
