@@ -114,6 +114,28 @@ class MatchHistoryPaginationTests(TestCase):
         oldest_url = reverse("match_detail", args=[self.matches[-1].id])
         self.assertIn(oldest_url, page3["html"])
 
+    def test_tournament_history_null_end_times_are_last_and_reachable(self):
+        undated = Match.objects.create(
+            tournament=self.tournament,
+            team1=self.team1,
+            team2=self.team2,
+            status="completed",
+        )
+        # Exercise the actual query even if a model hook sets a timestamp.
+        Match.objects.filter(pk=undated.pk).update(end_time=None)
+        url = reverse("match_history_page")
+        for scope in ({}, {"tournament_id": self.tournament.id}):
+            params = {"kind": "tournament", **scope}
+            first = self.client.get(url, {**params, "page": 1}).json()
+            last = self.client.get(url, {**params, "page": 3}).json()
+            undated_url = reverse("match_detail", args=[undated.id])
+            oldest_url = reverse("match_detail", args=[self.matches[-1].id])
+            self.assertNotIn(undated_url, first["html"])
+            self.assertIn(oldest_url, last["html"])
+            self.assertIn(undated_url, last["html"])
+            self.assertLess(last["html"].index(oldest_url), last["html"].index(undated_url))
+            self.assertFalse(last["has_next"])
+
     def test_tournament_scoped_history_preserves_scope_and_all_pages(self):
         url = reverse("match_history_page")
 
