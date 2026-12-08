@@ -118,6 +118,20 @@ function renderPlayers() {
         accuracy.className = 'mt-player-card-acc';
         accuracy.id = 'acc-' + key;
         accuracy.style.display = 'none';
+        [['s', 'shooting', '{% translate "Shooting" as card_shooting %}{{ card_shooting|escapejs }}'],
+         ['p', 'pointing', '{% translate "Pointing" as card_pointing %}{{ card_pointing|escapejs }}']].forEach(([kind, css, label]) => {
+            const row = document.createElement('div');
+            row.className = 'mt-card-stat ' + css + ' empty';
+            row.id = 'card-' + kind + '-' + key;
+            const caption = document.createElement('span');
+            caption.className = 'mt-card-stat-label';
+            caption.textContent = label;
+            const value = document.createElement('span');
+            value.id = 'card-' + kind + '-value-' + key;
+            value.textContent = '—';
+            row.append(caption, value);
+            accuracy.appendChild(row);
+        });
         const lock = document.createElement('span');
         lock.className = 'mt-lock-icon unlocked';
         const icon = document.createElement('i');
