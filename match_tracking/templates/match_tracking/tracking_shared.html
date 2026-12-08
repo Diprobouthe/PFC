@@ -62,7 +62,12 @@ body { background: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, 'Seg
 .mt-player-card.selected    { border-color: #16a34a !important; background: #f0fdf4 !important; opacity: 1; box-shadow: 0 0 0 2px #bbf7d0; }
 .mt-player-card-name { font-size: 14px; font-weight: 700; color: #1a1a2e; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mt-player-card-pos  { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
-.mt-player-card-acc  { font-size: 13px; font-weight: 700; color: #16a34a; margin-top: 4px; }
+.mt-player-card-acc { font-size: 12px; font-weight: 700; margin-top: 4px; display: grid; gap: 2px; padding-right: 24px; }
+.mt-card-stat { display: flex; flex-wrap: wrap; column-gap: 6px; align-items: baseline; }
+.mt-card-stat-label { font-size: 10px; text-transform: uppercase; }
+.mt-card-stat.shooting { color: #1a56db; }
+.mt-card-stat.pointing { color: #7c3aed; }
+.mt-card-stat.empty { color: #64748b; }
 .mt-lock-icon { position: absolute; top: 8px; right: 10px; font-size: 14px; }
 .mt-lock-icon.locked   { color: #cbd5e1; }
 .mt-lock-icon.unlocked { color: #16a34a; }
@@ -248,6 +253,16 @@ body { background: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, 'Seg
     </div>
 </div>
 
+{% elif part == 'card_stats' %}
+<div class="mt-player-card-acc" id="acc-{{ p.player_id }}" style="display:none">
+    <div class="mt-card-stat shooting empty" id="card-s-{{ p.player_id }}">
+        <span class="mt-card-stat-label">{% translate "Shooting" %}</span><span id="card-s-value-{{ p.player_id }}">—</span>
+    </div>
+    <div class="mt-card-stat pointing empty" id="card-p-{{ p.player_id }}">
+        <span class="mt-card-stat-label">{% translate "Pointing" %}</span><span id="card-p-value-{{ p.player_id }}">—</span>
+    </div>
+</div>
+
 {% elif part == 'stats' %}
 <!-- ── Stats tables (Shooting + Pointing) ──────────────────────────────────── -->
 <div class="mt-stats-section">
@@ -316,6 +331,19 @@ function _setCell(id, val) {
     if (el) el.textContent = (val !== undefined && val !== null) ? val : '—';
 }
 
+function _updateCardStat(playerId, kind, stats) {
+    var card = document.getElementById('acc-' + playerId);
+    var row = document.getElementById('card-' + kind + '-' + playerId);
+    var value = document.getElementById('card-' + kind + '-value-' + playerId);
+    if (!card || !row || !value) return;
+    var total = Number(stats.total) || 0;
+    var fields = kind === 's' ? ['carreaux','petit_carreaux','hits'] : ['perfects','petit_perfects','goods'];
+    var successes = fields.reduce(function(sum, field) { return sum + (Number(stats[field]) || 0); }, 0);
+    card.style.display = '';
+    row.classList.toggle('empty', total === 0);
+    value.textContent = total > 0 ? stats.accuracy + '% (' + successes + '/' + total + ')' : '—';
+}
+
 function _updateStatsDisplay(playerId, stats) {
     if (!stats) return;
 
@@ -330,7 +358,7 @@ function _updateStatsDisplay(playerId, stats) {
     if (s) {
         var rowS = document.getElementById('stats-row-s-' + playerId);
         if (rowS) rowS.classList.remove('locked-row');
-        _setCell('stat-s-acc-' + playerId, s.accuracy !== undefined ? s.accuracy + '%' : '—');
+        _setCell('stat-s-acc-' + playerId, s.total > 0 && s.accuracy !== undefined ? s.accuracy + '%' : '—');
         _setCell('stat-s-n-'   + playerId, s.total);
         _setCell('stat-s-car-' + playerId, s.carreaux);
         _setCell('stat-s-pc-'  + playerId, s.petit_carreaux);
@@ -338,19 +366,14 @@ function _updateStatsDisplay(playerId, stats) {
         _setCell('stat-s-mis-' + playerId, s.misses);
         var sAcc = document.getElementById('stat-s-acc-' + playerId);
         if (sAcc) sAcc.className = 'acc-cell' + (s.accuracy > 0 ? '' : ' zero');
-        // Accuracy badge on player card shows shooting accuracy
-        var accEl = document.getElementById('acc-' + playerId);
-        if (accEl && s.total > 0) {
-            accEl.style.display = '';
-            accEl.textContent = s.accuracy + '%';
-        }
+        _updateCardStat(playerId, 's', s);
     }
 
     // Update pointing stats table
     if (p) {
         var rowP = document.getElementById('stats-row-p-' + playerId);
         if (rowP) rowP.classList.remove('locked-row');
-        _setCell('stat-p-acc-'  + playerId, p.accuracy !== undefined ? p.accuracy + '%' : '—');
+        _setCell('stat-p-acc-'  + playerId, p.total > 0 && p.accuracy !== undefined ? p.accuracy + '%' : '—');
         _setCell('stat-p-n-'    + playerId, p.total);
         _setCell('stat-p-per-'  + playerId, p.perfects);
         // petit_perfects not shown in Match Tracking (not part of the 4-outcome pointing UI)
@@ -359,6 +382,7 @@ function _updateStatsDisplay(playerId, stats) {
         _setCell('stat-p-far-'  + playerId, p.fars);
         var pAcc = document.getElementById('stat-p-acc-' + playerId);
         if (pAcc) pAcc.className = 'acc-cell pointing' + (p.accuracy > 0 ? '' : ' zero');
+        _updateCardStat(playerId, 'p', p);
     }
 }
 

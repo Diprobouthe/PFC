@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.db import transaction
-from django.db.models import Q, Exists, OuterRef
+from django.db.models import Q, Exists, OuterRef, F
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.http import JsonResponse
@@ -324,7 +324,7 @@ def match_history_page(request):
             "team1",
             "team2",
             "tournament",
-        ).order_by("-end_time", "-id")
+        ).order_by(F("end_time").desc(nulls_last=True), "-id")
 
         tournament_id = request.GET.get("tournament_id")
         if tournament_id:

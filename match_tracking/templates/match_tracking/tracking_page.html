@@ -112,7 +112,7 @@
              onclick="selectPlayer({{ p.player_id }})">
             <div class="mt-player-card-name">{{ p.player_name }}</div>
             <div class="mt-player-card-pos">{{ p.position|default:"—" }}</div>
-            <div class="mt-player-card-acc" id="acc-{{ p.player_id }}" style="display:none">—%</div>
+            {% include "match_tracking/tracking_shared.html" with part="card_stats" %}
             <span class="mt-lock-icon locked" id="lock-{{ p.player_id }}"><i class="fas fa-lock"></i></span>
             <button type="button" class="mt-broadcast-btn {% if p.broadcast_permitted %}permitted{% else %}private{% endif %}" id="broadcast-{{ p.player_id }}" data-permitted="{% if p.broadcast_permitted %}1{% else %}0{% endif %}" disabled onclick="requestBroadcastPermission(event, {{ p.player_id }})" title="{% if p.broadcast_permitted %}{% translate 'Broadcast enabled' %}{% else %}{% translate 'Broadcast private' %}{% endif %}" aria-label="{% translate 'Permission to Broadcast' %}"><i class="fas {% if p.broadcast_permitted %}fa-bullhorn{% else %}fa-bullhorn-slash{% endif %}"></i></button>
         </div>
@@ -130,7 +130,7 @@
              onclick="selectPlayer({{ p.player_id }})">
             <div class="mt-player-card-name">{{ p.player_name }}</div>
             <div class="mt-player-card-pos">{{ p.position|default:"—" }}</div>
-            <div class="mt-player-card-acc" id="acc-{{ p.player_id }}" style="display:none">—%</div>
+            {% include "match_tracking/tracking_shared.html" with part="card_stats" %}
             <span class="mt-lock-icon locked" id="lock-{{ p.player_id }}"><i class="fas fa-lock"></i></span>
             <button type="button" class="mt-broadcast-btn {% if p.broadcast_permitted %}permitted{% else %}private{% endif %}" id="broadcast-{{ p.player_id }}" data-permitted="{% if p.broadcast_permitted %}1{% else %}0{% endif %}" disabled onclick="requestBroadcastPermission(event, {{ p.player_id }})" title="{% if p.broadcast_permitted %}{% translate 'Broadcast enabled' %}{% else %}{% translate 'Broadcast private' %}{% endif %}" aria-label="{% translate 'Permission to Broadcast' %}"><i class="fas {% if p.broadcast_permitted %}fa-bullhorn{% else %}fa-bullhorn-slash{% endif %}"></i></button>
         </div>
@@ -221,6 +221,9 @@ var authorizedPlayers = {};   // player_id → { name, stats, broadcastPermitted
 var scoreAuthName = null;     // display name of the first delegated score actor
 var scoreAuthPlayerId = null; // first browser-delegated participant for score updates
 var selectedPlayerId  = null;
+var pendingPlayerMutations = {};
+var playerStatsRevision = {};
+var playerStatsRequest = {};
 var activeSessionId   = null; // current PracticeSession id for shot recording
 var pendingBroadcastPlayerId = null; // fresh QR proof target for public-feed consent
 var officialT1 = parseInt(document.getElementById('score-t1').textContent, 10) || 0;
@@ -565,52 +568,54 @@ function _showScoreFeedback(msg, cls) {
 
 /* ── Shot recording ──────────────────────────────────────────────────── */
 /* ── Undo last shot ──────────────────────────────────────────────────── */
-window.undoLastShot = function() {
-    if (!selectedPlayerId) return;
-    var auth = authorizedPlayers[selectedPlayerId];
-    if (!auth) return;
-    fetch('/track/' + MATCH_TYPE + '/' + MATCH_PK + '/undo/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-        body: JSON.stringify({ player_id: selectedPlayerId })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(res) {
-        if (res.ok) {
-            _showShotFeedback('\u21a9 Undone: ' + (res.undone_outcome || '').replace('_',' '), 'ok');
-            _updateStatsDisplay(selectedPlayerId, res.stats);
-        } else {
-            _showShotFeedback('\u2717 ' + (res.error || TRACKING_I18N.undoFailed), 'err');
+// Queue writes per player: rapid taps are preserved in order, and a response
+// never uses the currently selected player as its destination.
+
+function _queuePlayerMutation(playerId, action, payload, outcome) {
+    playerStatsRevision[playerId] = (playerStatsRevision[playerId] || 0) + 1;
+    var previous = pendingPlayerMutations[playerId] || Promise.resolve();
+    var next = previous.then(function() {
+        return fetch('/track/' + MATCH_TYPE + '/' + MATCH_PK + '/' + action + '/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+            body: JSON.stringify(payload)
+        }).then(function(r) { return r.json(); }).then(function(res) {
+            if (res.ok) {
+                _updateStatsDisplay(playerId, res.stats);
+                var detail = action === 'undo'
+                    ? '↩ Undone: ' + (res.undone_outcome || '').replace('_',' ')
+                    : '✓ ' + outcome.replace('_',' ');
+                _showShotFeedback((authorizedPlayers[playerId].name || '') + ' · ' + detail, 'ok');
+            } else {
+                _showShotFeedback('✗ ' + (res.error || (action === 'undo' ? TRACKING_I18N.undoFailed : 'Failed')), 'err');
+            }
+        }).catch(function() {
+            _showShotFeedback('✗ ' + TRACKING_I18N.networkError, 'err');
+        });
+    });
+    pendingPlayerMutations[playerId] = next;
+    next.then(function() {
+        if (pendingPlayerMutations[playerId] === next) {
+            delete pendingPlayerMutations[playerId];
+            _fetchPlayerStats(playerId);
         }
-    })
-    .catch(function() { _showShotFeedback('\u2717 ' + TRACKING_I18N.networkError, 'err'); });
+    });
+    return next;
+}
+
+window.undoLastShot = function() {
+    var playerId = selectedPlayerId;
+    if (!playerId || !authorizedPlayers[playerId]) return;
+    return _queuePlayerMutation(playerId, 'undo', {player_id: playerId});
 };
 
 window.recordShot = function(outcome) {
-    if (!selectedPlayerId) return;
-    var auth = authorizedPlayers[selectedPlayerId];
-    if (!auth) return;
-    _doRecordShot(outcome, currentMode);
+    var playerId = selectedPlayerId;
+    if (!playerId || !authorizedPlayers[playerId]) return;
+    return _queuePlayerMutation(playerId, 'shot', {
+        outcome: outcome, player_id: playerId, mode: currentMode
+    }, outcome);
 };
-
-function _doRecordShot(outcome, mode) {
-    // Server resolves the player identity from this browser's delegation.
-    fetch('/track/' + MATCH_TYPE + '/' + MATCH_PK + '/shot/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-        body: JSON.stringify({ outcome: outcome, player_id: selectedPlayerId, mode: mode || 'shooting' })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(res) {
-        if (res.ok) {
-            _showShotFeedback('\u2713 ' + outcome.replace('_',' '), 'ok');
-            _updateStatsDisplay(selectedPlayerId, res.stats);
-        } else {
-            _showShotFeedback('\u2717 ' + (res.error || 'Failed'), 'err');
-        }
-    })
-    .catch(function() { _showShotFeedback('\u2717 ' + TRACKING_I18N.networkError, 'err'); });
-}
 
 function _showShotFeedback(msg, cls) {
     var el = document.getElementById('shot-feedback');
@@ -622,10 +627,18 @@ function _showShotFeedback(msg, cls) {
 
 /* ── Stats display ───────────────────────────────────────────────────── */
 function _fetchPlayerStats(playerId) {
-    fetch(STATS_BASE + playerId + '/stats/')
+    if (pendingPlayerMutations[playerId]) return;
+    var revision = playerStatsRevision[playerId] || 0;
+    var requestId = (playerStatsRequest[playerId] || 0) + 1;
+    playerStatsRequest[playerId] = requestId;
+    return fetch(STATS_BASE + playerId + '/stats/', {cache: 'no-store'})
     .then(function(r) { return r.json(); })
     .then(function(res) {
-        if (res.ok && res.stats) _updateStatsDisplay(playerId, res.stats);
+        if (res.ok && res.stats && !pendingPlayerMutations[playerId] &&
+            revision === (playerStatsRevision[playerId] || 0) &&
+            requestId === playerStatsRequest[playerId]) {
+            _updateStatsDisplay(playerId, res.stats);
+        }
     })
     .catch(function() {});
 }
