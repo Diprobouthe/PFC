@@ -46,6 +46,9 @@ def configure_access(sponsor, *, pin="", revoke=False, invalidate=False,
         access.owner_locked_until = None
     if player_sponsorship_enabled is not None:
         access.player_sponsorship_enabled = bool(player_sponsorship_enabled)
+    # Revocation fails closed. Re-provisioning a PIN does not silently re-enable grants.
+    if revoke or revoke_owner or not access.owner_pin_hash or not access.pin_hash:
+        access.player_sponsorship_enabled = False
     access.save()
 
 

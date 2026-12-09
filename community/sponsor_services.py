@@ -2,7 +2,7 @@
 import uuid
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import Q, Sum, Count
+from django.db.models import Q, Sum
 from django.utils import timezone
 from teams.models import Player
 from .integration import pilot_config, _eligible

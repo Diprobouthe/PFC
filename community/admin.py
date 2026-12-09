@@ -141,6 +141,9 @@ class SponsorForm(forms.ModelForm):
             raise forms.ValidationError("Set the Staff PIN before setting the Owner PIN.")
         if data.get("player_sponsorship_enabled") and not (owner or (access and access.owner_pin_hash)):
             raise forms.ValidationError("Configure an Owner PIN before enabling player sponsorship.")
+        if data.get("player_sponsorship_enabled") and (data.get("revoke_owner_access") or data.get("revoke_partner_access")):
+            # Revocation takes precedence over an existing checked opt-in.
+            data["player_sponsorship_enabled"] = False
         return data
 
 

@@ -192,7 +192,7 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
                 kind != LedgerTransaction.Kind.TRANSFER or source_type != "sponsor_grant" or
                 policy is not None or reverses is not None or event_key != f"sponsor:grant:{source_id}" or
                 not SponsorAccess.objects.filter(sponsor_id=sponsor.sponsor_id, sponsor__is_active=True,
-                    player_sponsorship_enabled=True).exclude(owner_pin_hash="").exists() or
+                    player_sponsorship_enabled=True).exclude(owner_pin_hash="").exclude(pin_hash="").exists() or
                 merged[sponsor.pk] != -grant.units or not any(
                     w.kind == Wallet.Kind.PLAYER and w.player_id == grant.player_id and
                     merged[w.pk] == grant.units for w in wallets.values())):

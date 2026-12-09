@@ -146,3 +146,28 @@ class SponsorOwnerTests(MarketFixture, TestCase):
         client = Client(enforce_csrf_checks=True)
         self.assertEqual(client.post(self.url, {"action":"owner_login","pin":"13579246"}).status_code, 403)
         self.assertEqual(client.post(self.url, {"action":"sponsor_player"}).status_code, 403)
+
+    def test_owner_revocation_disables_grants_without_breaking_staff(self):
+        self.enable()
+        self.owner()
+        configure_access(self.sponsor, revoke_owner=True)
+        self.access.refresh_from_db()
+        self.assertFalse(self.access.player_sponsorship_enabled)
+        self.assertNotContains(self.client.get(self.url), "partnerWalletBalance")
+        self.assertContains(self.client.get(self.url), "Scan collection QR")
+        configure_access(self.sponsor, owner_pin="86421357")
+        self.access.refresh_from_db()
+        self.assertFalse(self.access.player_sponsorship_enabled)
+        with self.assertRaises(EconomyError):
+            self.grant()
+
+    def test_player_grant_cannot_be_forged_without_source(self):
+        from .services import _post, sponsor_wallet, player_wallet
+        self.enable()
+        with self.assertRaises(EconomyError):
+            _post(event_key=f"sponsor:grant:{uuid.uuid4()}", kind="transfer",
+                  reason="sponsor_player_grant", source_type="sponsor_grant",
+                  source_id=uuid.uuid4(), changes=[
+                      (sponsor_wallet(self.sponsor.pk), -1000),
+                      (player_wallet(self.b.pk), 1000)])
+        self.assertEqual(self.sponsor_balance(), 10000)
