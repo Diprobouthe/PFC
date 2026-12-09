@@ -120,3 +120,56 @@ class CollectivePurchaseTests(MarketFixture, TestCase):
         self.offer.save()
         with self.assertRaises(EconomyError):
             self.create()
+
+    def test_stock_competition_does_not_debit_last_contributor(self):
+        group = self.ready()
+        self.pay(group, self.a, 10000)
+        self.offer.refresh_from_db()
+        # Equivalent to both units selling through the existing purchase path.
+        self.buy(player=self.c)
+        self.buy(player=self.c)
+        with self.assertRaises(EconomyError):
+            self.pay(group, self.b, 30000)
+        self.assertFalse(group.contributions.filter(player=self.b).exists())
+        self.assertEqual(MarketOrder.objects.count(), 2)
+        cancel(purchase_id=group.pk, actor_id=self.a.pk)
+        self.assertEqual(balance(self.a), 100000)
+
+    def test_invite_hub_and_contribution_views(self):
+        from django.test import Client
+        from django.urls import reverse
+        import json
+        creator = Client()
+        session = creator.session
+        session["player_codename"] = self.ca
+        session.save()
+        hub = creator.get(reverse("invites:hub"), {"purchase": str(self.offer.pk)})
+        self.assertEqual(hub.status_code, 200)
+        self.assertContains(hub, "collective_purchase")
+        group_id = uuid.uuid4()
+        response = creator.post(reverse("invites:send"), data=json.dumps({
+            "invite_type": "team_build", "build_type": "collective_purchase",
+            "recipient_ids": [self.b.pk], "target_size": 2,
+            "purchase_id": str(group_id), "offer_id": str(self.offer.pk),
+            "revision": self.offer.updated_at.isoformat(),
+        }), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        group = CollectivePurchase.objects.get(pk=group_id)
+        invite = group.session.invitations.get()
+        member = Client()
+        session = member.session
+        session["player_codename"] = self.cb
+        session.save()
+        response = member.post(reverse("invites:accept", args=[invite.token]))
+        self.assertEqual(response.status_code, 200)
+        detail = reverse("community:collective_detail", args=[group.pk])
+        self.assertEqual(member.get(detail).status_code, 200)
+        self.assertEqual(creator.get(detail).status_code, 200)
+        # Explicit confirmation is mandatory.
+        member.post(detail, {"action": "contribute", "amount": "10"})
+        self.assertFalse(group.contributions.exists())
+        member.post(detail, {"action": "contribute", "amount": "10", "confirm": "on"})
+        self.assertEqual(group.contributions.get(player=self.b).units, 10000)
+        creator.post(detail, {"action": "contribute", "amount": "30", "confirm": "on"})
+        group.refresh_from_db()
+        self.assertEqual(group.status, CollectivePurchase.Status.PURCHASED)

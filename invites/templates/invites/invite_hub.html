@@ -593,6 +593,10 @@
 
   function addPlayer(p) {
     if (selectedPlayers.find(x => x.id === p.id)) return;
+    if (purchaseOffer && selectedPlayers.length >= 5) {
+      showResult("err", "A collective purchase can include at most six players.");
+      return;
+    }
     selectedPlayers.push(p);
     renderSelected();
     searchInput.value = "";

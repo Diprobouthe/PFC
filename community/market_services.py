@@ -43,6 +43,14 @@ def require_delivery_buyer(actor_id, buyer_id):
         raise EconomyError("Another authorized person must confirm your delivery")
 
 
+def require_delivery_order(actor_id, order):
+    """QR-only operators cannot confirm a collective purchase they funded."""
+    if not is_manager(actor_id):
+        from .models import CollectiveContribution
+        if CollectiveContribution.objects.filter(purchase__order=order, player_id=actor_id).exists():
+            raise EconomyError("Another authorized person must confirm your collective collection")
+
+
 def pending_liability_units():
     return MarketOrder.objects.filter(status=S.PENDING, prize_plan__isnull=True).aggregate(
         total=Sum("price_units"))["total"] or 0
@@ -108,6 +116,8 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
     order = MarketOrder.objects.select_for_update().filter(pk=order_id).first()
     if not order or (partner and order.sponsor_id != partner.sponsor_id):
         raise EconomyError("Order not found")
+    if actor_id is not None and action == "deliver":
+        require_delivery_order(actor_id, order)
     target = {"deliver": S.DELIVERED, "refund": S.REFUNDED}.get(action)
     if not target:
         raise EconomyError("Unknown order action")

@@ -5,7 +5,7 @@ from django.core import signing
 
 from .models import MarketOrder
 from .market_services import (close_order, require_delivery_permission,
-                              require_delivery_buyer)
+                              require_delivery_buyer, require_delivery_order)
 from .services import EconomyError
 
 QR_SALT = "pfc.market-redemption.v1"
@@ -47,6 +47,7 @@ def preview_collection(*, actor_id, token):
     ).first()
     if not order:
         raise EconomyError("Order is not awaiting delivery")
+    require_delivery_order(actor_id, order)
     return order
 
 

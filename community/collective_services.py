@@ -135,6 +135,8 @@ def contribute(*, purchase_id, actor_id, units):
         raise EconomyError("Only confirmed teammates may contribute")
     prior = purchase.contributions.filter(player_id=actor_id).first()
     if prior:
+        if purchase.status == S.CANCELLED:
+            raise EconomyError("Collective purchase was cancelled and funds returned")
         if prior.units != units:
             raise EconomyError("Contribution already confirmed")
         return purchase
