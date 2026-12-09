@@ -34,15 +34,14 @@ def reward_broadcast(match_type, match_pk):
     if not enabled():
         return
     from practice.models import Shot
-    from friendly_games.models import FriendlyGame
+    from .friendly_eligibility import eligible_friendly_result
     from matches.models import Match
     from django.db.models import Count
     if match_type == "match":
         if not Match.objects.filter(pk=match_pk, status__iexact="completed").exists():
             return
     elif match_type == "game":
-        if not FriendlyGame.objects.filter(pk=match_pk, status="COMPLETED",
-                validation_status="FULLY_VALIDATED").exists():
+        if not eligible_friendly_result(match_pk):
             return
     else:
         return

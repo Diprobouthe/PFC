@@ -799,6 +799,10 @@ class FriendlyGameResult(models.Model):
             # Only the existing successful validation path schedules rewards.
             from community.integration import schedule_reward
             schedule_reward('friendly', self.game_id)
+            # Tracking cleanup can run before validation status is persisted.
+            # Schedule once more at final validation; the ledger is idempotent.
+            from community.broadcast_rewards import schedule_broadcast_reward
+            schedule_broadcast_reward('game', self.game_id)
             
     
     def _update_three_tier_validation_status(self):
