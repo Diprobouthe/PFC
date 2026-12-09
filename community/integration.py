@@ -88,15 +88,11 @@ def process_presence(entry_id):
 
 @transaction.atomic
 def process_friendly(game_id):
-    from friendly_games.models import FriendlyGameResult
+    from .friendly_eligibility import eligible_friendly_result
     config = pilot_config()
     if not config:
         return
-    result = FriendlyGameResult.objects.select_related("game").filter(
-        game_id=game_id, game__status="COMPLETED",
-        game__validation_status="FULLY_VALIDATED", validation_action="agree",
-        submitter_verified=True, validator_verified=True,
-    ).first()
+    result = eligible_friendly_result(game_id)
     if not result:
         return
     game = result.game
@@ -117,6 +113,9 @@ def process_friendly(game_id):
     _grant(config, game.creator_player_id, "friendly_initiation", "friendly_game", game.pk, at)
     _grant(config, submitter, "result_submission", "friendly_game", game.pk, at)
     _grant(config, validator, "result_validation", "friendly_game", game.pk, at)
+    # Friendly scorekeepers earn only after the same eligible final result.
+    from .helper_rewards import reward_friendly_score_helpers
+    reward_friendly_score_helpers(result, config)
 
 
 def completed_pack(session):

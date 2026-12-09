@@ -8,7 +8,8 @@ from django.http import HttpResponse
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from friendly_games.models import PlayerCodename, FriendlyGame
+from friendly_games.models import PlayerCodename, FriendlyGame, FriendlyGameResult
+from courts.models import CourtComplex
 from teams.models import PlayerProfile
 from practice.models import PracticeSession, Shot
 from match_tracking.models import MatchTrackingSession, TrackingAuthorization, TrackingPracticeSession
@@ -168,7 +169,9 @@ class ServicePricingTests(TestCase):
         self.assertEqual(expire_pending_purchases(), 0)
 
     def test_broadcast_reward_actual_operator_not_private_subject_and_once(self):
-        game = FriendlyGame.objects.create(name="Reward test", status="ACTIVE")
+        venue = CourtComplex.objects.create(name="Physical", latitude=37.99, longitude=23.73)
+        game = FriendlyGame.objects.create(name="Reward test", status="ACTIVE",
+            court_complex=venue, started_at=timezone.now()-timedelta(minutes=20))
         track = MatchTrackingSession.objects.create(match_type="game", match_pk=game.pk)
         auth = TrackingAuthorization.objects.create(tracking_session=track, player=self.a, codename=self.ca)
         session = PracticeSession.objects.create(player_codename=self.ca, practice_type="pointing", distance="ing")
@@ -184,7 +187,20 @@ class ServicePricingTests(TestCase):
             capture_broadcast(request, "game", game.pk, auth, shot)
         reward_broadcast("game", game.pk)
         self.assertFalse(Wallet.objects.exists())
+        result = FriendlyGameResult.objects.create(game=game, submitted_by_team="BLACK",
+            validated_by_team="WHITE", validation_action="agree", submitter_verified=True,
+            validator_verified=True, submitter_codename=self.ca, validator_codename=self.cb)
         FriendlyGame.objects.filter(pk=game.pk).update(status="COMPLETED", validation_status="FULLY_VALIDATED")
+        virtual = CourtComplex.objects.create(name="Virtual Courts")
+        FriendlyGame.objects.filter(pk=game.pk).update(court_complex=virtual)
+        reward_broadcast("game", game.pk)
+        self.assertFalse(Wallet.objects.exists())
+        FriendlyGame.objects.filter(pk=game.pk).update(court_complex=venue,
+            started_at=result.submitted_at-timedelta(seconds=899))
+        reward_broadcast("game", game.pk)
+        self.assertFalse(Wallet.objects.exists())
+        FriendlyGame.objects.filter(pk=game.pk).update(
+            started_at=result.submitted_at-timedelta(minutes=15))
         reward_broadcast("game", game.pk)
         reward_broadcast("game", game.pk)
         self.assertEqual(balance(self.b), 1000)

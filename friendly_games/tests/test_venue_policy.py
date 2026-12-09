@@ -215,6 +215,16 @@ class FriendlyVenuePolicyTests(TestCase):
         self.assertContains(response, self.ioannina.name)
         self.assertContains(response, self.virtual.name)
         self.assertNotContains(response, self.pedion_areos.name)
+        self.assertContains(response, 'id="virtualCbNotice" class="fgc-feedback" role="status" aria-live="polite" hidden')
+        self.assertContains(response, f'value="{self.ioannina.pk}" data-virtual="0"')
+        self.assertContains(response, f'value="{self.virtual.pk}" data-virtual="1"')
+
+    def test_virtual_only_creation_form_shows_cb_notice_without_selection(self):
+        self._login_creator()
+        response = self.client.get(reverse('friendly_games:create_game'))
+        self.assertContains(response, 'id="virtualCbNotice" class="fgc-feedback" role="status" aria-live="polite">')
+        self.assertContains(response, f'value="{self.virtual.pk}" data-virtual="1" selected')
+        self.assertNotContains(response, self.ioannina.name)
 
 
     def test_pool_accepts_any_current_physical_presence_only_with_opt_in(self):
