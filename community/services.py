@@ -330,10 +330,11 @@ def settle_task(*, task_id, recipient_units, bonus_bps, policy=None):
         # Preserve the fingerprint of already settled legacy tasks on exact
         # replay; never redirect or rewrite a historical ledger entry.
         prior = LedgerTransaction.objects.filter(event_key=f"task:{task_id}:close").first()
-        recipient = treasury_wallet()
         if (prior and prior.kind == LedgerTransaction.Kind.SETTLE and
-                not prior.entries.filter(wallet=recipient, delta_units__gt=0).exists()):
+                not prior.entries.filter(wallet__key="treasury:pilot", delta_units__gt=0).exists()):
             recipient = payer
+        else:
+            recipient = treasury_wallet()
         changes += [(issuer_wallet(), -bonus), (recipient, bonus)]
     return _post(
         event_key=f"task:{task_id}:close", kind=LedgerTransaction.Kind.SETTLE,
