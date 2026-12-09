@@ -340,7 +340,7 @@ def reverse_transaction(*, transaction_id, reason):
     """
     require_enabled()
     original = LedgerTransaction.objects.get(pk=transaction_id)
-    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution", "tournament_prize", "tournament_entry"}:
+    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution", "tournament_prize", "tournament_entry", "collective_purchase"}:
         raise EconomyError("Use the lifecycle-aware market refund workflow")
     if original.kind not in (LedgerTransaction.Kind.MINT,
                              LedgerTransaction.Kind.TRANSFER,

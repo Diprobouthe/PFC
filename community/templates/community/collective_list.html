@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "My Collective Purchases" %}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
+<h1 class="h4 mt-3">{% translate "My Collective Purchases" %}</h1>
+{% for row in rows %}
+<a class="card text-reset text-decoration-none my-2" href="{% url 'community:collective_detail' row.pk %}">
+<div class="card-body"><strong>{{ row.title_snapshot }}</strong> · {{ row.session.accepted_count }}/{{ row.session.target_size }}
+<br><small>{{ row.get_status_display }}{% if row.order %} · {{ row.order.get_status_display }}{% endif %}</small></div></a>
+{% empty %}<p>{% translate "No collective purchases yet." %}</p>{% endfor %}
+</div>
+{% endblock %}

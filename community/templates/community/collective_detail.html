@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Collective Purchase" %}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'community:collective_list' %}">← {% translate "My Collective Purchases" %}</a>
+<h1 class="h4 mt-3">{{ purchase.title_snapshot }}</h1>
+<p>{{ purchase.description_snapshot }}</p>
+{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+<div class="card mb-3"><div class="card-body">
+<strong>{{ purchase.get_status_display }}</strong>
+<h2 class="h4 mt-2">{{ funded|floatformat:"-3" }} / {{ price|floatformat:"-3" }} CB</h2>
+<p>{% translate "Remaining" %}: {{ remaining|floatformat:"-3" }} CB</p>
+{% if can_cancel %}<p class="small">{% translate "Expires" %}: {{ purchase.deadline|date:"d/m/Y H:i" }}. {% translate "Stock is confirmed only at final checkout. Unfinished purchases expire and return all contributions." %}</p>{% endif %}
+{% for row in roster %}
+<div class="border-top py-2 d-flex justify-content-between"><span>{{ row.player.name }}{% if not row.accepted %} · {% translate "Awaiting response" %}{% endif %}</span><strong>{{ row.paid|floatformat:"-3" }} CB</strong></div>
+{% endfor %}
+</div></div>
+{% if can_cancel and not ready %}<p>{% translate "All invited teammates must accept before anyone contributes." %}</p>{% endif %}
+{% if can_contribute %}
+<form method="post" class="card mb-3"><div class="card-body">{% csrf_token %}
+{{ form.as_p }}
+<button name="action" value="contribute" class="btn btn-primary w-100">{% translate "Confirm my contribution" %}</button>
+<p class="small mt-2 mb-0">{% translate "The amount is reserved for this exact offer. The last contribution completes the purchase automatically." %}</p>
+</div></form>
+{% endif %}
+{% if can_cancel %}
+<form method="post">{% csrf_token %}<button name="action" value="cancel" class="btn btn-outline-danger w-100">{% translate "Cancel purchase and return contributions" %}</button></form>
+{% endif %}
+{% if purchase.order %}
+<p>{% translate "Order status" %}: {{ purchase.order.get_status_display }}</p>
+{% if is_creator and purchase.order.status == "pending" %}
+<a class="btn btn-primary w-100" href="{% url 'community:market_collection_qr' purchase.order.pk %}">{% translate "Collection QR" %}</a>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

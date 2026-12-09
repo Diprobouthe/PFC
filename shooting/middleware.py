@@ -107,6 +107,12 @@ class ShotTrackerSessionCleanupMiddleware:
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception("Community task build cleanup failed")
+            try:
+                from community.collective_services import expire_purchases
+                expire_purchases()
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Community collective purchase cleanup failed")
         
         response = self.get_response(request)
         return response

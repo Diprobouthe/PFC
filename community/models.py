@@ -255,6 +255,7 @@ class MarketOffer(models.Model):
     category = models.CharField(max_length=20, choices=Category.choices)
     price_units = models.PositiveBigIntegerField()
     sponsor_credit_units = models.PositiveBigIntegerField(default=0)
+    collective_enabled = models.BooleanField(default=False)
     available_quantity = models.PositiveIntegerField()
     image = models.ImageField(upload_to=offer_image_path, blank=True)
     is_active = models.BooleanField(default=True)
@@ -550,3 +551,47 @@ class TournamentCheckInRecord(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["checkin", "registration_id_snapshot", "player"],
                                                 name="community_checkin_registration_unique")]
+
+
+class CollectivePurchase(models.Model):
+    """One immutable Market objective; never a shared spendable wallet."""
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        PURCHASED = "purchased", "Purchased"
+        CANCELLED = "cancelled", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    offer = models.ForeignKey(MarketOffer, on_delete=models.PROTECT, related_name="collective_purchases")
+    session = models.OneToOneField("invites.TeamBuildSession", on_delete=models.PROTECT,
+                                   related_name="collective_purchase")
+    title_snapshot = models.CharField(max_length=100)
+    description_snapshot = models.TextField(max_length=2000)
+    price_units = models.PositiveBigIntegerField()
+    offer_revision = models.DateTimeField()
+    deadline = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    order = models.OneToOneField(MarketOrder, on_delete=models.PROTECT, null=True, blank=True,
+                                 related_name="collective_purchase")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(price_units__gt=0), name="collective_price_positive"),
+            models.CheckConstraint(
+                condition=Q(status="purchased", order__isnull=False) |
+                          Q(status__in=["open", "cancelled"], order__isnull=True),
+                name="collective_order_status"),
+        ]
+
+
+class CollectiveContribution(models.Model):
+    purchase = models.ForeignKey(CollectivePurchase, on_delete=models.PROTECT, related_name="contributions")
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    units = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["purchase", "player"], name="collective_one_contribution"),
+            models.CheckConstraint(condition=Q(units__gt=0), name="collective_contribution_positive"),
+        ]

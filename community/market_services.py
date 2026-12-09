@@ -140,10 +140,20 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
             offer.available_quantity += 1
             offer.save(update_fields=["available_quantity"])
     elif action == "refund":
+        from .models import CollectivePurchase
+        collective = CollectivePurchase.objects.filter(order_id=order.pk).first()
+        if collective:
+            # Funding roster is immutable after checkout; never refund the organizer
+            # with other players' money.
+            recipients = [(player_wallet(c.player_id), c.units)
+                          for c in collective.contributions.all()]
+            if sum(units for _, units in recipients) != order.price_units:
+                raise EconomyError("Invalid collective refund allocations")
+        else:
+            recipients = [(player_wallet(order.buyer_id), order.price_units)]
         _post(event_key=f"market:{order.pk}:refund", kind=LedgerTransaction.Kind.REFUND,
               reason="market_refund", source_type="market_order", source_id=order.pk,
-              changes=[(treasury_wallet(), -order.price_units),
-                       (player_wallet(order.buyer_id), order.price_units)])
+              changes=[(treasury_wallet(), -order.price_units), *recipients])
         offer.available_quantity += 1
         offer.save(update_fields=["available_quantity"])
     order.status = target

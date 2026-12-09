@@ -102,6 +102,9 @@ def invite_hub(request):
     if request.GET.get("task"):
         from community.task_views import task_for_builder
         context["task_build"] = task_for_builder(request, player)
+    if request.GET.get("purchase") and not request.GET.get("task"):
+        from community.collective_views import builder_context
+        context.update(builder_context(request, player))
     return render(request, "invites/invite_hub.html", context)
 
 
@@ -208,6 +211,11 @@ def send_invite(request):
         if build_type == TeamBuildSession.BUILD_TYPE_TASK:
             from community.task_views import send_task_invites
             return send_task_invites(request, sender, data)
+        if build_type == TeamBuildSession.BUILD_TYPE_PURCHASE:
+            from community.collective_views import send_purchase_invites
+            return send_purchase_invites(request, sender, data)
+        if build_type not in (TeamBuildSession.BUILD_TYPE_NORMAL, TeamBuildSession.BUILD_TYPE_TOURNAMENT):
+            return JsonResponse({"error": "Invalid team build type"}, status=400)
         tournament_id = data.get("tournament_id")
         proposed_name = str(data.get("proposed_name", ""))[:100]
         registration_voucher_code = str(data.get("registration_voucher_code", ""))[:40].strip().upper()
@@ -284,6 +292,9 @@ def accept_invite(request, token):
     if inv.session_id and inv.session.build_type == TeamBuildSession.BUILD_TYPE_TASK:
         from community.task_views import respond_task_invite
         return respond_task_invite(request, token, True)
+    if inv.session_id and inv.session.build_type == TeamBuildSession.BUILD_TYPE_PURCHASE:
+        from community.collective_views import respond_purchase_invite
+        return respond_purchase_invite(request, token, True)
     inv.accept()
 
     # Notify sender
@@ -371,6 +382,9 @@ def reject_invite(request, token):
     if inv.session_id and inv.session.build_type == TeamBuildSession.BUILD_TYPE_TASK:
         from community.task_views import respond_task_invite
         return respond_task_invite(request, token, False)
+    if inv.session_id and inv.session.build_type == TeamBuildSession.BUILD_TYPE_PURCHASE:
+        from community.collective_views import respond_purchase_invite
+        return respond_purchase_invite(request, token, False)
     inv.reject()
 
     # Notify sender
@@ -593,8 +607,8 @@ def qr_add_player(request):
     if not session:
         return JsonResponse({"error": "Team build session not found"}, status=404)
 
-    if session.build_type == TeamBuildSession.BUILD_TYPE_TASK:
-        return JsonResponse({"error": "Task teams use accepted invitations"}, status=400)
+    if session.build_type in (TeamBuildSession.BUILD_TYPE_TASK, TeamBuildSession.BUILD_TYPE_PURCHASE):
+        return JsonResponse({"error": "Purpose-specific teams use accepted invitations"}, status=400)
 
     # Only the session creator can add players via QR
     if session.creator_id != requester.pk:

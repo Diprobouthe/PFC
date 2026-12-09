@@ -152,10 +152,12 @@ class TeamBuildSession(models.Model):
     BUILD_TYPE_NORMAL     = "normal"
     BUILD_TYPE_TOURNAMENT = "tournament"
     BUILD_TYPE_TASK = "task"
+    BUILD_TYPE_PURCHASE = "collective_purchase"
     BUILD_TYPE_CHOICES = [
         (BUILD_TYPE_NORMAL,     "Normal Team"),
         (BUILD_TYPE_TOURNAMENT, "Tournament Team (temporary)"),
         (BUILD_TYPE_TASK, "Community Task Team"),
+        (BUILD_TYPE_PURCHASE, "Collective Purchase Team"),
     ]
 
     SESSION_OPEN      = "open"
@@ -263,8 +265,8 @@ class TeamBuildSession(models.Model):
         Called by the accept-invite view after an acceptance tips the count.
         Returns the newly created Team or None if already created.
         """
-        if self.build_type == self.BUILD_TYPE_TASK:
-            # Task teams never create or change an athletic Team.
+        if self.build_type in (self.BUILD_TYPE_TASK, self.BUILD_TYPE_PURCHASE):
+            # Purpose-specific teams never create or change an athletic Team.
             return None
         if self.created_team_id:
             return self.created_team  # Already done

@@ -45,15 +45,20 @@
   <!-- ── Send invite ───────────────────────────────────────────────── -->
   <section class="ih-section">
     <div class="ih-section-head">
-      <span class="ih-section-title">{% if task_build %}{% translate "Create Team for Task" %}{% else %}Send Invite{% endif %}</span>
+      <span class="ih-section-title">{% if task_build %}{% translate "Create Team for Task" %}{% elif purchase_offer %}{% translate "Buy as a Team" %}{% else %}Send Invite{% endif %}</span>
     </div>
 
     {% if task_build %}
     <div class="alert alert-info"><strong>{{ task_build.title }}</strong> · {{ task_build.team_size }} {% translate "players" %}<br>{% translate "Select the people who will carry out the task." %}<br>
     <label><input type="checkbox" id="ih-task-include" {% if task_build.treasury_funded and task_build.initiator_id == player.pk %}disabled{% else %}checked{% endif %}> {% translate "Include myself" %}</label><br><a href="{% url 'community:task' task_build.pk %}">{% translate "Back to Task / Manage Task Team" %}</a></div>
     {% endif %}
+    {% if purchase_offer %}
+    <div class="alert alert-info"><strong>{{ purchase_offer.title }}</strong> · {{ purchase_price|floatformat:"-3" }} CB<br>
+    {% translate "Invite 1–5 players. You are included. Each member must separately confirm their contribution; accepting an invitation does not spend CB." %}<br>
+    <a href="{% url 'community:market' %}">{% translate "Back to Market" %}</a></div>
+    {% endif %}
     <!-- Type toggle -->
-    <div class="ih-type-row" {% if task_build %}style="display:none"{% endif %}>
+    <div class="ih-type-row" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
       <button class="ih-type-btn ih-type-active" data-type="play" id="btn-type-play">
         <i class="fas fa-play-circle"></i> Play
       </button>
@@ -83,7 +88,7 @@
     </div>
 
     <!-- PLAY INVITE extras -->
-    <div id="ih-play-extras" {% if task_build %}style="display:none"{% endif %}>
+    <div id="ih-play-extras" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
       <div class="ih-field">
         <label class="ih-label">Proposed time <span class="ih-optional">(optional)</span></label>
         <input type="datetime-local" id="ih-play-time" class="ih-input">
@@ -492,8 +497,11 @@
   const taskId = "{% if task_build %}{{ task_build.pk }}{% endif %}";
   const taskSize = {% if task_build %}{{ task_build.team_size }}{% else %}0{% endif %};
   const taskInclude = document.getElementById("ih-task-include");
-  let currentType     = taskId ? "team_build" : "play";
-  let currentBuild    = taskId ? "task" : "normal";
+  const purchaseOffer = "{% if purchase_offer %}{{ purchase_offer.pk }}{% endif %}";
+  const purchaseId = "{% if purchase_id %}{{ purchase_id }}{% endif %}";
+  const purchaseRevision = "{% if purchase_revision %}{{ purchase_revision|escapejs }}{% endif %}";
+  let currentType     = (taskId || purchaseOffer) ? "team_build" : "play";
+  let currentBuild    = purchaseOffer ? "collective_purchase" : taskId ? "task" : "normal";
   let activeSessionToken = null;
   let ws = null;
 
@@ -616,7 +624,7 @@
   }
 
   function updateSendBtn() {
-    sendBtn.disabled = taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0;
+    sendBtn.disabled = purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0;
   }
   if (taskInclude) {
     taskInclude.addEventListener("change", updateSendBtn);
@@ -639,11 +647,16 @@
       if (pt) body.play_time = pt;
       if (pc) body.play_court_id = parseInt(pc);
     } else {
-      body.target_size    = taskId ? taskSize : parseInt(document.getElementById("ih-target-size").value);
+      body.target_size    = purchaseOffer ? selectedPlayers.length + 1 : taskId ? taskSize : parseInt(document.getElementById("ih-target-size").value);
       body.build_type     = currentBuild;
       if (taskId) {
         body.task_id = taskId;
         body.include_creator = taskInclude.checked;
+      }
+      if (purchaseOffer) {
+        body.purchase_id = purchaseId;
+        body.offer_id = purchaseOffer;
+        body.revision = purchaseRevision;
       }
       body.proposed_name  = document.getElementById("ih-team-name").value.trim();
       const tid = document.getElementById("ih-tournament").value;
@@ -659,6 +672,7 @@
       .then(r => r.json())
       .then(data => {
         if (data.ok) {
+          if (data.purchase_url) { window.location.assign(data.purchase_url); return; }
           showResult("ok", `Invite sent to ${selectedPlayers.length} player(s).`);
           selectedPlayers = [];
           renderSelected();
@@ -810,6 +824,7 @@
         if (data.ok) {
           loadInbox();
           loadAcceptedHistory();
+          if (data.purchase_url && action === "accept") { window.location.assign(data.purchase_url); return; }
           if (data.task_ready) alert("Your task team is ready!");
           if (data.team_created) {
             alert(`Team created!\nName: ${data.team_name}\nPIN: ${data.team_pin}`);
