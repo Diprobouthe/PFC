@@ -114,9 +114,14 @@
                 <p class="fgc-feedback error" role="alert">{{ friendly_venue_error }}</p>
             {% else %}
                 <div class="fgc-courts">
-                    <select name="court_complex_id" id="courtComplex" required>{% for cx in all_complexes %}<option value="{{ cx.id }}" {% if cx.id == preferred_complex_id %}selected{% endif %}>{{ cx.name }}</option>{% endfor %}</select>
+                    <select name="court_complex_id" id="courtComplex" required>{% for cx in all_complexes %}<option value="{{ cx.id }}" data-virtual="{% if cx.has_coordinates %}0{% else %}1{% endif %}" {% if cx.id == preferred_complex_id %}selected{% endif %}>{{ cx.name }}</option>{% endfor %}</select>
                     <select name="court_id" id="court"><option value="">{% translate "Court — any" %}</option>{% for cx in all_complexes %}{% for ct in cx.courts.all %}<option value="{{ ct.id }}" data-complex="{{ cx.id }}" {% if ct.id == preferred_court_id %}selected{% endif %}>#{{ ct.number }}</option>{% endfor %}{% endfor %}</select>
                 </div>
+                <p id="virtualCbNotice" class="fgc-feedback" role="status" aria-live="polite"{% for cx in all_complexes %}{% if cx.id == preferred_complex_id and cx.has_coordinates %} hidden{% endif %}{% endfor %}>
+                    <i class="fas fa-info-circle" aria-hidden="true"></i>
+                    {% get_current_language as current_language %}
+                    {% if current_language == 'el' %}Τα παιχνίδια στα Virtual Courts δεν παράγουν Κινέζικες Μπούλες. Όλες οι αγωνιστικές λειτουργίες παραμένουν διαθέσιμες. Αν τα φυσικά γήπεδά σου δεν έχουν καταχωριστεί στο PFC, επικοινώνησε μαζί μας για την προσθήκη τους.{% else %}Games at Virtual Courts do not earn Chinese Boules. All sporting features remain available. If your physical courts are not yet registered in PFC, contact us to add them.{% endif %}
+                </p>
             {% endif %}
         </section>
 
@@ -380,6 +385,8 @@ function syncCourtOptions(clearPlayers) {
     const court = document.getElementById('court');
     if (!complex || !court) return;
     const value = complex.value;
+    const notice = document.getElementById('virtualCbNotice');
+    if (notice) notice.hidden = !complex.selectedOptions[0] || complex.selectedOptions[0].dataset.virtual !== '1';
     [...court.options].forEach(option => { if (!option.value) return; option.hidden = Boolean(option.dataset.complex !== value); });
     if (court.selectedOptions[0] && court.selectedOptions[0].hidden) court.value = '';
     document.getElementById('courtPlayersPanel').classList.toggle('visible', Boolean(value));

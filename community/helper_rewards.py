@@ -48,7 +48,8 @@ def capture_score_helper(request, scoreboard, update):
             if update.update_type != "increment" or update.scoreboard_id != scoreboard.pk:
                 return
             event = _capture("score", actor, scoreboard.pk, update.pk)
-            schedule_reward("score_helper", event.pk)
+            if not scoreboard.friendly_game_id:
+                schedule_reward("score_helper", event.pk)
     except Exception:
         logger.exception("Score helper capture failed: scoreboard=%s", scoreboard.pk)
 
@@ -60,12 +61,36 @@ def reward_score_helper(event_id):
     if not config:
         return
     event = HelperEvent.objects.filter(pk=event_id, kind="score").first()
-    if not event or not ScoreUpdate.objects.filter(
-            pk=event.evidence_id, scoreboard_id=event.source_id, update_type="increment").exists():
+    if not event:
         return
+    update = ScoreUpdate.objects.select_related("scoreboard").filter(
+            pk=event.evidence_id, scoreboard_id=event.source_id, update_type="increment").first()
+    if not update:
+        return
+    if update.scoreboard.friendly_game_id:
+        from .friendly_eligibility import eligible_friendly_result
+        if not eligible_friendly_result(update.scoreboard.friendly_game_id):
+            return
     # One reward per helper and match/scoreboard, never per end or click.
     _grant(config, event.player_id, "third_party_score", "scoreboard",
            event.source_id, event.created_at)
+
+
+def reward_friendly_score_helpers(result, config):
+    """Called only by the validated Friendly processor after eligibility succeeds."""
+    from django.db.models import Exists, OuterRef, CharField, Min
+    from django.db.models.functions import Cast
+    from matches.models import LiveScoreboard, ScoreUpdate
+    board_id = LiveScoreboard.objects.filter(friendly_game_id=result.game_id).values_list("pk", flat=True).first()
+    if board_id is None:
+        return
+    valid = ScoreUpdate.objects.filter(scoreboard_id=board_id, update_type="increment").annotate(
+        evidence=Cast("pk", output_field=CharField())).filter(evidence=OuterRef("evidence_id"))
+    actors = HelperEvent.objects.filter(kind="score", source_id=str(board_id),
+        created_at__gte=config[1]).annotate(valid=Exists(valid)).filter(valid=True).values(
+        "player_id").annotate(first_at=Min("created_at")).order_by("player_id")
+    for actor in actors:
+        _grant(config, actor["player_id"], "third_party_score", "scoreboard", board_id, actor["first_at"])
 
 
 def capture_practice_helper(request, session, shot):

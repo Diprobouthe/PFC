@@ -30,7 +30,7 @@ class IntegrationTests(TestCase):
         )
         self.config.enable()
         self.addCleanup(self.config.disable)
-        self.court = CourtComplex.objects.create(name="Pilot")
+        self.court = CourtComplex.objects.create(name="Pilot", latitude=37.99, longitude=23.73)
 
     def balance(self, p):
         return Wallet.objects.get(player=p).balance_units
@@ -72,8 +72,11 @@ class IntegrationTests(TestCase):
         self.assertFalse(Wallet.objects.exists())
 
     def game(self, **kw):
+        duration = kw.pop("duration", timedelta(minutes=20))
+        venue = kw.pop("venue", self.court)
         game = FriendlyGame.objects.create(name="Pilot game", creator_player=self.a,
-            status="COMPLETED", validation_status="FULLY_VALIDATED",
+            status="COMPLETED", validation_status="FULLY_VALIDATED", court_complex=venue,
+            started_at=timezone.now()-duration if duration is not None else None,
             completed_at=timezone.now(), black_team_score=13, white_team_score=8)
         for p, side in [(self.a, "BLACK"), (self.b, "WHITE"), (self.c, "WHITE")]:
             FriendlyGamePlayer.objects.create(game=game, player=p, team=side,
@@ -100,6 +103,29 @@ class IntegrationTests(TestCase):
         self.assertEqual(self.balance(self.b), 101000)
         self.assertFalse(Wallet.objects.filter(player=self.c).exists())
         self.assertEqual(LedgerTransaction.objects.filter(source_type="friendly_game").count(), 5)
+
+    def test_virtual_short_missing_start_and_missing_venue_never_mint(self):
+        virtual = CourtComplex.objects.create(name="Virtual Courts")
+        for game in (self.game(venue=virtual), self.game(venue=None),
+                     self.game(duration=None), self.game(duration=timedelta(seconds=899))):
+            process_friendly(game.pk)
+            game.refresh_from_db()
+            self.assertEqual(game.status, "COMPLETED")
+        self.assertFalse(Wallet.objects.exists())
+        self.assertFalse(LedgerTransaction.objects.exists())
+
+    def test_exact_fifteen_minute_boundary_and_delayed_validation(self):
+        game = self.game()
+        FriendlyGame.objects.filter(pk=game.pk).update(
+            started_at=game.result.submitted_at-timedelta(minutes=15))
+        process_friendly(game.pk)
+        self.assertEqual(self.balance(self.a), 102000)
+        short = self.game()
+        FriendlyGame.objects.filter(pk=short.pk).update(
+            started_at=short.result.submitted_at-timedelta(seconds=899),
+            completed_at=short.result.submitted_at+timedelta(hours=1))
+        process_friendly(short.pk)
+        self.assertEqual(self.balance(self.a), 102000)
 
     def test_disagree_or_partial_never_mints(self):
         for g in (self.game(validation_action="disagree"),

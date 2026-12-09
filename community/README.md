@@ -319,3 +319,18 @@ early vacancy release, financial sanctions and individual payments in
 team-entry tournaments remain separate work. No continuous location
 tracking or location history is added. No existing tournaments are
 backfilled.
+
+
+## Friendly Proof of Contribution (monetary eligibility)
+No Friendly-derived CB may be minted unless the final agreed, fully verified
+result belongs to a physical CourtComplex (existing has_coordinates predicate)
+and at least 15 minutes elapsed from the persisted start to result submission.
+Validation delay is not play time. Missing venue/start fails closed. This
+covers participation, creator, submission, validation, delegated live score
+and Friendly broadcast; scorekeeper issuance moves to final eligibility, with
+existing evidence captured as before. Tournament reward paths are unchanged.
+No user location re-check, flag, new table, scan, background worker, or change
+to scoring/rating. The creation form explains Virtual Courts' ineligibility
+immediately, including when it is the only venue. Existing ledger entries are
+not reversed or backfilled. Retry uses the same eligibility check and existing
+idempotency keys.

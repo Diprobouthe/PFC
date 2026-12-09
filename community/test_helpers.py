@@ -5,7 +5,9 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from friendly_games.models import FriendlyGame, FriendlyGamePlayer, PlayerCodename
+from friendly_games.models import FriendlyGame, FriendlyGamePlayer, FriendlyGameResult, PlayerCodename
+from courts.models import CourtComplex
+from .integration import process_friendly
 from matches.models import LiveScoreboard, ScoreUpdate
 from practice.models import PracticeSession, Shot
 from practice import pointing_scenarios
@@ -33,8 +35,12 @@ class HelperRewardTests(TestCase):
         self.addCleanup(config.disable)
 
     def test_score_helper_is_operator_not_delegated_player_and_once_per_game(self):
-        game = FriendlyGame.objects.create(name="Helper game", creator_player=self.a)
+        venue = CourtComplex.objects.create(name="Physical", latitude=37.99, longitude=23.73)
+        game = FriendlyGame.objects.create(name="Helper game", creator_player=self.a,
+            court_complex=venue, started_at=timezone.now()-timedelta(minutes=20))
         FriendlyGamePlayer.objects.create(game=game, player=self.a, team="BLACK",
+                                         position="MILIEU", codename_verified=True)
+        FriendlyGamePlayer.objects.create(game=game, player=self.c, team="WHITE",
                                          position="MILIEU", codename_verified=True)
         board, _ = LiveScoreboard.objects.get_or_create(friendly_game=game)
         with patch("match_tracking.services.delegated_scorekeeper_codename_for_scoreboard",
@@ -45,8 +51,26 @@ class HelperRewardTests(TestCase):
                 with self.captureOnCommitCallbacks(execute=True):
                     capture_score_helper(SimpleNamespace(session={"player_codename": self.cb}), board, update)
                     capture_score_helper(SimpleNamespace(session={"player_codename": self.ca}), board, update)
+        self.assertFalse(Wallet.objects.exists())
+        result = FriendlyGameResult.objects.create(game=game, submitted_by_team="BLACK",
+            validated_by_team="WHITE", validation_action="agree", submitter_verified=True,
+            validator_verified=True, submitter_codename=self.ca, validator_codename=self.cc)
+        FriendlyGame.objects.filter(pk=game.pk).update(status="COMPLETED",
+            validation_status="FULLY_VALIDATED", completed_at=timezone.now())
+        # Virtual or short games cannot pay even a genuine delegated helper.
+        virtual = CourtComplex.objects.create(name="Virtual Courts")
+        FriendlyGame.objects.filter(pk=game.pk).update(court_complex=virtual)
+        process_friendly(game.pk)
+        self.assertFalse(Wallet.objects.exists())
+        FriendlyGame.objects.filter(pk=game.pk).update(court_complex=venue,
+            started_at=result.submitted_at-timedelta(seconds=899))
+        process_friendly(game.pk)
+        self.assertFalse(Wallet.objects.exists())
+        FriendlyGame.objects.filter(pk=game.pk).update(
+            started_at=result.submitted_at-timedelta(minutes=15))
+        process_friendly(game.pk)
+        process_friendly(game.pk)
         self.assertEqual(Wallet.objects.get(player=self.b).balance_units, 100500)
-        self.assertFalse(Wallet.objects.filter(player=self.a).exists())
         self.assertEqual(HelperEvent.objects.filter(kind="score").count(), 2)
         self.assertEqual(LedgerTransaction.objects.filter(reason="third_party_score").count(), 1)
 
