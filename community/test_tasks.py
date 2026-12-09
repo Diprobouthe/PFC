@@ -82,7 +82,8 @@ class TaskTests(TestCase):
         with self.assertRaises(EconomyError):
             transition(task_id=task.pk, actor_id=self.b.pk, action="agree")
         transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
-        self.assertEqual(self.balance(self.a), 54999)
+        self.assertEqual(self.balance(self.a), 49999)
+        self.assertEqual(Wallet.objects.get(key="treasury:pilot").balance_units, 5000)
         self.assertEqual(self.balance(self.b)+self.balance(self.c), 250001)
         self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 0)
         with self.assertRaises(EconomyError):
@@ -177,13 +178,14 @@ class TaskTests(TestCase):
         with self.assertRaises(EconomyError):
             respond_invite(token=inv.token, actor_id=self.a.pk, accept=True)
 
-    def test_personal_owner_can_lead_and_receive_full_initiative_bonus(self):
+    def test_personal_owner_can_lead_and_receive_worker_share_only(self):
         task = self.create(reward_units=60000)
         session, invites = start_build(task_id=task.pk, actor_id=self.a.pk, recipients=[self.b.pk])
         respond_invite(token=invites[0].token, actor_id=self.b.pk, accept=True)
         transition(task_id=task.pk, actor_id=self.a.pk, action="submit")
         transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
-        self.assertEqual(self.balance(self.a), 76000)
+        self.assertEqual(self.balance(self.a), 70000)
+        self.assertEqual(Wallet.objects.get(key="treasury:pilot").balance_units, 6000)
         self.assertEqual(self.balance(self.b), 130000)
         self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 0)
         self.assertEqual(session.accepted_count, 2)
@@ -227,7 +229,7 @@ class TaskTests(TestCase):
         self.assertContains(self.client.get(reverse("community:task", args=[task.pk])), "Create Team for Task")
         self.assertEqual(self.client.get(reverse("invites:hub"), {"task":str(task.pk)}).status_code, 200)
 
-    def test_organizer_not_included_can_invite_full_team_and_receive_only_bonus(self):
+    def test_organizer_not_included_can_invite_full_team_and_generate_dividend(self):
         self.login(self.ca)
         task_id = uuid.uuid4()
         data = {"task_id": str(task_id), "title":"Organize only", "description":"Help",
@@ -249,7 +251,8 @@ class TaskTests(TestCase):
             transition(task_id=task.pk, actor_id=self.a.pk, action="submit")
         transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
         transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
-        self.assertEqual(self.balance(self.a), 55000)
+        self.assertEqual(self.balance(self.a), 50000)
+        self.assertEqual(Wallet.objects.get(key="treasury:pilot").balance_units, 5000)
         self.assertEqual(self.balance(self.b), 125000)
         self.assertEqual(self.balance(self.c), 125000)
 
