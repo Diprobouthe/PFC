@@ -14,7 +14,7 @@ from practice import pointing_scenarios
 from tournaments.models import Tournament
 
 from .helper_rewards import (capture_score_helper, capture_practice_helper,
-    capture_super_melee_creator, reward_training_helpers, reward_super_melee)
+    capture_super_melee_creator, reward_training_helpers, reward_super_melee, reward_score_helper)
 from .models import HelperEvent, LedgerTransaction, Wallet
 from .tests import make_players
 
@@ -61,6 +61,8 @@ class HelperRewardTests(TestCase):
         virtual = CourtComplex.objects.create(name="Virtual Courts")
         FriendlyGame.objects.filter(pk=game.pk).update(court_complex=virtual)
         process_friendly(game.pk)
+        for event in HelperEvent.objects.filter(kind="score"):
+            reward_score_helper(event.pk)
         self.assertFalse(Wallet.objects.exists())
         FriendlyGame.objects.filter(pk=game.pk).update(court_complex=venue,
             started_at=result.submitted_at-timedelta(seconds=899))

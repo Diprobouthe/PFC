@@ -106,8 +106,11 @@ class IntegrationTests(TestCase):
 
     def test_virtual_short_missing_start_and_missing_venue_never_mint(self):
         virtual = CourtComplex.objects.create(name="Virtual Courts")
+        short = self.game()
+        FriendlyGame.objects.filter(pk=short.pk).update(
+            started_at=short.result.submitted_at-timedelta(seconds=899))
         for game in (self.game(venue=virtual), self.game(venue=None),
-                     self.game(duration=None), self.game(duration=timedelta(seconds=899))):
+                     self.game(duration=None), short):
             process_friendly(game.pk)
             game.refresh_from_db()
             self.assertEqual(game.status, "COMPLETED")
