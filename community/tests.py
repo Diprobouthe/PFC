@@ -55,7 +55,7 @@ class AccountingTests(TestCase):
         award(self.a, "presence", "day", "2026-12-04")
         self.assertEqual(balance(self.a), 1500)
 
-    def test_reserve_settle_and_bonus(self):
+    def test_reserve_settle_and_community_dividend(self):
         award(self.a)
         reserve_task(task_id="x", player_id=self.a.pk, units=50000)
         self.assertEqual(balance(self.a), 50000)
@@ -64,7 +64,8 @@ class AccountingTests(TestCase):
         first = settle_task(**kwargs)
         self.assertEqual(first.pk, settle_task(**kwargs).pk)
         self.assertEqual([balance(p) for p in (self.a, self.b, self.c)],
-                         [55000, 30000, 20000])
+                         [50000, 30000, 20000])
+        self.assertEqual(Wallet.objects.get(key="treasury:pilot").balance_units, 5000)
         self.assertEqual(Wallet.objects.get(key="escrow:x").balance_units, 0)
         self.assertEqual(Wallet.objects.get(key="issuer").balance_units, -105000)
         with self.assertRaises(EventConflict):
