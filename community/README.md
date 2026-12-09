@@ -21,7 +21,12 @@ source IDs. Replays after policy changes keep the originally posted reward.
 No arbitrary transfer or burn endpoint. Reserve/settle/refund use a shared
 terminal event key so a task budget cannot be paid or refunded twice.
 Settlement must use the frozen roster and terms validated by the future
-task workflow. Bonus issuance uses integer basis points (1000 = 10%).
+task workflow. The community dividend uses integer basis points (1000 = 10%).
+At settlement of a personally funded task, the full reserved budget goes to
+workers and the newly issued dividend goes to Treasury, not to the funder.
+Treasury-funded tasks never mint a dividend. Previously completed settlements
+remain unchanged. The new destination applies to future settlements, including
+already-open tasks. The frozen rate and ledger event key remain unchanged.
 Reversals are compensating entries, not deletes; spent balances and task
 corrections require a later explicit audit workflow.
 
