@@ -334,3 +334,24 @@ to scoring/rating. The creation form explains Virtual Courts' ineligibility
 immediately, including when it is the only venue. Existing ledger entries are
 not reversed or backfilled. Retry uses the same eligibility check and existing
 idempotency keys.
+
+
+## Sponsor owner wallet and General Purpose player sponsorship
+Existing partner PINs become staff-only without changing links or QR delivery.
+A superuser must provision a different random eight-digit Owner PIN on the
+existing Sponsor admin page. Owner unlock requires staff login, lasts 15 minutes,
+and uses a separate lockout/version. Staff cannot read balances or make donations.
+Owners can return to staff mode or log out. Configure or revoke credentials
+without exposing raw PINs. No existing balance is migrated or reissued.
+
+The owner may view cumulative earned, donated and sponsored CB, own history,
+and aggregate contributions of active partners, never other balances or
+recipient identities. General Purpose sponsorship is opt-in per sponsor
+(default OFF pending governance/legal review). Each explicitly confirmed grant
+is a single atomic ledger transfer, idempotent by UUID and linked to an immutable
+source record. No new credit is minted, no generic sponsor transfer or personal
+redemption is introduced. Recipient eligibility is checked server-side.
+There is no Athletic restriction, split balance, or enforcement of subsequent
+spending in this increment. A general grant can indirectly fund a purchase at the
+same sponsor; provenance supports oversight but does not prevent circular funding.
+Do not activate the opt-in before that policy and legal review are settled.

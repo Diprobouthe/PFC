@@ -26,6 +26,11 @@ class SponsorAccess(models.Model):
     sponsor = models.OneToOneField(Sponsor, on_delete=models.PROTECT, related_name="partner_access")
     link_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     pin_hash = models.CharField(max_length=128, blank=True)
+    owner_pin_hash = models.CharField(max_length=128, blank=True)
+    owner_version = models.PositiveBigIntegerField(default=1)
+    owner_failed_attempts = models.PositiveSmallIntegerField(default=0)
+    owner_locked_until = models.DateTimeField(null=True, blank=True)
+    player_sponsorship_enabled = models.BooleanField(default=False)
     version = models.PositiveBigIntegerField(default=1)
     failed_attempts = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
@@ -594,4 +599,23 @@ class CollectiveContribution(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["purchase", "player"], name="collective_one_contribution"),
             models.CheckConstraint(condition=Q(units__gt=0), name="collective_contribution_positive"),
+        ]
+
+
+class SponsorGrant(models.Model):
+    """Auditable one-way sponsorship, not a generic transfer or new issuance."""
+    class Purpose(models.TextChoices):
+        GENERAL = "general", "General purpose"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.PROTECT, related_name="player_grants")
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="sponsor_grants")
+    units = models.PositiveBigIntegerField()
+    purpose = models.CharField(max_length=20, choices=Purpose.choices, default=Purpose.GENERAL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(units__gt=0), name="sponsor_grant_positive"),
+            models.CheckConstraint(condition=Q(purpose="general"), name="sponsor_grant_general_only"),
         ]

@@ -1,6 +1,7 @@
 """Restricted administration of Market roles, never direct wallet editing."""
 from django import forms
 from django.contrib import admin
+from django.contrib.auth.hashers import check_password
 from django.urls import reverse
 from urllib.parse import urlencode
 
@@ -101,19 +102,48 @@ class MarketPermissionAdmin(admin.ModelAdmin):
 class SponsorForm(forms.ModelForm):
     partner_pin = forms.RegexField(regex=r"^[0-9]{8}$", required=False,
         widget=forms.PasswordInput(render_value=False),
-        label="Set / change partner PIN",
+        label="Set / change Staff PIN",
         help_text="Eight digits; choose a random PIN. Leave blank to keep current access.")
     revoke_partner_access = forms.BooleanField(required=False,
         help_text="Disable partner login and revoke every existing partner session.")
+
+    owner_pin = forms.RegexField(regex=r"^[0-9]{8}$", required=False,
+        widget=forms.PasswordInput(render_value=False), label="Set / change Owner PIN",
+        help_text="Separate random eight-digit PIN. Leave blank to keep current access.")
+    revoke_owner_access = forms.BooleanField(required=False,
+        help_text="Revoke owner access without disabling staff QR redemption.")
+    player_sponsorship_enabled = forms.BooleanField(required=False,
+        label="Enable General Purpose player sponsorship",
+        help_text="Off by default; enable only after approval of the partner's participation.")
 
     class Meta:
         model = Sponsor
         fields = ("name", "is_active")
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            access = SponsorAccess.objects.filter(sponsor=self.instance).first()
+            if access:
+                self.fields["player_sponsorship_enabled"].initial = access.player_sponsorship_enabled
+
     def clean(self):
         data = super().clean()
-        if data.get("partner_pin") and data.get("revoke_partner_access"):
-            raise forms.ValidationError("Choose either a new PIN or revoke access.")
+        staff, owner = data.get("partner_pin"), data.get("owner_pin")
+        if staff and data.get("revoke_partner_access") or owner and data.get("revoke_owner_access"):
+            raise forms.ValidationError("Choose either a new PIN or revoke its access.")
+        access = SponsorAccess.objects.filter(sponsor=self.instance).first() if self.instance.pk else None
+        if ((staff and owner and staff == owner) or
+                (staff and not owner and access and access.owner_pin_hash and check_password(staff, access.owner_pin_hash)) or
+                (owner and not staff and access and access.pin_hash and check_password(owner, access.pin_hash))):
+            raise forms.ValidationError("Staff and Owner PINs must be different.")
+        if owner and not staff and (not access or not access.pin_hash):
+            raise forms.ValidationError("Set the Staff PIN before setting the Owner PIN.")
+        if data.get("player_sponsorship_enabled") and not (owner or (access and access.owner_pin_hash)):
+            raise forms.ValidationError("Configure an Owner PIN before enabling player sponsorship.")
+        if data.get("player_sponsorship_enabled") and (data.get("revoke_owner_access") or data.get("revoke_partner_access")):
+            # Revocation takes precedence over an existing checked opt-in.
+            data["player_sponsorship_enabled"] = False
         return data
 
 
@@ -122,7 +152,8 @@ class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
     fields = ("name", "is_active", "wallet_balance", "partner_link", "partner_pin",
-              "revoke_partner_access", "created_at", "updated_at")
+              "revoke_partner_access", "owner_pin", "revoke_owner_access",
+              "player_sponsorship_enabled", "created_at", "updated_at")
     readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at")
     list_display = ("name", "is_active", "wallet_balance", "updated_at")
     list_filter = ("is_active",)
@@ -176,4 +207,7 @@ class SponsorAdmin(admin.ModelAdmin):
         sponsor_wallet(obj.pk)
         configure_access(obj, pin=form.cleaned_data.get("partner_pin", ""),
             revoke=form.cleaned_data.get("revoke_partner_access", False),
-            invalidate=old_active != obj.is_active)
+            invalidate=old_active != obj.is_active,
+            owner_pin=form.cleaned_data.get("owner_pin", ""),
+            revoke_owner=form.cleaned_data.get("revoke_owner_access", False),
+            player_sponsorship_enabled=form.cleaned_data.get("player_sponsorship_enabled", False))

@@ -23,6 +23,7 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 {% for message in messages %}<p role="status" class="notice {% if message.tags == 'error' %}error{% endif %}">{{ message }}</p>{% endfor %}
 {% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
 {% if authorized %}
+{% if owner %}
 <section class="wallet" aria-label="{% translate 'Sponsor wallet' %}">
 <small>{% translate "Chinese Boules" %}</small>
 <strong id="partnerWalletBalance">{{ wallet_balance|floatformat:"-3" }}</strong>
@@ -40,16 +41,66 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 </form>
 <small>{% translate "Direct contribution to the community. No personal redemption." %}</small>
 </section>
-<button type="button" class="primary" onclick="openQrScanner()">▦ {% translate "Scan collection QR" %}</button>
-<p>{% translate "Confirm only when this order is being handed over." %}</p>
+<section class="wallet">
+<h2>{% translate "Community Impact" %}</h2>
+<p>{% translate "Earned from confirmed deliveries" %}: <b>{{ earned|floatformat:"-3" }} CB</b></p>
+<p>{% translate "Donated to the community" %}: <b>{{ donated|floatformat:"-3" }} CB</b></p>
+<p>{% translate "Player sponsorships" %}: <b>{{ sponsored|floatformat:"-3" }} CB</b></p>
+<details><summary>{% translate "Other sponsors' contributions" %}</summary>
+{% for row in impact_rows %}<div class="credit">{{ row.name }}<b>{{ row.total|floatformat:"-3" }} CB</b></div>{% endfor %}
+</details></section>
+{% if player_sponsorship_enabled %}
+<section class="history">
+<h2>{% translate "Sponsor a Player" %}</h2>
+<p>{% translate "General Purpose only. CB are credited to the player's normal wallet. This is not a purchase and cannot be reversed." %}</p>
+<form method="get">
+<label for="playerSearch">{% translate "Search eligible players by name" %}</label>
+<input id="playerSearch" name="q" value="{{ query }}" minlength="2" maxlength="100" required>
+<button class="primary">{% translate "Search" %}</button>
+</form>
+{% if players %}
+<form method="post">
+{% csrf_token %}
+<input type="hidden" name="grant_id" value="{{ grant_id }}">
+<label for="grantPlayer">{% translate "Player" %}</label>
+<select id="grantPlayer" name="player_id" required style="width:100%;padding:12px">
+<option value="">{% translate "Select player" %}</option>
+{% for player in players %}<option value="{{ player.pk }}">{{ player.name }}</option>{% endfor %}
+</select>
+<label for="grantAmount">{% translate "Sponsorship in CB" %}</label>
+<input id="grantAmount" type="number" name="amount" min="0.001" step="0.001" required>
+<label style="display:block;margin-top:12px"><input style="width:auto" type="checkbox" name="confirm" required> {% translate "I confirm this irreversible sponsorship." %}</label>
+<button class="primary" name="action" value="sponsor_player" {% if not wallet_balance %}disabled{% endif %}>{% translate "Confirm sponsorship" %}</button>
+</form>
+{% elif query %}<p>{% translate "No eligible players found." %}</p>{% endif %}
+<h2>{% translate "Recent player sponsorships" %}</h2>
+{% for grant in recent_grants %}<div class="credit"><div>{{ grant.player }}<small>{{ grant.created_at|date:"SHORT_DATETIME_FORMAT" }}</small></div><b>{{ grant.amount|floatformat:"-3" }} CB</b></div>
+{% empty %}<p>{% translate "No player sponsorships yet." %}</p>{% endfor %}
+</section>
+{% endif %}
 <section class="history">
 <h2>{% translate "Recent delivery credits" %}</h2>
 {% for credit in recent_credits %}
 <div class="credit"><div>{{ credit.title }}<small>{{ credit.created_at|date:"SHORT_DATETIME_FORMAT" }}</small></div><strong>+{{ credit.amount|floatformat:"-3" }}</strong></div>
 {% empty %}<p>{% translate "No delivery credits yet." %}</p>{% endfor %}
 </section>
-<form method="post">{% csrf_token %}<button class="logout" name="action" value="logout">{% translate "Log out" %}</button></form>
+<section class="history"><h2>{% translate "Recent wallet transactions" %}</h2>
+{% for entry in recent_transactions %}<div class="credit"><div>{% if entry.reason == "sponsor_player_grant" %}{% translate "Player sponsorship" %}{% elif entry.reason == "treasury_contribution" %}{% translate "Community contribution" %}{% else %}{% translate "Delivery credit" %}{% endif %}<small>{{ entry.created_at|date:"SHORT_DATETIME_FORMAT" }}</small></div><b>{{ entry.amount|floatformat:"-3" }} CB</b></div>{% endfor %}
+</section>
+<form method="post">{% csrf_token %}<button class="primary" name="action" value="owner_logout">{% translate "Back to Staff Mode" %}</button></form>
+{% else %}
+<button type="button" class="primary" onclick="openQrScanner()">▦ {% translate "Scan collection QR" %}</button>
+<p>{% translate "Confirm only when this order is being handed over." %}</p>
+{% if owner_enabled %}
+{% if owner_prompt %}
+<form method="post">{% csrf_token %}<label for="ownerPin">{% translate "Owner PIN" %}</label>
+<input id="ownerPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required>
+<button class="primary" name="action" value="owner_login">{% translate "Unlock Owner Wallet" %}</button></form>
+{% else %}<a class="logout" href="?owner=1">{% translate "Owner access" %}</a>{% endif %}
+{% endif %}
 {% include "community/market_collection_scanner.html" %}
+{% endif %}
+<form method="post">{% csrf_token %}<button class="logout" name="action" value="logout">{% translate "Log out" %}</button></form>
 {% elif enabled %}
 <form method="post">{% csrf_token %}<label for="partnerPin">PIN</label>
 <input id="partnerPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required>

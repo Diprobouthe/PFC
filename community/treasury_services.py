@@ -6,7 +6,7 @@ from .models import Wallet, LedgerTransaction, LedgerEntry
 from .services import (_amount, _lock_issuer, _post, player_wallet,
                        treasury_wallet, sponsor_wallet, EconomyError, UNITS_PER_CREDIT)
 from .task_services import require_pilot
-from .partner_access import require_partner_access
+from .partner_access import require_owner_access
 
 
 def _reference(value):
@@ -29,9 +29,9 @@ def contribute_player(*, player_id, contribution_id, units):
 
 
 @transaction.atomic
-def contribute_sponsor(*, access_id, version, contribution_id, units):
-    # Same authenticated partner identity and lock ordering as redemption.
-    access = require_partner_access(access_id, version, lock=True)
+def contribute_sponsor(*, access_id, version, owner_version, contribution_id, units):
+    # Economic actions require the separate owner credential, not staff access.
+    access = require_owner_access(access_id, version, owner_version, lock=True)
     units = _amount(units)
     reference = _reference(contribution_id)
     _lock_issuer()

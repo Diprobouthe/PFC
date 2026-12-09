@@ -2,6 +2,7 @@
 import json
 import uuid
 from decimal import Decimal
+from django import forms
 from django.contrib import messages
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,12 +12,24 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.debug import sensitive_post_parameters
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils import timezone
+from teams.models import Player
+from .integration import pilot_config
+from .sponsor_services import grant_player, impact_rows, owner_wallet
 from .models import LedgerEntry, MarketOrder, SponsorAccess, Wallet
-from .partner_access import authenticate_partner, grant_session, session_matches, SESSION_KEY
+from .partner_access import (authenticate_partner, grant_session, session_matches, SESSION_KEY,
+    authenticate_owner, grant_owner_session, owner_matches, OWNER_SESSION_KEY)
 from .market_redemption import preview_partner_collection, redeem_partner_collection
 from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
+
+
+class SponsorshipForm(forms.Form):
+    grant_id = forms.UUIDField()
+    player_id = forms.IntegerField(min_value=1)
+    amount = forms.DecimalField(min_value=Decimal("0.001"), max_digits=12, decimal_places=3)
+    confirm = forms.BooleanField(required=True)
 
 
 def _access(link_id):
@@ -30,13 +43,26 @@ def _access(link_id):
 
 def _render(request, access, error=""):
     allowed = session_matches(request.session, access)
+    owner = owner_matches(request.session, access)
     context = {
         "sponsor": access.sponsor, "link_id": access.link_id,
         "authorized": allowed, "error": error, "enabled": bool(access.pin_hash),
+        "owner": owner, "owner_enabled": bool(access.owner_pin_hash),
+        "owner_prompt": allowed and (request.GET.get("owner") == "1" or request.POST.get("action") == "owner_login"),
         "preview_url": reverse("community:partner_preview", args=[access.link_id]),
         "confirm_url": reverse("community:partner_confirm", args=[access.link_id]),
     }
-    if allowed:
+    if owner:
+        context.update(owner_wallet(access.sponsor_id))
+        context["impact_rows"] = impact_rows()
+        context["player_sponsorship_enabled"] = access.player_sponsorship_enabled
+        context["grant_id"] = uuid.uuid4()
+        query = request.GET.get("q", "").strip()[:100]
+        context["query"] = query
+        config = pilot_config()
+        context["players"] = (Player.objects.filter(pk__in=config[0], name__icontains=query)
+                              .order_by("name", "pk")[:25]
+                              if access.player_sponsorship_enabled and config and len(query) >= 2 else [])
         wallet = Wallet.objects.filter(sponsor_id=access.sponsor_id, kind=Wallet.Kind.SPONSOR).first()
         context["contribution_id"] = uuid.uuid4()
         context["treasury"] = treasury_context()
@@ -70,17 +96,44 @@ def desk(request, link_id):
     if request.method == "POST":
         if request.POST.get("action") == "logout":
             request.session.pop(SESSION_KEY, None)
+            request.session.pop(OWNER_SESSION_KEY, None)
             return redirect("community:partner", link_id=link_id)
-        if request.POST.get("action") == "contribute":
+        if request.POST.get("action") == "owner_logout":
+            request.session.pop(OWNER_SESSION_KEY, None)
+            return redirect("community:partner", link_id=link_id)
+        if request.POST.get("action") == "owner_login":
             if not session_matches(request.session, access):
                 return redirect("community:partner", link_id=link_id)
+            verified = authenticate_owner(link_id, request.POST.get("pin", ""))
+            if verified and session_matches(request.session, verified):
+                grant_owner_session(request, verified)
+                return redirect("community:partner", link_id=link_id)
+            return _render(request, access, _("Incorrect Owner PIN or temporarily locked."))
+        if request.POST.get("action") == "sponsor_player":
+            if not owner_matches(request.session, access):
+                return JsonResponse({"error": _("Owner access required.")}, status=403)
+            form = SponsorshipForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, _("Confirm a valid player sponsorship."))
+            else:
+                try:
+                    grant_player(access_id=access.pk, version=access.version,
+                        owner_version=access.owner_version, grant_id=form.cleaned_data["grant_id"],
+                        player_id=form.cleaned_data["player_id"], units=int(form.cleaned_data["amount"] * UNITS_PER_CREDIT))
+                    messages.success(request, _("Player sponsorship recorded."))
+                except EconomyError as exc:
+                    messages.error(request, str(exc))
+            return redirect("community:partner", link_id=link_id)
+        if request.POST.get("action") == "contribute":
+            if not owner_matches(request.session, access):
+                return JsonResponse({"error": _("Owner access required.")}, status=403)
             form = ContributionForm(request.POST)
             if not form.is_valid():
                 messages.error(request, _("Enter a valid CB contribution."))
             else:
                 try:
                     contribute_sponsor(access_id=access.pk, version=access.version,
-                        contribution_id=form.cleaned_data["contribution_id"], units=form.units())
+                        owner_version=access.owner_version, contribution_id=form.cleaned_data["contribution_id"], units=form.units())
                     messages.success(request, _("Community contribution recorded."))
                 except EconomyError as exc:
                     messages.error(request, str(exc))
