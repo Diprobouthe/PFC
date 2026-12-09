@@ -77,6 +77,7 @@ class OfferForm(StyledForm):
     sponsor_credit = forms.DecimalField(label="Sponsor credit per delivered unit (CB)",
         required=False, min_value=Decimal("0"), max_digits=12, decimal_places=3,
         help_text="Credited only on confirmed delivery, not purchase. Leave blank for zero. Changes apply to future purchases only.")
+    collective_enabled = forms.BooleanField(required=False, label="Allow collective purchase (2–6 players)")
     quantity = forms.IntegerField(label="Available quantity", min_value=0, max_value=100000)
     expiry = forms.DateField(required=False, label="Last available day",
                             widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
@@ -289,6 +290,7 @@ def offer_editor(request, offer_id=None):
         initial = {"sponsor": offer.sponsor_id, "title": offer.title, "category": offer.category, "description": offer.description,
                    "price": credits(offer.price_units), "quantity": offer.available_quantity,
                    "sponsor_credit": credits(offer.sponsor_credit_units),
+                   "collective_enabled": offer.collective_enabled,
                    "is_active": offer.is_active, "revision": offer.updated_at.isoformat(),
                    "old_quantity": offer.available_quantity,
                    "expiry": offer.expires_at.astimezone(zone).date() if offer.expires_at else None}
@@ -319,6 +321,7 @@ def offer_editor(request, offer_id=None):
                 offer.category = data["category"]
                 offer.price_units = int(data["price"] * UNITS_PER_CREDIT)
                 offer.available_quantity = data["quantity"]
+                offer.collective_enabled = data["collective_enabled"]
                 offer.is_active = data["is_active"]
                 offer.expires_at = datetime.combine(data["expiry"], time.max, tzinfo=zone) if data["expiry"] else None
                 offer.updated_by = player

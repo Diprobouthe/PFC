@@ -12,6 +12,7 @@
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="cb-nav">
         <a class="btn btn-outline-primary" href="{% url 'community:market_orders' %}">{% translate "My Purchases & Prizes" %}</a>
+        <a class="btn btn-outline-primary" href="{% url 'community:collective_list' %}">{% translate "My Collective Purchases" %}</a>
         <a class="btn btn-outline-secondary" href="{% url 'community:tasks' %}">{% translate "Community Tasks" %}</a>
         {% if manager %}<a class="btn btn-primary" href="{% url 'community:market_manage' %}">{% translate "Manage Market" %}</a>
         {% endif %}{% if can_deliver %}<a class="btn btn-primary" href="{% url 'community:market_collection_desk' %}"><i class="fas fa-qrcode"></i> {% translate "Deliver orders" %}</a>{% endif %}
@@ -42,6 +43,9 @@
                                 <p class="small">{% translate "Confirm purchase of one unit. The community will arrange delivery." %}</p>
                                 <button class="btn btn-success w-100" {% if balance != None and balance < row.price %}disabled{% endif %}>{% translate "Confirm purchase" %} · {{ row.price|floatformat:"-3" }} CB</button>
                             </form>
+                            {% if row.offer.collective_enabled %}
+                            <a class="btn btn-outline-primary w-100 mt-2" href="{% url 'invites:hub' %}?purchase={{ row.offer.pk }}"><i class="fas fa-users"></i> {% translate "Buy as a Team" %}</a>
+                            {% endif %}
                         </details>
                     </div>
                 </div>

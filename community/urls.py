@@ -1,5 +1,5 @@
 from django.urls import path
-from . import task_views, market_views, admin_grant_views, partner_views, treasury_views, prize_views, entry_views
+from . import task_views, market_views, admin_grant_views, partner_views, treasury_views, prize_views, entry_views, collective_views
 
 app_name = "community"
 urlpatterns = [
@@ -15,6 +15,8 @@ urlpatterns = [
     path("wallet/", market_views.wallet, name="wallet"),
     path("market/", market_views.market, name="market"),
     path("market/offers/<uuid:offer_id>/buy/", market_views.buy, name="market_buy"),
+    path("market/collective/", collective_views.purchase_list, name="collective_list"),
+    path("market/collective/<uuid:purchase_id>/", collective_views.purchase_detail, name="collective_detail"),
     path("market/orders/", market_views.orders, name="market_orders"),
     path("market/orders/<uuid:order_id>/collect/", market_views.collection_qr, name="market_collection_qr"),
     path("market/collect/", market_views.collection_desk, name="market_collection_desk"),
