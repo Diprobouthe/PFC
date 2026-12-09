@@ -306,7 +306,7 @@ def _reservation(task_id):
 
 @transaction.atomic
 def settle_task(*, task_id, recipient_units, bonus_bps, policy=None):
-    """Pay the full reserved budget once, plus optional minted initiator bonus.
+    """Pay the full reserved budget once, plus a minted community dividend.
 
     recipient_units maps authenticated participant Player IDs to integer units.
     The future task service must freeze recipients and bonus terms at creation,
@@ -325,7 +325,17 @@ def settle_task(*, task_id, recipient_units, bonus_bps, policy=None):
     changes.extend((player_wallet(pid), units) for pid, units in allocations)
     bonus = budget * bonus_bps // 10000
     if bonus:
-        changes += [(issuer_wallet(), -bonus), (payer, bonus)]
+        if payer.kind != Wallet.Kind.PLAYER:
+            raise EconomyError("Community-funded tasks cannot mint a dividend")
+        # Preserve the fingerprint of already settled legacy tasks on exact
+        # replay; never redirect or rewrite a historical ledger entry.
+        prior = LedgerTransaction.objects.filter(event_key=f"task:{task_id}:close").first()
+        if (prior and prior.kind == LedgerTransaction.Kind.SETTLE and
+                not prior.entries.filter(wallet__key="treasury:pilot", delta_units__gt=0).exists()):
+            recipient = payer
+        else:
+            recipient = treasury_wallet()
+        changes += [(issuer_wallet(), -bonus), (recipient, bonus)]
     return _post(
         event_key=f"task:{task_id}:close", kind=LedgerTransaction.Kind.SETTLE,
         reason=f"task_settle:{bonus_bps}", source_type="task", source_id=task_id,
