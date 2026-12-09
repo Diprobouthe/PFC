@@ -183,6 +183,20 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
                     w.kind == Wallet.Kind.TREASURY and w.key == "treasury:pilot" and
                     merged[w.pk] == -merged[sponsor.pk] for w in wallets.values())):
             raise EconomyError("Invalid sponsor contribution")
+    elif sponsor_wallets and reason == "sponsor_player_grant":
+        from .models import SponsorGrant, SponsorAccess
+        sponsor = sponsor_wallets[0]
+        grant = SponsorGrant.objects.filter(pk=source_id, sponsor_id=sponsor.sponsor_id,
+                                            purpose=SponsorGrant.Purpose.GENERAL).first()
+        if (len(sponsor_wallets) != 1 or len(wallets) != 2 or not grant or
+                kind != LedgerTransaction.Kind.TRANSFER or source_type != "sponsor_grant" or
+                policy is not None or reverses is not None or event_key != f"sponsor:grant:{source_id}" or
+                not SponsorAccess.objects.filter(sponsor_id=sponsor.sponsor_id, sponsor__is_active=True,
+                    player_sponsorship_enabled=True).exclude(owner_pin_hash="").exists() or
+                merged[sponsor.pk] != -grant.units or not any(
+                    w.kind == Wallet.Kind.PLAYER and w.player_id == grant.player_id and
+                    merged[w.pk] == grant.units for w in wallets.values())):
+            raise EconomyError("Invalid sponsor player grant")
     elif sponsor_wallets:
         if (len(sponsor_wallets) != 1 or len(wallets) != 2 or
                 kind != LedgerTransaction.Kind.MINT or reason != "sponsor_delivery"
@@ -340,7 +354,7 @@ def reverse_transaction(*, transaction_id, reason):
     """
     require_enabled()
     original = LedgerTransaction.objects.get(pk=transaction_id)
-    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution", "tournament_prize", "tournament_entry", "collective_purchase"}:
+    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution", "tournament_prize", "tournament_entry", "collective_purchase", "sponsor_grant"}:
         raise EconomyError("Use the lifecycle-aware market refund workflow")
     if original.kind not in (LedgerTransaction.Kind.MINT,
                              LedgerTransaction.Kind.TRANSFER,

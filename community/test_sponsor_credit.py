@@ -16,7 +16,7 @@ class SponsorCreditTests(MarketFixture, TestCase):
     def setUp(self):
         self.setup_market()
         self.sponsor = Sponsor.objects.create(name="Partner A")
-        configure_access(self.sponsor, pin="82197463")
+        configure_access(self.sponsor, pin="82197463", owner_pin="13579246")
         self.access = self.sponsor.partner_access
         self.wallet = sponsor_wallet(self.sponsor.pk)
         self.offer.sponsor = self.sponsor
@@ -144,6 +144,8 @@ class SponsorCreditTests(MarketFixture, TestCase):
         self.assertNotContains(anonymous, 'id="partnerWalletBalance"')
         self.assertNotIn("wallet_balance", anonymous.context)
         self.client.post(url, {"action": "login", "pin": "82197463"})
+        self.assertNotContains(self.client.get(url), 'id="partnerWalletBalance"')
+        self.client.post(url, {"action": "owner_login", "pin": "13579246"})
         before = self.client.get(url)
         self.assertEqual(before.context["wallet_balance"], 0)
         self.assertEqual(before.context["recent_credits"], [])
@@ -155,10 +157,11 @@ class SponsorCreditTests(MarketFixture, TestCase):
         self.assertEqual(after.context["recent_credits"][0]["title"], order.title_snapshot)
         self.assertContains(after, 'id="partnerWalletBalance"')
         other = Sponsor.objects.create(name="Partner B")
-        configure_access(other, pin="12345678")
+        configure_access(other, pin="12345678", owner_pin="24681357")
         other_url = reverse("community:partner", args=[other.partner_access.link_id])
         self.assertNotContains(self.client.get(other_url), 'id="partnerWalletBalance"')
         self.client.post(other_url, {"action": "login", "pin": "12345678"})
+        self.client.post(other_url, {"action": "owner_login", "pin": "24681357"})
         isolated = self.client.get(other_url)
         self.assertEqual(isolated.context["wallet_balance"], 0)
         self.assertEqual(isolated.context["recent_credits"], [])

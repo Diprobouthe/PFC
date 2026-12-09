@@ -59,7 +59,7 @@ class TreasuryTests(MarketFixture, TestCase):
 
     def test_partner_contribution_only_to_treasury(self):
         sponsor = Sponsor.objects.create(name="Partner A")
-        configure_access(sponsor, pin="82197463")
+        configure_access(sponsor, pin="82197463", owner_pin="13579246")
         access = sponsor.partner_access
         self.offer.sponsor = sponsor
         self.offer.sponsor_credit_units = 6000
@@ -72,6 +72,8 @@ class TreasuryTests(MarketFixture, TestCase):
         self.client.post(url, data)
         self.assertEqual(Wallet.objects.get(sponsor=sponsor).balance_units, 6000)
         self.client.post(url, {"action": "login", "pin": "82197463"})
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.client.post(url, {"action": "owner_login", "pin": "13579246"})
         self.client.post(url, data)
         self.client.post(url, data)
         self.assertEqual(Wallet.objects.get(sponsor=sponsor).balance_units, 4000)
@@ -79,4 +81,4 @@ class TreasuryTests(MarketFixture, TestCase):
         self.assertEqual(treasury_summary()["outstanding"], before)
         with self.assertRaises(InsufficientFunds):
             contribute_sponsor(access_id=access.pk, version=access.version,
-                contribution_id=uuid.uuid4(), units=4001)
+                owner_version=access.owner_version, contribution_id=uuid.uuid4(), units=4001)
