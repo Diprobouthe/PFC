@@ -76,6 +76,28 @@ class AccountingTests(TestCase):
             self.assertEqual(w.balance_units,
                              w.entries.aggregate(n=Sum("delta_units"))["n"] or 0)
 
+    def test_legacy_task_settlement_replay_preserves_original_destination(self):
+        from .services import _post, escrow_wallet, issuer_wallet, player_wallet
+        award(self.a)
+        reserve_task(task_id="legacy", player_id=self.a.pk, units=50000)
+        prior = _post(event_key="task:legacy:close", kind=LedgerTransaction.Kind.SETTLE,
+                      reason="task_settle:1000", source_type="task", source_id="legacy",
+                      changes=[(escrow_wallet("legacy"), -50000),
+                               (player_wallet(self.b.pk), 50000),
+                               (issuer_wallet(), -5000),
+                               (player_wallet(self.a.pk), 5000)])
+        count = LedgerTransaction.objects.count()
+        replay = settle_task(task_id="legacy", recipient_units={self.b.pk: 50000},
+                             bonus_bps=1000)
+        self.assertEqual(replay.pk, prior.pk)
+        self.assertEqual(LedgerTransaction.objects.count(), count)
+        self.assertEqual(balance(self.a), 55000)
+        self.assertEqual(balance(self.b), 50000)
+        self.assertFalse(Wallet.objects.filter(key="treasury:pilot").exists())
+        with self.assertRaises(EventConflict):
+            settle_task(task_id="legacy", recipient_units={self.c.pk: 50000},
+                        bonus_bps=1000)
+
     def test_reserve_rejects_overdraw_and_conflicting_replay(self):
         award(self.a)
         reserve_task(task_id="x", player_id=self.a.pk, units=80000)
