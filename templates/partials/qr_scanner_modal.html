@@ -9,7 +9,7 @@
      Requires: window.QR_RESOLVE_URL set by the including template before this partial
 -->
 {% load i18n %}
-{% if qr_market_mode %}{% translate "Point camera at a collection QR…" as i18n_qr_point_camera %}{% else %}{% translate "Point camera at a PFC Player QR Card…" as i18n_qr_point_camera %}{% endif %}
+{% if qr_discount_mode %}{% translate "Point camera at a discount privilege QR…" as i18n_qr_point_camera %}{% elif qr_market_mode %}{% translate "Point camera at a collection QR…" as i18n_qr_point_camera %}{% else %}{% translate "Point camera at a PFC Player QR Card…" as i18n_qr_point_camera %}{% endif %}
 {% translate "Camera access denied. Please allow camera access." as i18n_qr_camera_denied %}
 {% translate "Configuration error: resolve URL not set." as i18n_qr_configuration_error %}
 {% translate "Verifying QR code…" as i18n_qr_verifying %}
@@ -175,7 +175,7 @@
 
         <!-- ── Scan panel ── -->
         <div id="qrScanPanel">
-            <div class="qr-modal-title"><i class="fas fa-qrcode"></i> {% if qr_market_mode %}{% translate "Scan collection QR" %}{% else %}{% translate "Scan Player QR" %}{% endif %}</div>
+            <div class="qr-modal-title"><i class="fas fa-qrcode"></i> {% if qr_discount_mode %}{% translate "Scan discount privilege QR" %}{% elif qr_market_mode %}{% translate "Scan collection QR" %}{% else %}{% translate "Scan Player QR" %}{% endif %}</div>
             <div class="qr-modal-video-wrap">
                 <video id="qrVideo" autoplay playsinline muted></video>
                 <div class="qr-scan-overlay">
@@ -190,7 +190,7 @@
 
         <!-- ── Confirmation panel (hidden until scan succeeds) ── -->
         <div id="qrConfirmPanel">
-            <div class="qr-modal-title"><i class="fas fa-user-check"></i> {% if qr_market_mode %}{% translate "Confirm delivery" %}{% else %}{% translate "Confirm Player" %}{% endif %}</div>
+            <div class="qr-modal-title"><i class="fas fa-user-check"></i> {% if qr_discount_mode %}{% translate "Confirm privilege use" %}{% elif qr_market_mode %}{% translate "Confirm delivery" %}{% else %}{% translate "Confirm Player" %}{% endif %}</div>
             <!-- Avatar: real photo or default initial -->
             <img id="qrConfirmPhoto" class="qr-confirm-avatar" src="" alt="" style="display:none;">
             <div id="qrConfirmAvatarDefault" class="qr-confirm-avatar-default" style="display:none;">
@@ -198,9 +198,9 @@
             </div>
             <div class="qr-confirm-name" id="qrConfirmName">—</div>
             <div class="qr-confirm-team" id="qrConfirmTeamName"></div>
-            <div class="qr-confirm-question">{% if qr_market_mode %}{% translate "Confirm only when this order is being handed over." %}{% else %}{% translate "Is this the correct player?" %}{% endif %}</div>
+            <div class="qr-confirm-question">{% if qr_discount_mode %}{% translate "Confirm only when the discount has actually been provided." %}{% elif qr_market_mode %}{% translate "Confirm only when this order is being handed over." %}{% else %}{% translate "Is this the correct player?" %}{% endif %}</div>
             <button type="button" class="qr-confirm-btn confirm" id="qrConfirmYes">
-                <i class="fas fa-check-circle"></i> {% if qr_market_mode %}{% translate "Confirm delivery" %}{% else %}{% translate "Confirm Player" %}{% endif %}
+                <i class="fas fa-check-circle"></i> {% if qr_discount_mode %}{% translate "Confirm privilege use" %}{% elif qr_market_mode %}{% translate "Confirm delivery" %}{% else %}{% translate "Confirm Player" %}{% endif %}
             </button>
             <button type="button" class="qr-confirm-btn cancel" onclick="closeQrScanner()">
                 <i class="fas fa-times"></i> {% translate "Cancel" %}
