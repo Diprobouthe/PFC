@@ -553,3 +553,77 @@ class ManualCreditGrantTests(MarketFixture, TestCase):
         self.assertEqual(balance(self.b), 61500)
         self.assertEqual(self.treasury(), 38500)
         self.assertEqual(treasury_summary()["outstanding"], 100000)
+
+
+class DiscountCatalogTests(MarketFixture, TestCase):
+    def setUp(self):
+        self.setup_market()
+
+    def login(self, code):
+        session = self.client.session
+        session["player_codename"] = code
+        session.save()
+
+    def test_manager_euro_only_catalog_and_server_cb_guard(self):
+        self.login(self.ca)
+        response = self.client.post(reverse("community:offer_create"), {
+            "title": "Euro only", "category": "product", "description": "At the store",
+            "cb_purchase_enabled": "no", "euro_price": "10", "bronze_price": "8",
+            "silver_price": "7", "gold_price": "6", "quantity": 3, "is_active": "on"})
+        self.assertRedirects(response, reverse("community:market_manage"))
+        offer = MarketOffer.objects.get(title="Euro only")
+        self.assertFalse(offer.cb_purchase_enabled)
+        self.assertIsNone(offer.price_units)
+        self.assertEqual(offer.gold_price, 6)
+        self.login(self.cb)
+        page = self.client.get(reverse("community:market"))
+        self.assertContains(page, "Euro only")
+        self.assertContains(page, "Bronze")
+        self.assertContains(page, "Silver")
+        self.assertContains(page, "Gold")
+        self.assertNotContains(page, reverse("community:market_buy", args=[offer.pk]))
+        count = LedgerTransaction.objects.count()
+        with self.assertRaises(EconomyError):
+            purchase(buyer_id=self.b.pk, order_id=uuid.uuid4(), offer_id=offer.pk,
+                     revision=offer.updated_at)
+        from .collective_services import available
+        offer.collective_enabled = True
+        self.assertFalse(available(offer, offer.updated_at))
+        self.assertEqual(LedgerTransaction.objects.count(), count)
+
+    def test_disabled_offer_does_not_invalidate_existing_order(self):
+        order = self.buy()
+        self.offer.refresh_from_db()
+        self.offer.cb_purchase_enabled = False
+        self.offer.euro_price = 10
+        self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.buy()
+        self.close(order, "refund")
+        self.assertEqual(balance(self.b), 100000)
+
+    def test_invalid_prices_rejected_and_policy_versions_preserved(self):
+        from .models import DiscountPolicy
+        self.login(self.ca)
+        url = reverse("community:offer_create")
+        base = {"title": "Invalid discount", "category": "product", "description": "Test",
+                "cb_purchase_enabled": "no", "euro_price": "10", "quantity": 2, "is_active": "on"}
+        for values in ({"gold_price":"0"}, {"gold_price":"11"},
+                       {"bronze_price":"6","gold_price":"8"}):
+            self.assertEqual(self.client.post(url, dict(base, **values)).status_code, 200)
+        self.assertFalse(MarketOffer.objects.filter(title="Invalid discount").exists())
+        settings_url = reverse("community:discount_policies")
+        data = {"tier":"gold", "cost":"20", "duration_days":"30", "max_uses":"5", "enabled":"on"}
+        self.assertRedirects(self.client.post(settings_url, data), settings_url)
+        prior = DiscountPolicy.objects.get()
+        self.assertRedirects(self.client.post(settings_url, dict(data, cost="10", duration_days="7")), settings_url)
+        prior.refresh_from_db()
+        self.assertEqual(prior.cost_units, 20000)
+        self.assertEqual(prior.duration_days, 30)
+        self.assertEqual(DiscountPolicy.objects.filter(tier="gold").first().cost_units, 10000)
+        self.assertEqual(DiscountPolicy.objects.count(), 2)
+        self.login(self.cb)
+        self.assertEqual(self.client.get(settings_url).status_code, 404)
+        self.assertEqual(self.client.post(settings_url, data).status_code, 404)
+        self.assertEqual(DiscountPolicy.objects.count(), 2)
+        self.assertFalse(LedgerTransaction.objects.exists())
