@@ -36,6 +36,12 @@ def discount_offers(at=None):
         Q(sponsor__isnull=True) | Q(sponsor__is_active=True)).select_related("sponsor")
 
 
+def redeemable_discount_offers(at=None):
+    """Only providers with an enabled Staff PIN can confirm a network use."""
+    return discount_offers(at).filter(sponsor__partner_access__isnull=False).exclude(
+        sponsor__partner_access__pin_hash="")
+
+
 @transaction.atomic
 def publish_policy(*, actor_id, tier, cost_units, duration_days, max_uses,
                    max_uses_per_partner, enabled):
@@ -86,8 +92,8 @@ def issue_pass(*, player_id, pass_id, policy_id):
     if DiscountPass.objects.filter(player_id=player_id, expires_at__gt=now).exists():
         raise EconomyError("You already have an active privilege")
     # Do not issue into an empty network for this tier.
-    if not discount_offers(now).filter(**{f"{policy.tier}_price__isnull": False}).exists():
-        raise EconomyError("No current offers for this privilege")
+    if not redeemable_discount_offers(now).filter(**{f"{policy.tier}_price__isnull": False}).exists():
+        raise EconomyError("No current offers at authorized partners for this privilege")
     units = _amount(policy.cost_units)
     wallet = player_wallet(player_id)
     privilege = DiscountPass.objects.create(id=pass_id, player_id=player_id, policy=policy,

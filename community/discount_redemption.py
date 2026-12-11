@@ -1,0 +1,117 @@
+"""General privilege redemption. No ledger, order, stock or payment mutations."""
+import uuid
+from datetime import timedelta
+
+from django.core import signing
+from django.db import transaction
+from django.utils import timezone
+
+from .discount_services import discount_offers, issuance_enabled
+from .models import DiscountPass, DiscountQR, Sponsor
+from .partner_access import require_partner_access
+from .services import EconomyError, require_enabled
+from .task_services import require_pilot
+
+PREFIX = "PFC-DISCOUNT:"
+QR_SECONDS = 300
+CONFIRM_SALT = "pfc.discount-confirm.v1"
+
+
+def require_gate():
+    require_enabled()
+    if not issuance_enabled():
+        raise EconomyError("Privilege use is not yet available")
+
+
+def remaining(privilege, sponsor_id=None):
+    uses = privilege.qr_tokens.filter(redeemed_at__isnull=False)
+    total = None if privilege.max_uses is None else max(0, privilege.max_uses - uses.count())
+    partner = None
+    if sponsor_id is not None and privilege.max_uses_per_partner is not None:
+        partner = max(0, privilege.max_uses_per_partner - uses.filter(sponsor_id=sponsor_id).count())
+    return total, partner
+
+
+def token_for(qr):
+    return PREFIX + str(qr.pk)
+
+
+def decode(token):
+    if not isinstance(token, str) or len(token) != len(PREFIX) + 36 or not token.startswith(PREFIX):
+        raise EconomyError("Invalid privilege QR")
+    try:
+        return uuid.UUID(token[len(PREFIX):])
+    except ValueError as exc:
+        raise EconomyError("Invalid privilege QR") from exc
+
+
+@transaction.atomic
+def issue_qr(*, player_id, pass_id):
+    require_gate()
+    require_pilot(player_id)
+    privilege = DiscountPass.objects.select_for_update().filter(pk=pass_id, player_id=player_id).first()
+    now = timezone.now()
+    if not privilege or not privilege.issued_at <= now < privilege.expires_at:
+        raise EconomyError("No valid privilege")
+    if remaining(privilege)[0] == 0:
+        raise EconomyError("No remaining uses")
+    # Supersede any previous unredeemed QR. No usage is charged.
+    privilege.qr_tokens.filter(invalidated_at__isnull=True, redeemed_at__isnull=True).update(invalidated_at=now)
+    return DiscountQR.objects.create(privilege=privilege, issued_at=now,
+        expires_at=min(privilege.expires_at, now + timedelta(seconds=QR_SECONDS)))
+
+
+def _check(qr, privilege, sponsor, now):
+    if (not qr or qr.invalidated_at is not None or qr.redeemed_at is not None or
+            not qr.issued_at <= now < qr.expires_at or
+            not privilege.issued_at <= now < privilege.expires_at):
+        raise EconomyError("Invalid, expired or already used privilege QR")
+    require_pilot(privilege.player_id)
+    if not sponsor.is_active or not discount_offers(now).filter(
+            sponsor_id=sponsor.pk, **{f"{privilege.tier}_price__isnull": False}).exists():
+        raise EconomyError("This partner has no current offers for this privilege")
+    total, partner = remaining(privilege, sponsor.pk)
+    if total == 0 or partner == 0:
+        raise EconomyError("No remaining uses at this partner")
+    return total, partner
+
+
+def preview(*, access_id, version, token):
+    require_gate()
+    access = require_partner_access(access_id, version)
+    qr = DiscountQR.objects.select_related("privilege__player").filter(pk=decode(token)).first()
+    if not qr:
+        raise EconomyError("Invalid privilege QR")
+    total, partner = _check(qr, qr.privilege, access.sponsor, timezone.now())
+    # Confirmation is scoped to the authorized partner and its current credential version.
+    confirmation = signing.dumps({"qr": str(qr.pk), "access": access.pk, "version": version},
+                                 salt=CONFIRM_SALT)
+    return qr, total, partner, confirmation
+
+
+@transaction.atomic
+def redeem(*, access_id, version, confirmation):
+    require_gate()
+    access = require_partner_access(access_id, version, lock=True)
+    if not isinstance(confirmation, str) or len(confirmation) > 1024:
+        raise EconomyError("Invalid confirmation")
+    try:
+        data = signing.loads(confirmation, salt=CONFIRM_SALT, max_age=QR_SECONDS)
+        if data["access"] != access.pk or data["version"] != version:
+            raise ValueError
+        qr_id = uuid.UUID(data["qr"])
+    except (signing.BadSignature, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise EconomyError("Invalid or expired confirmation") from exc
+    # Serialize every issue/redeem for a privilege, including across partners.
+    reference = DiscountQR.objects.filter(pk=qr_id).values_list("privilege_id", flat=True).first()
+    if not reference:
+        raise EconomyError("Invalid privilege QR")
+    privilege = DiscountPass.objects.select_for_update().get(pk=reference)
+    qr = DiscountQR.objects.filter(pk=qr_id, privilege=privilege).first()
+    sponsor = Sponsor.objects.select_for_update().get(pk=access.sponsor_id)
+    now = timezone.now()
+    _check(qr, privilege, sponsor, now)
+    qr.sponsor = sponsor
+    qr.redeemed_at = now
+    qr.save(update_fields=["sponsor", "redeemed_at"])
+    return qr

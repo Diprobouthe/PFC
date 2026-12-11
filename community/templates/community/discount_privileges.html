@@ -13,6 +13,8 @@
         <h2 class="h5">{% translate "Active privilege" %}: {{ active.get_tier_display }}</h2>
         <p>{% translate "Valid until" %}: {{ active.expires_at|date:"d/m/Y H:i" }}</p>
         <p>{% translate "Total uses" %}: {{ active.max_uses|default_if_none:"Unlimited" }} · {% translate "Per partner" %}: {{ active.max_uses_per_partner|default_if_none:"Unlimited" }}</p>
+        <p>{% translate "Remaining uses" %}: {{ remaining_uses|default_if_none:"Unlimited" }}</p>
+        {% if issuance_enabled and remaining_uses != 0 %}<form method="post" action="{% url 'community:discount_qr' active.pk %}">{% csrf_token %}<button class="btn btn-primary">{% translate "Generate privilege QR" %}</button></form>{% endif %}
     </div>
     {% endif %}
     <div class="row g-2 mb-3">

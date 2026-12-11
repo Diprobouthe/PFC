@@ -11,8 +11,9 @@ from .market_views import _manager, StyledForm, _balance, offer_rows, credits
 from .task_views import _pilot_player
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
-from .discount_services import current_policies, discount_offers, issuance_enabled, issue_pass, publish_policy
+from .discount_services import current_policies, redeemable_discount_offers, issuance_enabled, issue_pass, publish_policy
 from .models import DiscountPolicy, DiscountPass
+from . import discount_redemption
 from .services import UNITS_PER_CREDIT, EconomyError
 
 
@@ -70,7 +71,7 @@ def privileges(request):
     now = timezone.now()
     balance = _balance(player) or Decimal(0)
     active = DiscountPass.objects.filter(player=player, expires_at__gt=now).first()
-    offers = offer_rows(discount_offers(now))
+    offers = offer_rows(redeemable_discount_offers(now))
     available_tiers = {tier["name"] for row in offers for tier in row["discount_prices"]
                        if tier["price"] is not None}
     tiers = []
@@ -82,6 +83,7 @@ def privileges(request):
         "tiers": tiers, "rows": offers, "balance": balance, "active": active,
         "history": [{"pass": p, "cost": credits(p.cost_units)} for p in history],
         "issuance_enabled": issuance_enabled(),
+        "remaining_uses": discount_redemption.remaining(active)[0] if active else None,
     })
 
 
@@ -101,3 +103,23 @@ def activate(request):
         except EconomyError as exc:
             messages.error(request, str(exc))
     return redirect("community:discount_privileges")
+
+
+@never_cache
+@csrf_protect
+@require_POST
+def generate_qr(request, pass_id):
+    player = _pilot_player(request)
+    try:
+        qr = discount_redemption.issue_qr(player_id=player.pk, pass_id=pass_id)
+    except EconomyError as exc:
+        messages.error(request, str(exc))
+        return redirect("community:discount_privileges")
+    from pfc_core.qr_utils import render_qr_data_uri
+    response = render(request, "community/discount_qr.html", {
+        "privilege": qr.privilege, "qr": qr,
+        "qr_image": render_qr_data_uri(discount_redemption.token_for(qr)),
+        "minutes": discount_redemption.QR_SECONDS // 60,
+    })
+    response["Referrer-Policy"] = "no-referrer"
+    return response

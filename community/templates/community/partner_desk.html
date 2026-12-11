@@ -91,6 +91,7 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 {% else %}
 <button type="button" class="primary" onclick="openQrScanner()">▦ {% translate "Scan collection QR" %}</button>
 <p>{% translate "Confirm only when this order is being handed over." %}</p>
+{% if discount_enabled %}<a class="primary" href="{% url 'community:partner_discount' link_id %}">▦ {% translate "Scan discount privilege QR" %}</a>{% endif %}
 {% if owner_enabled %}
 {% if owner_prompt %}
 <form method="post">{% csrf_token %}<label for="ownerPin">{% translate "Owner PIN" %}</label>
