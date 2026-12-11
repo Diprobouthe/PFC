@@ -12,7 +12,7 @@ from .services import UNITS_PER_CREDIT
 
 
 class PolicyForm(StyledForm):
-    tier = forms.ChoiceField(choices=DiscountPolicy.Tier.choices)
+    tier = forms.ChoiceField(choices=DiscountPolicy.Tier.choices, widget=forms.HiddenInput)
     cost = forms.DecimalField(label="Activation cost (CB)", min_value=Decimal("0.001"),
                               max_digits=12, decimal_places=3)
     duration_days = forms.IntegerField(label="Validity (days)", min_value=1, max_value=36500)
