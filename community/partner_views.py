@@ -23,6 +23,9 @@ from .market_redemption import preview_partner_collection, redeem_partner_collec
 from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
+from . import discount_redemption
+from .discount_services import issuance_enabled
+from django.views.decorators.http import require_GET
 
 
 class SponsorshipForm(forms.Form):
@@ -51,6 +54,7 @@ def _render(request, access, error=""):
         "owner_prompt": allowed and (request.GET.get("owner") == "1" or request.POST.get("action") == "owner_login"),
         "preview_url": reverse("community:partner_preview", args=[access.link_id]),
         "confirm_url": reverse("community:partner_confirm", args=[access.link_id]),
+        "discount_enabled": issuance_enabled(),
     }
     if owner:
         context.update(owner_wallet(access.sponsor_id))
@@ -182,3 +186,64 @@ def confirm(request, link_id):
     except EconomyError:
         messages.error(request, _("Invalid or expired coupon for this shop."))
     return redirect("community:partner", link_id=link_id)
+
+
+@never_cache
+@require_GET
+def discount_desk(request, link_id):
+    access = _access(link_id)
+    if not session_matches(request.session, access):
+        return redirect("community:partner", link_id=link_id)
+    if not issuance_enabled():
+        raise Http404
+    response = render(request, "community/partner_discount_desk.html", {
+        "sponsor": access.sponsor, "link_id": link_id,
+        "preview_url": reverse("community:partner_discount_preview", args=[link_id]),
+        "confirm_url": reverse("community:partner_discount_confirm", args=[link_id]),
+        "recent_uses": access.sponsor.discount_uses.filter(redeemed_at__isnull=False)
+            .select_related("privilege").order_by("-redeemed_at")[:20],
+    })
+    response["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@never_cache
+@csrf_protect
+@sensitive_post_parameters("token")
+@require_POST
+def discount_preview(request, link_id):
+    access = _access(link_id)
+    if not session_matches(request.session, access):
+        return JsonResponse({"ok": False, "error": _("Sign in again.")}, status=403)
+    try:
+        payload = json.loads(request.body)
+        if not isinstance(payload, dict):
+            raise ValueError
+        qr, total, partner, confirmation = discount_redemption.preview(
+            access_id=access.pk, version=access.version, token=payload.get("token"))
+    except (EconomyError, ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": _("Invalid or unavailable privilege QR for this partner.")}, status=400)
+    def count(value):
+        return str(value) if value is not None else _("Unlimited")
+    return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
+        "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · {_('Here')}: {count(partner)}",
+        "confirmation": confirmation})
+
+
+@never_cache
+@csrf_protect
+@sensitive_post_parameters("confirmation")
+@require_POST
+def discount_confirm(request, link_id):
+    access = _access(link_id)
+    if not session_matches(request.session, access):
+        return redirect("community:partner", link_id=link_id)
+    if not issuance_enabled():
+        raise Http404
+    try:
+        discount_redemption.redeem(access_id=access.pk, version=access.version,
+                                    confirmation=request.POST.get("confirmation"))
+        messages.success(request, _("Privilege use confirmed."))
+    except EconomyError:
+        messages.error(request, _("Invalid, expired or already used privilege QR."))
+    return redirect("community:partner_discount", link_id=link_id)
