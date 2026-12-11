@@ -213,6 +213,16 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
                 not order.closed_at or
                 (order.closed_by_id is None and order.closed_by_sponsor_id is None)):
             raise EconomyError("Invalid sponsor delivery credit")
+    if source_type == "discount_pass" or reason == "discount_pass_activation":
+        from .models import DiscountPass
+        privilege = DiscountPass.objects.filter(pk=source_id).first()
+        if (not privilege or kind != LedgerTransaction.Kind.BURN or
+                source_type != "discount_pass" or reason != "discount_pass_activation" or
+                event_key != f"discount:{source_id}:issue" or policy is not None or reverses is not None or
+                len(wallets) != 2 or merged.get(issuer.pk) != privilege.cost_units or
+                not any(w.kind == Wallet.Kind.PLAYER and w.player_id == privilege.player_id and
+                        merged[w.pk] == -privilege.cost_units for w in wallets.values())):
+            raise EconomyError("Invalid discount privilege activation")
     for pk, delta in merged.items():
         w = wallets[pk]
         new_balance = w.balance_units + delta
@@ -354,7 +364,7 @@ def reverse_transaction(*, transaction_id, reason):
     """
     require_enabled()
     original = LedgerTransaction.objects.get(pk=transaction_id)
-    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution", "tournament_prize", "tournament_entry", "collective_purchase", "sponsor_grant"}:
+    if original.source_type in {"market_order", "treasury_burn", "treasury_contribution", "tournament_prize", "tournament_entry", "collective_purchase", "sponsor_grant", "discount_pass"}:
         raise EconomyError("Use the lifecycle-aware market refund workflow")
     if original.kind not in (LedgerTransaction.Kind.MINT,
                              LedgerTransaction.Kind.TRANSFER,

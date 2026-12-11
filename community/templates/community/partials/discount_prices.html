@@ -3,7 +3,7 @@
 <div class="border rounded p-2 my-2">
     <div class="d-flex justify-content-between gap-2"><span>{% translate "Regular price" %}</span><strong>{{ offer.euro_price|floatformat:2 }} €</strong></div>
     {% if offer.bronze_price != None or offer.silver_price != None or offer.gold_price != None %}
-    <div class="small text-muted mb-1">{% translate "Proposed privilege prices — activation not yet available" %}</div>
+    <div class="small text-muted mb-1">{% translate "Current privilege prices" %}</div>
     <div class="row g-1 text-center">
         {% for tier in row.discount_prices %}
         <div class="col"><div class="border rounded p-1">
