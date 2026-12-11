@@ -9,7 +9,8 @@ from django.utils import timezone
 
 from .test_market import MarketFixture
 from .tests import award, balance
-from .models import DiscountPass, DiscountPolicy, LedgerTransaction, Wallet
+from .models import DiscountPass, DiscountPolicy, LedgerTransaction, Wallet, Sponsor
+from .partner_access import configure_access
 from .discount_services import issue_pass, publish_policy
 from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
 
@@ -18,6 +19,9 @@ from .services import EconomyError, EventConflict, InsufficientFunds, reverse_tr
 class DiscountPassTests(MarketFixture, TestCase):
     def setUp(self):
         self.setup_market()
+        sponsor = Sponsor.objects.create(name="Privilege test partner")
+        configure_access(sponsor, pin="12345678")
+        self.offer.sponsor = sponsor
         self.offer.euro_price = Decimal("10")
         self.offer.bronze_price = Decimal("9")
         self.offer.silver_price = Decimal("8")
@@ -103,6 +107,14 @@ class DiscountPassTests(MarketFixture, TestCase):
         award(self.b)
         self.offer.is_active = False
         self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.issue()
+        self.assertEqual(balance(self.b), 100000)
+        self.assertFalse(DiscountPass.objects.exists())
+
+    def test_cannot_burn_into_network_without_authorized_partner(self):
+        award(self.b)
+        configure_access(self.offer.sponsor, revoke=True)
         with self.assertRaises(EconomyError):
             self.issue()
         self.assertEqual(balance(self.b), 100000)
