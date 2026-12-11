@@ -168,7 +168,10 @@ def offer_rows(qs):
     return [{"offer": offer, "price": credits(offer.price_units),
              "sponsor_credit": credits(offer.sponsor_credit_units),
              "remaining_sponsor_credit": credits(offer.sponsor_credit_units * offer.available_quantity if offer.cb_purchase_enabled else 0),
-             "revision": offer.updated_at.isoformat(), "order_id": uuid.uuid4()}
+             "revision": offer.updated_at.isoformat(), "order_id": uuid.uuid4(),
+             "discount_prices": [{"name": label, "price": value,
+                 "saving": offer.euro_price - value if offer.euro_price is not None and value is not None else None}
+                 for label, value in (("Bronze", offer.bronze_price), ("Silver", offer.silver_price), ("Gold", offer.gold_price))]}
             for offer in qs]
 
 
