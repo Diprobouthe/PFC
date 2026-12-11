@@ -671,3 +671,36 @@ class DiscountPolicy(models.Model):
             models.CheckConstraint(condition=Q(max_uses_per_partner__isnull=True) | Q(max_uses_per_partner__gt=0),
                                    name="discount_policy_partner_positive"),
         ]
+
+
+class DiscountPass(models.Model):
+    """Personal general privilege; issued terms are a historical snapshot."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="discount_passes")
+    policy = models.ForeignKey(DiscountPolicy, on_delete=models.PROTECT)
+    tier = models.CharField(max_length=6, choices=DiscountPolicy.Tier.choices)
+    cost_units = models.PositiveBigIntegerField()
+    duration_days = models.PositiveIntegerField()
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    max_uses_per_partner = models.PositiveIntegerField(null=True, blank=True)
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-issued_at", "-pk"]
+        indexes = [models.Index(fields=["player", "expires_at"], name="discount_pass_player_exp")]
+        constraints = [
+            models.CheckConstraint(condition=Q(cost_units__gt=0, duration_days__gt=0),
+                                   name="discount_pass_positive"),
+            models.CheckConstraint(condition=Q(expires_at__gt=models.F("issued_at")),
+                                   name="discount_pass_expiry"),
+            models.CheckConstraint(condition=Q(max_uses__isnull=True) | Q(max_uses__gt=0),
+                                   name="discount_pass_total_positive"),
+            models.CheckConstraint(condition=Q(max_uses_per_partner__isnull=True) | Q(max_uses_per_partner__gt=0),
+                                   name="discount_pass_partner_positive"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("Issued discount pass terms cannot be edited")
+        return super().save(*args, **kwargs)
