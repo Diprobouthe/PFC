@@ -7,7 +7,8 @@
     <h1 class="h4 mt-3">{% translate "Discount privileges" %}</h1>
     <p>{% translate "Wallet balance" %}: <strong>{{ balance|floatformat:"-3" }} CB</strong></p>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
-    {% if not issuance_enabled %}<div class="alert alert-info">{% translate "Preview only. Activation will open when the partner verification system is ready. No CB will be spent now." %}</div>{% endif %}
+    {% if not issuance_enabled %}<div class="alert alert-info">{% translate "Preview only. The privilege service is not available for this account now. No CB will be spent." %}</div>{% endif %}
+    {% if testing_mode %}<div class="alert alert-warning">{% translate "Testing mode. Activations use real CB and actual privilege uses. Only selected partners can confirm them." %}</div>{% endif %}
     {% if active %}
     <div class="card card-body mb-3">
         <h2 class="h5">{% translate "Active privilege" %}: {{ active.get_tier_display }}</h2>
