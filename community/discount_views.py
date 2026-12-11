@@ -11,10 +11,9 @@ from .market_views import _manager, StyledForm, _balance, offer_rows, credits
 from .task_views import _pilot_player
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
-from .discount_services import current_policies, discount_offers, issuance_enabled, issue_pass, publish_policy
+from .discount_services import current_policies, redeemable_discount_offers, issuance_enabled, issue_pass, publish_policy
 from .models import DiscountPolicy, DiscountPass
 from . import discount_redemption
-from django.views.decorators.debug import sensitive_post_parameters
 from .services import UNITS_PER_CREDIT, EconomyError
 
 
@@ -72,7 +71,7 @@ def privileges(request):
     now = timezone.now()
     balance = _balance(player) or Decimal(0)
     active = DiscountPass.objects.filter(player=player, expires_at__gt=now).first()
-    offers = offer_rows(discount_offers(now))
+    offers = offer_rows(redeemable_discount_offers(now))
     available_tiers = {tier["name"] for row in offers for tier in row["discount_prices"]
                        if tier["price"] is not None}
     tiers = []
