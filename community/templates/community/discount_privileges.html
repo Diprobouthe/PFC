@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Discount privileges" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:900px">
+    <a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
+    <h1 class="h4 mt-3">{% translate "Discount privileges" %}</h1>
+    <p>{% translate "Wallet balance" %}: <strong>{{ balance|floatformat:"-3" }} CB</strong></p>
+    {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
+    {% if not issuance_enabled %}<div class="alert alert-info">{% translate "Preview only. Activation will open when the partner verification system is ready. No CB will be spent now." %}</div>{% endif %}
+    {% if active %}
+    <div class="card card-body mb-3">
+        <h2 class="h5">{% translate "Active privilege" %}: {{ active.get_tier_display }}</h2>
+        <p>{% translate "Valid until" %}: {{ active.expires_at|date:"d/m/Y H:i" }}</p>
+        <p>{% translate "Total uses" %}: {{ active.max_uses|default_if_none:"Unlimited" }} · {% translate "Per partner" %}: {{ active.max_uses_per_partner|default_if_none:"Unlimited" }}</p>
+    </div>
+    {% endif %}
+    <div class="row g-2 mb-3">
+    {% for row in tiers %}
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body">
+            <h2 class="h5">{{ row.label }}</h2>
+            {% if row.policy %}
+            <p class="fs-4 fw-bold">{{ row.cost|floatformat:"-3" }} CB</p>
+            <p>{{ row.policy.duration_days }} {% translate "days" %}<br>
+                {% translate "Total uses" %}: {{ row.policy.max_uses|default_if_none:"Unlimited" }}<br>
+                {% translate "Per partner" %}: {{ row.policy.max_uses_per_partner|default_if_none:"Unlimited" }}</p>
+            {% if not row.policy.enabled %}<p class="text-muted">{% translate "Not available" %}</p>
+            {% elif not row.has_offers %}<p class="text-muted">{% translate "No current offers for this tier" %}</p>
+            {% elif issuance_enabled and not active and balance >= row.cost %}
+            <form method="post" action="{% url 'community:discount_activate' %}">
+                {% csrf_token %}
+                <input type="hidden" name="pass_id" value="{{ row.pass_id }}">
+                <input type="hidden" name="policy_id" value="{{ row.policy.pk }}">
+                <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="confirm" required> {% translate "I understand that CB are permanently burned on activation, even if I never use the privilege." %}</label>
+                <button class="btn btn-primary w-100">{% translate "Activate" %} {{ row.label }}</button>
+            </form>
+            {% elif issuance_enabled and active %}<p class="text-muted">{% translate "An active privilege already exists." %}</p>
+            {% elif issuance_enabled %}<p class="text-muted">{% translate "Insufficient CB" %}</p>{% endif %}
+            {% else %}<p class="text-muted">{% translate "Not configured" %}</p>{% endif %}
+        </div></div></div>
+    {% endfor %}
+    </div>
+    <p class="small">{% translate "Activation is independent of any product or shop. Prices and availability can change; this is not a reservation or payment for a product. Euro payment is made directly to the provider." %}</p>
+    <h2 class="h5">{% translate "Compare current product prices" %}</h2>
+    {% for row in rows %}
+    <article class="card card-body mb-2">
+        <strong>{{ row.offer.title }}</strong>
+        {% if row.offer.sponsor %}<small>{{ row.offer.sponsor.name }}</small>{% endif %}
+        {% include "community/partials/discount_prices.html" with offer=row.offer %}
+    </article>
+    {% empty %}<p class="text-muted">{% translate "No current discount offers." %}</p>{% endfor %}
+    {% if history %}
+    <h2 class="h5 mt-4">{% translate "My privilege history" %}</h2>
+    {% for item in history %}
+    <div class="border-bottom py-2"><strong>{{ item.pass.get_tier_display }}</strong> · {{ item.cost|floatformat:"-3" }} CB<br>
+    <small>{{ item.pass.issued_at|date:"d/m/Y H:i" }} — {{ item.pass.expires_at|date:"d/m/Y H:i" }} · {% translate "Policy" %} #{{ item.pass.policy_id }}</small></div>
+    {% endfor %}{% endif %}
+</div>
+{% endblock %}
