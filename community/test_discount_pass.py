@@ -1,0 +1,152 @@
+import uuid
+from datetime import timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings, Client
+from django.urls import reverse
+from django.utils import timezone
+
+from .test_market import MarketFixture
+from .tests import award, balance
+from .models import DiscountPass, DiscountPolicy, LedgerTransaction, Wallet
+from .discount_services import issue_pass, publish_policy
+from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
+
+
+@override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=True)
+class DiscountPassTests(MarketFixture, TestCase):
+    def setUp(self):
+        self.setup_market()
+        self.offer.euro_price = Decimal("10")
+        self.offer.bronze_price = Decimal("9")
+        self.offer.silver_price = Decimal("8")
+        self.offer.gold_price = Decimal("6")
+        self.offer.save()
+        self.policy = self.publish()
+
+    def publish(self, **kwargs):
+        terms = dict(actor_id=self.a.pk, tier="gold", cost_units=20000,
+                     duration_days=7, max_uses=5, max_uses_per_partner=2, enabled=True)
+        terms.update(kwargs)
+        return publish_policy(**terms)
+
+    def issue(self, **kwargs):
+        terms = dict(player_id=self.b.pk, pass_id=uuid.uuid4(), policy_id=self.policy.pk)
+        terms.update(kwargs)
+        return issue_pass(**terms)
+
+    def login(self, code, client=None):
+        client = client or self.client
+        session = client.session
+        session["player_codename"] = code
+        session.save()
+
+    def test_issue_burn_and_exact_retry(self):
+        award(self.b)
+        reference = uuid.uuid4()
+        before_stock = self.offer.available_quantity
+        privilege = self.issue(pass_id=reference)
+        self.assertEqual(self.issue(pass_id=reference).pk, privilege.pk)
+        self.assertEqual(balance(self.b), 80000)
+        self.assertEqual(Wallet.objects.get(kind="issuer").balance_units, -80000)
+        self.assertEqual(DiscountPass.objects.count(), 1)
+        burn = LedgerTransaction.objects.get(source_type="discount_pass")
+        self.assertEqual(burn.kind, LedgerTransaction.Kind.BURN)
+        self.assertEqual(burn.source_id, str(reference))
+        self.assertEqual(burn.entries.count(), 2)
+        self.assertEqual(sorted(burn.entries.values_list("delta_units", flat=True)), [-20000, 20000])
+        self.assertFalse(Wallet.objects.filter(kind__in=["sponsor", "treasury"]).exists())
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.available_quantity, before_stock)
+        self.assertEqual(self.offer.orders.count(), 0)
+        with self.assertRaises(EconomyError):
+            reverse_transaction(transaction_id=burn.pk, reason="not reversible")
+        with self.assertRaises(EventConflict):
+            self.issue(pass_id=reference, player_id=self.c.pk)
+
+    def test_snapshot_and_stale_policy(self):
+        award(self.b)
+        award(self.c)
+        privilege = self.issue()
+        later = self.publish(cost_units=10000, duration_days=2, max_uses=1, max_uses_per_partner=None)
+        with self.assertRaises(EconomyError):
+            self.issue(player_id=self.c.pk)
+        self.assertEqual(balance(self.c), 100000)
+        privilege.refresh_from_db()
+        self.assertEqual(privilege.cost_units, 20000)
+        self.assertEqual(privilege.duration_days, 7)
+        self.assertEqual(privilege.expires_at - privilege.issued_at, timedelta(days=7))
+        self.assertEqual(privilege.max_uses, 5)
+        self.assertEqual(privilege.max_uses_per_partner, 2)
+        privilege.duration_days = 99
+        with self.assertRaises(ValueError):
+            privilege.save()
+        other = self.issue(player_id=self.c.pk, policy_id=later.pk)
+        self.assertEqual(other.cost_units, 10000)
+        self.assertEqual(other.duration_days, 2)
+        self.assertEqual(balance(self.c), 90000)
+        self.publish(enabled=False)
+        self.assertEqual(self.issue(pass_id=other.pk, player_id=self.c.pk, policy_id=later.pk).pk, other.pk)
+        with self.assertRaises(EconomyError):
+            self.issue(player_id=self.a.pk, policy_id=later.pk)
+
+    def test_disabled_gate_insufficient_funds_and_no_offers(self):
+        with override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=False):
+            with self.assertRaises(EconomyError):
+                self.issue()
+        self.assertFalse(DiscountPass.objects.exists())
+        with self.assertRaises(InsufficientFunds):
+            self.issue()
+        self.assertFalse(DiscountPass.objects.exists())
+        self.assertFalse(LedgerTransaction.objects.exists())
+        award(self.b)
+        self.offer.is_active = False
+        self.offer.save()
+        with self.assertRaises(EconomyError):
+            self.issue()
+        self.assertEqual(balance(self.b), 100000)
+        self.assertFalse(DiscountPass.objects.exists())
+
+    def test_one_active_pass_and_new_pass_after_expiry(self):
+        award(self.b)
+        first = self.issue()
+        with self.assertRaises(EconomyError):
+            self.issue()
+        self.assertEqual(balance(self.b), 80000)
+        with patch("community.discount_services.timezone.now", return_value=first.expires_at+timedelta(seconds=1)):
+            second = self.issue()
+        self.assertNotEqual(first.pk, second.pk)
+        self.assertEqual(balance(self.b), 60000)
+
+    def test_personal_preview_post_confirmation_and_gate(self):
+        preview = reverse("community:discount_privileges")
+        activate = reverse("community:discount_activate")
+        self.assertEqual(self.client.get(preview).status_code, 404)
+        self.login(self.cb)
+        award(self.b)
+        data = {"pass_id": uuid.uuid4(), "policy_id": self.policy.pk, "confirm": "on"}
+        with override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=False):
+            page = self.client.get(preview)
+            self.assertContains(page, "Preview only")
+            self.assertNotContains(page, 'action="'+activate+'"')
+            self.assertRedirects(self.client.post(activate, data), preview)
+        self.assertEqual(balance(self.b), 100000)
+        page = self.client.get(preview)
+        for label in ("Bronze", "Silver", "Gold", "Regular price", self.offer.title):
+            self.assertContains(page, label)
+        self.assertContains(page, "10.00")
+        self.assertContains(page, "6.00")
+        self.assertEqual(self.client.get(activate).status_code, 405)
+        self.assertRedirects(self.client.post(activate, dict(data, confirm="")), preview)
+        self.assertFalse(DiscountPass.objects.exists())
+        csrf_client = Client(enforce_csrf_checks=True)
+        self.login(self.cb, csrf_client)
+        self.assertEqual(csrf_client.post(activate, data).status_code, 403)
+        self.assertRedirects(self.client.post(activate, data), preview)
+        self.assertContains(self.client.get(preview), "Active privilege")
+        self.login(self.cc)
+        self.assertNotContains(self.client.get(preview), "Active privilege")
+        self.assertEqual(DiscountPass.objects.get().player_id, self.b.pk)
+        with self.assertRaises(EconomyError):
+            self.publish(actor_id=self.b.pk)
