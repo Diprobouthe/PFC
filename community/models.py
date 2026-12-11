@@ -704,3 +704,30 @@ class DiscountPass(models.Model):
         if not self._state.adding:
             raise ValueError("Issued discount pass terms cannot be edited")
         return super().save(*args, **kwargs)
+
+
+class DiscountQR(models.Model):
+    """Opaque one-use presentation of a general privilege, not a payment or order."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    privilege = models.ForeignKey(DiscountPass, on_delete=models.PROTECT, related_name="qr_tokens")
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    invalidated_at = models.DateTimeField(null=True, blank=True)
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+    sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="discount_uses")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["privilege"],
+                condition=Q(invalidated_at__isnull=True, redeemed_at__isnull=True),
+                name="discount_qr_one_current"),
+            models.CheckConstraint(condition=Q(expires_at__gt=models.F("issued_at")),
+                name="discount_qr_expiry"),
+            models.CheckConstraint(condition=(
+                Q(redeemed_at__isnull=True, sponsor__isnull=True) |
+                Q(redeemed_at__isnull=False, sponsor__isnull=False, invalidated_at__isnull=True)),
+                name="discount_qr_use_pair"),
+        ]
+        indexes = [models.Index(fields=["privilege", "sponsor", "redeemed_at"],
+                                name="discount_qr_usage_idx")]
