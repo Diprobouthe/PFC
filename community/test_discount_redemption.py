@@ -16,12 +16,25 @@ from .models import DiscountQR, LedgerTransaction, MarketOffer, RewardPolicy, Sp
 from .partner_access import configure_access, SESSION_KEY
 from .services import EconomyError
 from .test_market import MarketFixture
+from .models import DiscountRollout
+from contextlib import contextmanager
+
+
+@contextmanager
+def disabled_rollout():
+    DiscountRollout.objects.filter(pk=1).update(mode="disabled")
+    try:
+        yield
+    finally:
+        DiscountRollout.objects.filter(pk=1).update(mode="live")
+
 from .tests import award, balance
 
 
 class RedemptionFixture(MarketFixture):
     def setup_redemption(self, total=3, per_partner=2):
         self.setup_market()
+        DiscountRollout.objects.update_or_create(pk=1, defaults={"mode": "live"})
         self.sponsors = [Sponsor.objects.create(name=f"Discount partner {i}") for i in range(3)]
         self.offer.sponsor = self.sponsors[0]
         self.offer.euro_price = 10
@@ -66,7 +79,6 @@ class RedemptionFixture(MarketFixture):
         session.save()
 
 
-@override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=True)
 class DiscountRedemptionTests(RedemptionFixture, TestCase):
     def setUp(self):
         self.setup_redemption()
@@ -138,7 +150,7 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
             qr.issue_qr(player_id=self.c.pk, pass_id=self.privilege.pk)
         token = self.issue()
         confirmation = self.preview(token)[3]
-        with override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=False):
+        with disabled_rollout():
             for operation in (self.issue, lambda: self.preview(token), lambda: self.redeem(confirmation)):
                 with self.assertRaises(EconomyError):
                     operation()
@@ -191,7 +203,6 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
         self.assertEqual(staff.post(preview_url, body, content_type="application/json").status_code, 400)
 
 
-@override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=True)
 class UnlimitedDiscountRedemptionTests(RedemptionFixture, TestCase):
     def test_unlimited_total_and_per_partner(self):
         self.setup_redemption(total=None, per_partner=None)
@@ -201,7 +212,6 @@ class UnlimitedDiscountRedemptionTests(RedemptionFixture, TestCase):
         self.assertEqual(DiscountQR.objects.filter(redeemed_at__isnull=False).count(), 4)
 
 
-@override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=True)
 class DiscountRedemptionConcurrencyTests(RedemptionFixture, TransactionTestCase):
     def setUp(self):
         if connection.vendor != "postgresql":

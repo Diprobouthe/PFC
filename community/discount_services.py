@@ -1,12 +1,11 @@
 """Issue a personal network-wide privilege; no commercial purchase or merchant ledger.
 
-The rollout gate stays off until the separate verification/use workflow exists.
+The rollout gate is owned by the Market Manager.
 Use the existing issuer lock for policy publication and issuance serialization.
 """
 import uuid
 from datetime import timedelta
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -15,10 +14,12 @@ from .models import DiscountPass, DiscountPolicy, LedgerTransaction, MarketOffer
 from .services import (EconomyError, EventConflict, _amount, _lock_issuer, _post,
                        player_wallet, require_enabled)
 from .task_services import require_pilot
+from . import discount_rollout
 
 
-def issuance_enabled():
-    return bool(getattr(settings, "COMMUNITY_DISCOUNT_ISSUANCE_ENABLED", False))
+def issuance_enabled(*, player_id=None, sponsor_id=None, rollout=None):
+    return discount_rollout.allowed(rollout or discount_rollout.state(),
+                                    player_id=player_id, sponsor_id=sponsor_id)
 
 
 def current_policies():
@@ -36,10 +37,13 @@ def discount_offers(at=None):
         Q(sponsor__isnull=True) | Q(sponsor__is_active=True)).select_related("sponsor")
 
 
-def redeemable_discount_offers(at=None):
+def redeemable_discount_offers(at=None, *, rollout=None):
     """Only providers with an enabled Staff PIN can confirm a network use."""
-    return discount_offers(at).filter(sponsor__partner_access__isnull=False).exclude(
+    offers = discount_offers(at).filter(sponsor__partner_access__isnull=False).exclude(
         sponsor__partner_access__pin_hash="")
+    if rollout is not None and rollout.mode == discount_rollout.Mode.TESTING:
+        offers = offers.filter(sponsor_id__in=rollout.sponsor_ids)
+    return offers
 
 
 @transaction.atomic
@@ -70,6 +74,7 @@ def issue_pass(*, player_id, pass_id, policy_id):
         raise EconomyError("Invalid privilege reference")
     if type(policy_id) is not int or policy_id <= 0:
         raise EconomyError("Invalid policy reference")
+    rollout = discount_rollout.state(lock=True)
     issuer = _lock_issuer()
     prior = DiscountPass.objects.filter(pk=pass_id).first()
     if prior:
@@ -79,8 +84,7 @@ def issue_pass(*, player_id, pass_id, policy_id):
                 kind=LedgerTransaction.Kind.BURN, source_type="discount_pass").exists():
             raise EconomyError("Incomplete privilege record")
         return prior
-    if not issuance_enabled():
-        raise EconomyError("Privilege activation is not yet available")
+    discount_rollout.require_access(rollout, player_id=player_id)
     policy = DiscountPolicy.objects.filter(pk=policy_id).first()
     if not policy or not policy.enabled or DiscountPolicy.objects.filter(tier=policy.tier).first().pk != policy.pk:
         raise EconomyError("Privilege terms changed. Review the current policy.")
@@ -92,7 +96,7 @@ def issue_pass(*, player_id, pass_id, policy_id):
     if DiscountPass.objects.filter(player_id=player_id, expires_at__gt=now).exists():
         raise EconomyError("You already have an active privilege")
     # Do not issue into an empty network for this tier.
-    if not redeemable_discount_offers(now).filter(**{f"{policy.tier}_price__isnull": False}).exists():
+    if not redeemable_discount_offers(now, rollout=rollout).filter(**{f"{policy.tier}_price__isnull": False}).exists():
         raise EconomyError("No current offers at authorized partners for this privilege")
     units = _amount(policy.cost_units)
     wallet = player_wallet(player_id)

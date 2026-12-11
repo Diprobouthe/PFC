@@ -54,7 +54,7 @@ def _render(request, access, error=""):
         "owner_prompt": allowed and (request.GET.get("owner") == "1" or request.POST.get("action") == "owner_login"),
         "preview_url": reverse("community:partner_preview", args=[access.link_id]),
         "confirm_url": reverse("community:partner_confirm", args=[access.link_id]),
-        "discount_enabled": issuance_enabled(),
+        "discount_enabled": issuance_enabled(sponsor_id=access.sponsor_id),
     }
     if owner:
         context.update(owner_wallet(access.sponsor_id))
@@ -194,7 +194,7 @@ def discount_desk(request, link_id):
     access = _access(link_id)
     if not session_matches(request.session, access):
         return redirect("community:partner", link_id=link_id)
-    if not issuance_enabled():
+    if not issuance_enabled(sponsor_id=access.sponsor_id):
         raise Http404
     response = render(request, "community/partner_discount_desk.html", {
         "sponsor": access.sponsor, "link_id": link_id,
@@ -238,7 +238,7 @@ def discount_confirm(request, link_id):
     access = _access(link_id)
     if not session_matches(request.session, access):
         return redirect("community:partner", link_id=link_id)
-    if not issuance_enabled():
+    if not issuance_enabled(sponsor_id=access.sponsor_id):
         raise Http404
     try:
         discount_redemption.redeem(access_id=access.pk, version=access.version,

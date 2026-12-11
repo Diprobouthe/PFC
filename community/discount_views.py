@@ -13,7 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from .discount_services import current_policies, redeemable_discount_offers, issuance_enabled, issue_pass, publish_policy
 from .models import DiscountPolicy, DiscountPass
-from . import discount_redemption
+from . import discount_redemption, discount_rollout
+from .models import DiscountRolloutEvent, Sponsor
+from teams.models import Player
+from django.utils.translation import gettext as _
 from .services import UNITS_PER_CREDIT, EconomyError
 
 
@@ -71,7 +74,8 @@ def privileges(request):
     now = timezone.now()
     balance = _balance(player) or Decimal(0)
     active = DiscountPass.objects.filter(player=player, expires_at__gt=now).first()
-    offers = offer_rows(redeemable_discount_offers(now))
+    rollout = discount_rollout.state()
+    offers = offer_rows(redeemable_discount_offers(now, rollout=rollout))
     available_tiers = {tier["name"] for row in offers for tier in row["discount_prices"]
                        if tier["price"] is not None}
     tiers = []
@@ -82,7 +86,8 @@ def privileges(request):
     return render(request, "community/discount_privileges.html", {
         "tiers": tiers, "rows": offers, "balance": balance, "active": active,
         "history": [{"pass": p, "cost": credits(p.cost_units)} for p in history],
-        "issuance_enabled": issuance_enabled(),
+        "issuance_enabled": issuance_enabled(player_id=player.pk, rollout=rollout),
+        "testing_mode": rollout.mode == discount_rollout.Mode.TESTING and issuance_enabled(player_id=player.pk, rollout=rollout),
         "remaining_uses": discount_redemption.remaining(active)[0] if active else None,
     })
 
@@ -123,3 +128,44 @@ def generate_qr(request, pass_id):
     })
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+class RolloutForm(StyledForm):
+    mode = forms.ChoiceField(choices=discount_rollout.Mode.choices, label=_("Service mode"))
+    players = forms.ModelMultipleChoiceField(queryset=Player.objects.none(),
+        required=False, label=_("Testing players"), widget=forms.SelectMultiple(attrs={"size": 8}))
+    sponsors = forms.ModelMultipleChoiceField(queryset=Sponsor.objects.none(),
+        required=False, label=_("Testing partners"), widget=forms.SelectMultiple(attrs={"size": 6}))
+    revision = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    confirm = forms.BooleanField(required=True, label=_("I confirm this mode change and understand that existing privileges keep their original expiry."))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["players"].queryset = discount_rollout.eligible_players()
+        self.fields["sponsors"].queryset = discount_rollout.eligible_partners()
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def rollout_settings(request):
+    actor = _manager(request)
+    current = discount_rollout.state()
+    form = RolloutForm(request.POST if request.method == "POST" else None,
+        initial={"mode": current.mode, "players": current.player_ids, "sponsors": current.sponsor_ids,
+                 "revision": current.revision})
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            discount_rollout.configure(actor_id=actor.pk, mode=data["mode"],
+                player_ids=[p.pk for p in data["players"]], sponsor_ids=[s.pk for s in data["sponsors"]],
+                revision=data["revision"])
+            messages.success(request, _("Privilege service settings saved."))
+            return redirect("community:discount_rollout")
+        except EconomyError as exc:
+            form.add_error(None, str(exc))
+    return render(request, "community/discount_rollout.html", {
+        "form": form, "rollout": current,
+        "active_count": DiscountPass.objects.filter(expires_at__gt=timezone.now()).count(),
+        "events": DiscountRolloutEvent.objects.select_related("actor")[:15],
+    })

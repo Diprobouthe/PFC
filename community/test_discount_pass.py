@@ -8,6 +8,18 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .test_market import MarketFixture
+from .models import DiscountRollout
+from contextlib import contextmanager
+
+
+@contextmanager
+def disabled_rollout():
+    DiscountRollout.objects.filter(pk=1).update(mode="disabled")
+    try:
+        yield
+    finally:
+        DiscountRollout.objects.filter(pk=1).update(mode="live")
+
 from .tests import award, balance
 from .models import DiscountPass, DiscountPolicy, LedgerTransaction, Wallet, Sponsor
 from .partner_access import configure_access
@@ -15,10 +27,10 @@ from .discount_services import issue_pass, publish_policy
 from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
 
 
-@override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=True)
 class DiscountPassTests(MarketFixture, TestCase):
     def setUp(self):
         self.setup_market()
+        DiscountRollout.objects.update_or_create(pk=1, defaults={"mode": "live"})
         sponsor = Sponsor.objects.create(name="Privilege test partner")
         configure_access(sponsor, pin="12345678")
         self.offer.sponsor = sponsor
@@ -96,7 +108,7 @@ class DiscountPassTests(MarketFixture, TestCase):
             self.issue(player_id=self.a.pk, policy_id=later.pk)
 
     def test_disabled_gate_insufficient_funds_and_no_offers(self):
-        with override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=False):
+        with disabled_rollout():
             with self.assertRaises(EconomyError):
                 self.issue()
         self.assertFalse(DiscountPass.objects.exists())
@@ -138,7 +150,7 @@ class DiscountPassTests(MarketFixture, TestCase):
         self.login(self.cb)
         award(self.b)
         data = {"pass_id": uuid.uuid4(), "policy_id": self.policy.pk, "confirm": "on"}
-        with override_settings(COMMUNITY_DISCOUNT_ISSUANCE_ENABLED=False):
+        with disabled_rollout():
             page = self.client.get(preview)
             self.assertContains(page, "Preview only")
             self.assertNotContains(page, 'action="'+activate+'"')

@@ -30,6 +30,7 @@ urlpatterns = [
     path("market/manage/collect/confirm/", market_views.collection_confirm, name="market_collection_confirm"),
     path("market/manage/grants/", admin_grant_views.manage_grants, name="manage_grants"),
     path("market/manage/discounts/", discount_views.policies, name="discount_policies"),
+    path("market/manage/discounts/rollout/", discount_views.rollout_settings, name="discount_rollout"),
     path("market/manage/", market_views.manage, name="market_manage"),
     path("market/manage/offers/new/", market_views.offer_editor, name="offer_create"),
     path("market/manage/offers/<uuid:offer_id>/", market_views.offer_editor, name="offer_edit"),
