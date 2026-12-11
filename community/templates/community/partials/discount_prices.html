@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if offer.euro_price != None %}
+<div class="border rounded p-2 my-2">
+    <div class="d-flex justify-content-between gap-2"><span>{% translate "Regular price" %}</span><strong>{{ offer.euro_price|floatformat:2 }} €</strong></div>
+    {% if offer.bronze_price != None or offer.silver_price != None or offer.gold_price != None %}
+    <div class="small text-muted mb-1">{% translate "Proposed privilege prices — activation not yet available" %}</div>
+    <div class="row g-1 text-center">
+        <div class="col"><div class="border rounded p-1"><small>Bronze</small><br><strong>{% if offer.bronze_price != None %}{{ offer.bronze_price|floatformat:2 }} €{% else %}—{% endif %}</strong></div></div>
+        <div class="col"><div class="border rounded p-1"><small>Silver</small><br><strong>{% if offer.silver_price != None %}{{ offer.silver_price|floatformat:2 }} €{% else %}—{% endif %}</strong></div></div>
+        <div class="col"><div class="border rounded p-1"><small>Gold</small><br><strong>{% if offer.gold_price != None %}{{ offer.gold_price|floatformat:2 }} €{% else %}—{% endif %}</strong></div></div>
+    </div>
+    {% endif %}
+    <small class="text-muted">{% translate "Euro payment directly to the provider, not through PFC." %}</small>
+</div>
+{% endif %}
