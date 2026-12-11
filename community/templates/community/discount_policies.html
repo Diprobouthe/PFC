@@ -5,7 +5,8 @@
 <div class="container py-3" style="max-width:680px">
     <a href="{% url 'community:market_manage' %}">← {% translate "Manage Market" %}</a>
     <h1 class="h4 my-3">{% translate "Discount privilege settings" %}</h1>
-    <p>{% translate "Changes create a new policy revision. Earlier revisions remain unchanged. Coupon activation and redemption are not available yet." %}</p>
+    <p>{% translate "Changes create a new policy revision. Earlier revisions remain unchanged." %}</p>
+    <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_rollout' %}">{% translate "Service activation — Disabled / Testing / Live" %}</a>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     {% if invalid_form.errors %}<div class="alert alert-danger">{{ invalid_form.errors }}</div>{% endif %}
     {% for row in rows %}
