@@ -258,7 +258,12 @@ class MarketOffer(models.Model):
     title = models.CharField(max_length=100)
     description = models.TextField(max_length=2000)
     category = models.CharField(max_length=20, choices=Category.choices)
-    price_units = models.PositiveBigIntegerField()
+    price_units = models.PositiveBigIntegerField(null=True, blank=True)
+    cb_purchase_enabled = models.BooleanField(default=True)
+    euro_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    bronze_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    silver_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    gold_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     sponsor_credit_units = models.PositiveBigIntegerField(default=0)
     collective_enabled = models.BooleanField(default=False)
     available_quantity = models.PositiveIntegerField()
@@ -277,8 +282,27 @@ class MarketOffer(models.Model):
     class Meta:
         ordering = ["-created_at"]
         constraints = [
-            models.CheckConstraint(condition=Q(price_units__gt=0),
+            models.CheckConstraint(condition=Q(price_units__isnull=True) | Q(price_units__gt=0),
                                    name="community_offer_price_positive"),
+            models.CheckConstraint(condition=Q(cb_purchase_enabled=False) | Q(price_units__isnull=False),
+                                   name="offer_cb_requires_price"),
+            models.CheckConstraint(condition=Q(euro_price__isnull=True) | Q(euro_price__gt=0),
+                                   name="offer_euro_positive"),
+            models.CheckConstraint(condition=Q(bronze_price__isnull=True) |
+                (Q(euro_price__isnull=False) & Q(bronze_price__gt=0) & Q(bronze_price__lt=models.F("euro_price"))),
+                name="offer_bronze_valid"),
+            models.CheckConstraint(condition=Q(silver_price__isnull=True) |
+                (Q(euro_price__isnull=False) & Q(silver_price__gt=0) & Q(silver_price__lt=models.F("euro_price"))),
+                name="offer_silver_valid"),
+            models.CheckConstraint(condition=Q(gold_price__isnull=True) |
+                (Q(euro_price__isnull=False) & Q(gold_price__gt=0) & Q(gold_price__lt=models.F("euro_price"))),
+                name="offer_gold_valid"),
+            models.CheckConstraint(condition=Q(gold_price__isnull=True) | Q(silver_price__isnull=True) |
+                Q(gold_price__lte=models.F("silver_price")), name="offer_gold_silver_order"),
+            models.CheckConstraint(condition=Q(silver_price__isnull=True) | Q(bronze_price__isnull=True) |
+                Q(silver_price__lte=models.F("bronze_price")), name="offer_silver_bronze_order"),
+            models.CheckConstraint(condition=Q(gold_price__isnull=True) | Q(bronze_price__isnull=True) |
+                Q(gold_price__lte=models.F("bronze_price")), name="offer_gold_bronze_order"),
             models.CheckConstraint(
                 condition=Q(sponsor_credit_units=0) | Q(sponsor__isnull=False),
                 name="community_offer_credit_requires_sponsor"),
@@ -618,4 +642,32 @@ class SponsorGrant(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(units__gt=0), name="sponsor_grant_positive"),
             models.CheckConstraint(condition=Q(purpose="general"), name="sponsor_grant_general_only"),
+        ]
+
+
+class DiscountPolicy(models.Model):
+    """Append-only configuration revisions; no coupon is issued by editing a policy."""
+    class Tier(models.TextChoices):
+        BRONZE = "bronze", "Bronze"
+        SILVER = "silver", "Silver"
+        GOLD = "gold", "Gold"
+
+    tier = models.CharField(max_length=6, choices=Tier.choices)
+    cost_units = models.PositiveBigIntegerField()
+    duration_days = models.PositiveIntegerField()
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    max_uses_per_partner = models.PositiveIntegerField(null=True, blank=True)
+    enabled = models.BooleanField(default=False)
+    created_by = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.CheckConstraint(condition=Q(cost_units__gt=0, duration_days__gt=0),
+                                   name="discount_policy_positive"),
+            models.CheckConstraint(condition=Q(max_uses__isnull=True) | Q(max_uses__gt=0),
+                                   name="discount_policy_total_positive"),
+            models.CheckConstraint(condition=Q(max_uses_per_partner__isnull=True) | Q(max_uses_per_partner__gt=0),
+                                   name="discount_policy_partner_positive"),
         ]
