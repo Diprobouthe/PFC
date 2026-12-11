@@ -23,7 +23,7 @@ K = LedgerTransaction.Kind
 
 
 def available(offer, revision):
-    return (offer.collective_enabled and offer.is_active and offer.available_quantity > 0
+    return (offer.cb_purchase_enabled and offer.collective_enabled and offer.is_active and offer.available_quantity > 0
             and offer.updated_at == revision
             and (not offer.expires_at or offer.expires_at > timezone.now())
             and (not offer.sponsor_id or offer.sponsor.is_active))

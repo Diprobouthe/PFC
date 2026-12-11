@@ -55,7 +55,7 @@ def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None, o
         if not t.is_melee:
             raise EconomyError("A single sponsor prize needs an individual winner")
         offer = MarketOffer.objects.select_for_update().filter(pk=offer_id).first()
-        if (not offer or not offer.sponsor_id or not offer.sponsor.is_active
+        if (not offer or not offer.cb_purchase_enabled or not offer.sponsor_id or not offer.sponsor.is_active
                 or not offer.is_active or not offer.available_quantity
                 or (offer.expires_at and offer.expires_at <= timezone.now())
                 or offer.updated_at != offer_revision):

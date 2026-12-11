@@ -31,7 +31,7 @@ from .market_redemption import (issue_collection_token, preview_collection,
 
 
 def credits(units):
-    return Decimal(units) / UNITS_PER_CREDIT
+    return Decimal(units) / UNITS_PER_CREDIT if units is not None else None
 
 
 def _manager(request):
@@ -72,8 +72,13 @@ class OfferForm(StyledForm):
     title = forms.CharField(max_length=100)
     category = forms.ChoiceField(choices=MarketOffer.Category.choices)
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
-    price = forms.DecimalField(label="Price (CB)", min_value=Decimal("0.001"),
+    cb_purchase_enabled = forms.ChoiceField(label="Available for direct CB purchase", choices=[("yes", "Yes"), ("no", "No")], required=False, initial="yes")
+    price = forms.DecimalField(label="Price (CB)", required=False, min_value=Decimal("0.001"),
                                max_digits=12, decimal_places=3)
+    euro_price = forms.DecimalField(label="Regular price (€; blank = no euro offer)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    bronze_price = forms.DecimalField(label="Bronze final price (€)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    silver_price = forms.DecimalField(label="Silver final price (€)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    gold_price = forms.DecimalField(label="Gold final price (€)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
     sponsor_credit = forms.DecimalField(label="Sponsor credit per delivered unit (CB)",
         required=False, min_value=Decimal("0"), max_digits=12, decimal_places=3,
         help_text="Credited only on confirmed delivery, not purchase. Leave blank for zero. Changes apply to future purchases only.")
@@ -87,6 +92,7 @@ class OfferForm(StyledForm):
 
     def __init__(self, *args, offer=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.offer = offer
         qs = Sponsor.objects.filter(is_active=True)
         if offer and offer.sponsor_id:
             qs = Sponsor.objects.filter(Q(is_active=True) | Q(pk=offer.sponsor_id))
@@ -97,6 +103,28 @@ class OfferForm(StyledForm):
 
     def clean(self):
         data = super().clean()
+        # Existing callers without the new mode field retain their old mode and prices.
+        mode = data.get("cb_purchase_enabled")
+        enabled = mode == "yes" if mode else (self.offer.cb_purchase_enabled if self.offer else True)
+        data["cb_purchase_enabled"] = enabled
+        if enabled and data.get("price") is None:
+            self.add_error("price", "A positive CB price is required for CB purchases.")
+        for field in ("euro_price", "bronze_price", "silver_price", "gold_price"):
+            if field not in self.data and self.offer:
+                data[field] = getattr(self.offer, field)
+        regular = data.get("euro_price")
+        tiers = [(field, data.get(field)) for field in ("bronze_price", "silver_price", "gold_price")]
+        previous = regular
+        for field, value in tiers:
+            if value is None:
+                continue
+            if regular is None or value >= regular:
+                self.add_error(field, "Discount price must be positive and below the regular euro price.")
+            elif previous is not None and value > previous:
+                self.add_error(field, "Higher tiers cannot cost more than lower tiers.")
+            previous = value
+        if data.get("is_active") and not enabled and regular is None:
+            self.add_error("euro_price", "A published offer requires at least one purchase mode.")
         if data.get("sponsor_credit") and not data.get("sponsor"):
             self.add_error("sponsor_credit", "Choose a Sponsor before setting a credit.")
         return data
@@ -139,8 +167,11 @@ class BurnForm(StyledForm):
 def offer_rows(qs):
     return [{"offer": offer, "price": credits(offer.price_units),
              "sponsor_credit": credits(offer.sponsor_credit_units),
-             "remaining_sponsor_credit": credits(offer.sponsor_credit_units * offer.available_quantity),
-             "revision": offer.updated_at.isoformat(), "order_id": uuid.uuid4()}
+             "remaining_sponsor_credit": credits(offer.sponsor_credit_units * offer.available_quantity if offer.cb_purchase_enabled else 0),
+             "revision": offer.updated_at.isoformat(), "order_id": uuid.uuid4(),
+             "discount_prices": [{"name": label, "price": value,
+                 "saving": offer.euro_price - value if offer.euro_price is not None and value is not None else None}
+                 for label, value in (("Bronze", offer.bronze_price), ("Silver", offer.silver_price), ("Gold", offer.gold_price))]}
             for offer in qs]
 
 
@@ -171,7 +202,8 @@ def market(request):
     now = timezone.now()
     offers = MarketOffer.objects.filter(is_active=True, available_quantity__gt=0).filter(
         Q(expires_at__isnull=True) | Q(expires_at__gt=now)).filter(
-        Q(sponsor__isnull=True) | Q(sponsor__is_active=True)).select_related("sponsor")
+        Q(sponsor__isnull=True) | Q(sponsor__is_active=True)).filter(
+        Q(cb_purchase_enabled=True) | Q(euro_price__isnull=False)).select_related("sponsor")
     category = request.GET.get("category", "")
     if category in MarketOffer.Category.values:
         offers = offers.filter(category=category)
@@ -285,10 +317,12 @@ def offer_editor(request, offer_id=None):
     player = _manager(request)
     offer = get_object_or_404(MarketOffer, pk=offer_id) if offer_id else None
     zone = pilot_config()[2]
-    initial = {}
+    initial = {"cb_purchase_enabled": "yes"}
     if offer:
         initial = {"sponsor": offer.sponsor_id, "title": offer.title, "category": offer.category, "description": offer.description,
                    "price": credits(offer.price_units), "quantity": offer.available_quantity,
+                   "cb_purchase_enabled": "yes" if offer.cb_purchase_enabled else "no",
+                   **{field: getattr(offer, field) for field in ("euro_price", "bronze_price", "silver_price", "gold_price")},
                    "sponsor_credit": credits(offer.sponsor_credit_units),
                    "collective_enabled": offer.collective_enabled,
                    "is_active": offer.is_active, "revision": offer.updated_at.isoformat(),
@@ -319,7 +353,10 @@ def offer_editor(request, offer_id=None):
                 offer.title = data["title"]
                 offer.description = data["description"]
                 offer.category = data["category"]
-                offer.price_units = int(data["price"] * UNITS_PER_CREDIT)
+                offer.cb_purchase_enabled = data["cb_purchase_enabled"]
+                offer.price_units = int(data["price"] * UNITS_PER_CREDIT) if data["price"] is not None else None
+                for field in ("euro_price", "bronze_price", "silver_price", "gold_price"):
+                    setattr(offer, field, data[field])
                 offer.available_quantity = data["quantity"]
                 offer.collective_enabled = data["collective_enabled"]
                 offer.is_active = data["is_active"]

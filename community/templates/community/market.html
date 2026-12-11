@@ -30,13 +30,14 @@
                     <div class="cb-meta">{{ row.offer.get_category_display }} · {{ row.offer.available_quantity }} {% translate "available" %}</div>
                     <h2>{{ row.offer.title }}</h2>
                     {% if row.offer.sponsor %}<div class="cb-meta">{% translate "Sponsor" %}: {{ row.offer.sponsor.name }}</div>{% endif %}
-                    <div class="cb-price"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt="">{{ row.price|floatformat:"-3" }} CB</div>
+                    {% if row.offer.cb_purchase_enabled %}<div class="cb-price"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt="">{{ row.price|floatformat:"-3" }} CB</div>{% else %}<div class="cb-meta">{% translate "Not available for CB purchase" %}</div>{% endif %}
+                    {% include "community/partials/discount_prices.html" with offer=row.offer %}
                     {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
                     <div class="mt-auto pt-3">
                         <details>
-                            <summary class="btn {% if balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "View offer" %}</summary>
+                            <summary class="btn {% if row.offer.cb_purchase_enabled and balance != None and balance < row.price %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100">{% translate "View offer" %}</summary>
                             <p class="cb-desc">{{ row.offer.description }}</p>
-                            <form method="post" class="mt-2" action="{% url 'community:market_buy' row.offer.pk %}">
+                            {% if row.offer.cb_purchase_enabled %}<form method="post" class="mt-2" action="{% url 'community:market_buy' row.offer.pk %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="order_id" value="{{ row.order_id }}">
                                 <input type="hidden" name="revision" value="{{ row.revision }}">
@@ -45,7 +46,7 @@
                             </form>
                             {% if row.offer.collective_enabled %}
                             <a class="btn btn-outline-primary w-100 mt-2" href="{% url 'invites:hub' %}?purchase={{ row.offer.pk }}"><i class="fas fa-users"></i> {% translate "Buy as a Team" %}</a>
-                            {% endif %}
+                            {% endif %}{% endif %}
                         </details>
                     </div>
                 </div>

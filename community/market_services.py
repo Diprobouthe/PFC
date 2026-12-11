@@ -77,7 +77,7 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
     now = timezone.now()
     if offer.updated_at != revision:
         raise EconomyError("Offer changed; review its current terms")
-    if not offer.is_active or not offer.available_quantity or (
+    if not offer.cb_purchase_enabled or not offer.is_active or not offer.available_quantity or (
             offer.expires_at and offer.expires_at <= now) or (
             offer.sponsor_id and not offer.sponsor.is_active):
         raise EconomyError("Offer no longer available")
