@@ -461,6 +461,8 @@ COMMUNITY_MARKET_OPERATOR_IDS = os.environ.get('COMMUNITY_MARKET_OPERATOR_IDS', 
 COMMUNITY_CREDIT_GRANT_ADMIN_IDS = os.environ.get('COMMUNITY_CREDIT_GRANT_ADMIN_IDS', '')
 
 # Opt-in pricing rollout. Practice PDFs and match tracking remain free.
+# Fail closed until the complete privilege network is explicitly approved.
+COMMUNITY_DISCOUNT_ISSUANCE_ENABLED = os.environ.get('COMMUNITY_DISCOUNT_ISSUANCE_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
 COMMUNITY_SERVICE_PRICING_ENABLED = os.environ.get('COMMUNITY_SERVICE_PRICING_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
 COMMUNITY_PRACTICE_DEPOSIT_UNITS = int(os.environ.get('COMMUNITY_PRACTICE_DEPOSIT_UNITS', '500'))
 COMMUNITY_PRACTICE_IDLE_HOURS = int(os.environ.get('COMMUNITY_PRACTICE_IDLE_HOURS', '24'))
