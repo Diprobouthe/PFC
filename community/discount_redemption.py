@@ -6,7 +6,8 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from .discount_services import discount_offers, issuance_enabled
+from .discount_services import discount_offers
+from . import discount_rollout
 from .models import DiscountPass, DiscountQR, Sponsor
 from .partner_access import require_partner_access
 from .services import EconomyError, require_enabled
@@ -17,10 +18,11 @@ QR_SECONDS = 300
 CONFIRM_SALT = "pfc.discount-confirm.v1"
 
 
-def require_gate():
+def require_gate(*, lock=False, player_id=None, sponsor_id=None):
     require_enabled()
-    if not issuance_enabled():
-        raise EconomyError("Privilege use is not yet available")
+    rollout = discount_rollout.state(lock=lock)
+    discount_rollout.require_access(rollout, player_id=player_id, sponsor_id=sponsor_id)
+    return rollout
 
 
 def remaining(privilege, sponsor_id=None):
@@ -47,7 +49,7 @@ def decode(token):
 
 @transaction.atomic
 def issue_qr(*, player_id, pass_id):
-    require_gate()
+    require_gate(lock=True, player_id=player_id)
     require_pilot(player_id)
     privilege = DiscountPass.objects.select_for_update().filter(pk=pass_id, player_id=player_id).first()
     now = timezone.now()
@@ -77,11 +79,13 @@ def _check(qr, privilege, sponsor, now):
 
 
 def preview(*, access_id, version, token):
-    require_gate()
+    rollout = require_gate()
     access = require_partner_access(access_id, version)
+    discount_rollout.require_access(rollout, sponsor_id=access.sponsor_id)
     qr = DiscountQR.objects.select_related("privilege__player").filter(pk=decode(token)).first()
     if not qr:
         raise EconomyError("Invalid privilege QR")
+    discount_rollout.require_access(rollout, player_id=qr.privilege.player_id, sponsor_id=access.sponsor_id)
     total, partner = _check(qr, qr.privilege, access.sponsor, timezone.now())
     # Confirmation is scoped to the authorized partner and its current credential version.
     confirmation = signing.dumps({"qr": str(qr.pk), "access": access.pk, "version": version},
@@ -91,8 +95,9 @@ def preview(*, access_id, version, token):
 
 @transaction.atomic
 def redeem(*, access_id, version, confirmation):
-    require_gate()
+    rollout = require_gate(lock=True)
     access = require_partner_access(access_id, version, lock=True)
+    discount_rollout.require_access(rollout, sponsor_id=access.sponsor_id)
     if not isinstance(confirmation, str) or len(confirmation) > 1024:
         raise EconomyError("Invalid confirmation")
     try:
@@ -107,6 +112,7 @@ def redeem(*, access_id, version, confirmation):
     if not reference:
         raise EconomyError("Invalid privilege QR")
     privilege = DiscountPass.objects.select_for_update().get(pk=reference)
+    discount_rollout.require_access(rollout, player_id=privilege.player_id, sponsor_id=access.sponsor_id)
     qr = DiscountQR.objects.filter(pk=qr_id, privilege=privilege).first()
     sponsor = Sponsor.objects.select_for_update().get(pk=access.sponsor_id)
     now = timezone.now()
