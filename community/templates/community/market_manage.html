@@ -5,6 +5,7 @@
 <div class="container py-3" style="max-width:900px">
     <a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
     <h1 class="h4 my-3">{% translate "Community Treasury" %}</h1>
+    <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_policies' %}">{% translate "Discount privilege settings" %}</a>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="row g-2 mb-3">
         <div class="col-6"><div class="card card-body"><small>{% translate "Outstanding CB" %}</small><strong class="fs-4">{{ totals.outstanding|floatformat:"-3" }} CB</strong></div></div>
@@ -24,7 +25,8 @@
     </div>
     {% for row in offers %}
     <a class="card text-decoration-none text-reset mb-2" href="{% url 'community:offer_edit' row.offer.pk %}"><div class="card-body">
-        <strong>{{ row.offer.title }}</strong> · {{ row.price|floatformat:"-3" }} CB
+        <strong>{{ row.offer.title }}</strong> · {% if row.offer.cb_purchase_enabled %}{{ row.price|floatformat:"-3" }} CB{% else %}{% translate "Not available for CB purchase" %}{% endif %}
+        {% include "community/partials/discount_prices.html" with offer=row.offer %}
         {% if row.offer.sponsor %}<div class="small">{% translate "Sponsor" %}: {{ row.offer.sponsor.name }} · {% translate "Credit per delivery" %}: {{ row.sponsor_credit|floatformat:"-3" }} CB</div>
         <div class="small text-muted">{% translate "Potential credit for unsold stock" %}: {{ row.remaining_sponsor_credit|floatformat:"-3" }} CB</div>{% endif %}
         <div class="small text-muted">{{ row.offer.available_quantity }} {% translate "remaining" %} · {% if row.offer.is_active %}{% translate "Published" %}{% else %}{% translate "Unpublished" %}{% endif %}</div>
