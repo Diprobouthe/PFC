@@ -1,0 +1,27 @@
+{% load i18n %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>{{ sponsor.name }} — PFC</title>
+<style>body{font:16px system-ui,sans-serif;background:#f1f5f4;color:#183d29}main{max-width:460px;margin:6vh auto;padding:24px;background:white;border-radius:20px}button{font:inherit;cursor:pointer;background:#16734c;color:white;border:0;border-radius:12px;padding:18px;width:100%}li{padding:8px 0}</style></head>
+<body><main>
+<a href="{% url 'community:partner' link_id %}">← {% translate "Partner desk" %}</a>
+<h1>{{ sponsor.name }}</h1><h2>{% translate "Discount privileges" %}</h2>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<p>{% translate "Scan the player's temporary privilege QR. Confirm only when the discount has actually been provided. Euro payment is outside PFC." %}</p>
+<button type="button" onclick="openQrScanner()">▦ {% translate "Scan discount privilege QR" %}</button>
+<h2>{% translate "Recent confirmed uses" %}</h2>
+<ul>{% for use in recent_uses %}<li>{{ use.privilege.get_tier_display }} · {{ use.redeemed_at|date:"SHORT_DATETIME_FORMAT" }}</li>{% empty %}<li>{% translate "No confirmed uses yet." %}</li>{% endfor %}</ul>
+<form id="discountUseForm" method="post" action="{{ confirm_url }}" hidden>{% csrf_token %}<input type="hidden" name="confirmation"></form>
+<script>
+window.QR_RESOLVE_URL = "{{ preview_url|escapejs }}";
+document.addEventListener("qrMarketResolved", function(event) {
+    var form = document.getElementById("discountUseForm");
+    if (!event.detail || !event.detail.confirmation || form.dataset.submitting) return;
+    form.dataset.submitting = "true";
+    form.elements.confirmation.value = event.detail.confirmation;
+    form.submit();
+});
+</script>
+{% include "partials/qr_scanner_modal.html" with qr_market_mode=True qr_discount_mode=True %}
+</main></body></html>
