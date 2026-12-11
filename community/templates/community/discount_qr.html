@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Discount privilege QR" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:520px">
+    <a href="{% url 'community:discount_privileges' %}">← {% translate "My privileges" %}</a>
+    <div class="card card-body text-center mt-3">
+        <h1 class="h5">{{ privilege.get_tier_display }} — {% translate "Discount privilege QR" %}</h1>
+        <p>{% translate "Show this QR only to the participating partner." %}</p>
+        <img src="{{ qr_image }}" class="img-fluid mx-auto" style="width:300px;max-width:100%" alt="{% translate 'Discount privilege QR' %}">
+        <p>{% translate "QR valid until" %}: {{ qr.expires_at|date:"d/m/Y H:i:s" }}</p>
+        <p class="small">{% blocktranslate %}Valid for up to {{ minutes }} minutes. Expiry or replacement does not consume a use. A use is recorded only when the partner confirms it.{% endblocktranslate %}</p>
+        <form method="post" action="{% url 'community:discount_qr' privilege.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">{% translate "Generate new QR" %}</button></form>
+        <a class="btn btn-link" href="{% url 'community:discount_privileges' %}">{% translate "Back to privileges" %}</a>
+    </div>
+</div>
+{% endblock %}
