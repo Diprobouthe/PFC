@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Privilege service activation" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:760px">
+<a href="{% url 'community:discount_policies' %}">← {% translate "Discount privilege settings" %}</a>
+<h1 class="h4 mt-3">{% translate "Privilege service activation" %}</h1>
+{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+<div class="card card-body mb-3">
+<h2 class="h5">{% translate "Current mode" %}: {{ rollout.get_mode_display }}</h2>
+<p>{% translate "Disabled: no activation or QR use. Testing: only selected players and partners. Live: all eligible community players and authorized partners." %}</p>
+<p class="text-warning-emphasis">{% translate "Testing is real: activating a privilege burns real CB. Changing mode does not refund CB or extend existing expiry dates. Restricted players and partners cannot use the service while excluded." %}</p>
+<p>{% translate "Unexpired privileges" %}: {{ active_count }}</p>
+<p class="small">{% translate "Changing mode or test participants invalidates outstanding QR codes without consuming any use." %}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button class="btn btn-primary w-100">{% translate "Save service mode" %}</button>
+</form>
+</div>
+<h2 class="h5">{% translate "Recent mode changes" %}</h2>
+{% for event in events %}<div class="border-bottom py-2">{{ event.get_mode_display }} · {{ event.actor.name }} · {{ event.created_at|date:"d/m/Y H:i" }} <small>({{ event.player_ids|length }} {% translate "players" %}, {{ event.sponsor_ids|length }} {% translate "partners" %})</small></div>{% empty %}<p>{% translate "No changes yet." %}</p>{% endfor %}
+</div>
+{% endblock %}
