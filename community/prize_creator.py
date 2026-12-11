@@ -34,7 +34,7 @@ def context(request):
     balance = Wallet.objects.filter(player=player).values_list("balance_units", flat=True).first() or 0
     manager = is_manager(player.pk)
     offers = MarketOffer.objects.filter(
-        sponsor__is_active=True, is_active=True, available_quantity__gt=0,
+        sponsor__is_active=True, is_active=True, available_quantity__gt=0, cb_purchase_enabled=True,
     ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).select_related("sponsor")
     return {"prize_economy": True,
             "prize_wallet_balance": Decimal(balance) / UNITS_PER_CREDIT,
