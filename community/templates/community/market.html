@@ -11,6 +11,7 @@
     </div>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="cb-nav">
+        <a class="btn btn-outline-primary" href="{% url 'community:discount_privileges' %}"><i class="fas fa-ticket-alt"></i> {% translate "Discount privileges" %}</a>
         <a class="btn btn-outline-primary" href="{% url 'community:market_orders' %}">{% translate "My Purchases & Prizes" %}</a>
         <a class="btn btn-outline-primary" href="{% url 'community:collective_list' %}">{% translate "My Collective Purchases" %}</a>
         <a class="btn btn-outline-secondary" href="{% url 'community:tasks' %}">{% translate "Community Tasks" %}</a>
