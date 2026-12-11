@@ -731,3 +731,38 @@ class DiscountQR(models.Model):
         ]
         indexes = [models.Index(fields=["privilege", "sponsor", "redeemed_at"],
                                 name="discount_qr_usage_idx")]
+
+
+class DiscountRollout(models.Model):
+    """Manager-controlled singleton, independent of the economic policy snapshots."""
+    class Mode(models.TextChoices):
+        DISABLED = "disabled", "Disabled"
+        TESTING = "testing", "Testing"
+        LIVE = "live", "Live"
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.DISABLED)
+    player_ids = models.JSONField(default=list, blank=True)
+    sponsor_ids = models.JSONField(default=list, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    changed_by = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.PROTECT)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="discount_rollout_singleton"),
+            models.CheckConstraint(condition=Q(mode__in=["disabled", "testing", "live"]),
+                                   name="discount_rollout_valid_mode"),
+        ]
+
+
+class DiscountRolloutEvent(models.Model):
+    revision = models.PositiveIntegerField(unique=True)
+    mode = models.CharField(max_length=8, choices=DiscountRollout.Mode.choices)
+    player_ids = models.JSONField(default=list, blank=True)
+    sponsor_ids = models.JSONField(default=list, blank=True)
+    actor = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-revision"]
