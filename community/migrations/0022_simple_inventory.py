@@ -1,6 +1,5 @@
 from django.db import migrations, models
 import django.db.models.deletion
-import community.models
 import uuid
 
 
@@ -12,7 +11,7 @@ class Migration(migrations.Migration):
             ("name", models.CharField(max_length=100)),
             ("variant", models.CharField(max_length=100, blank=True)),
             ("quantity", models.PositiveIntegerField(default=0)),
-            ("image", models.ImageField(upload_to=community.models.inventory_image_path, blank=True)),
+            ("image", models.BinaryField(null=True, blank=True, editable=False)),
             ("created_at", models.DateTimeField(auto_now_add=True)),
             ("sponsor", models.ForeignKey(null=True, blank=True, on_delete=django.db.models.deletion.PROTECT,
                 related_name="inventory_items", to="community.sponsor")),
