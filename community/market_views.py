@@ -20,6 +20,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
 from PIL import Image, ImageOps
 
+from .inventory_services import validate_allocation
 from .integration import pilot_config, private_wallet_summary
 from .treasury_views import contribution_context
 from .market_services import (is_manager, require_manager, purchase, close_order,
@@ -349,6 +350,7 @@ def offer_editor(request, offer_id=None):
                     raise EconomyError("Sponsor cannot change after the first purchase or prize reservation.")
                 if sponsor and not sponsor.is_active and data["is_active"]:
                     raise EconomyError("An inactive Sponsor cannot publish an offer.")
+                validate_allocation(offer, sponsor_id, data["quantity"], data["category"])
                 offer.sponsor = sponsor
                 offer.sponsor_credit_units = int((data["sponsor_credit"] or 0) * UNITS_PER_CREDIT)
                 offer.title = data["title"]
