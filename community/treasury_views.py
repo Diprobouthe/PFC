@@ -2,6 +2,7 @@
 import uuid
 from decimal import Decimal
 from django import forms
+from django.utils.translation import gettext as _, gettext_lazy
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
@@ -39,13 +40,13 @@ def contribute(request):
     player = _pilot_player(request)
     form = ContributionForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Enter a valid CB contribution.")
+        messages.error(request, _("Enter a valid CB contribution."))
     else:
         try:
             contribute_player(player_id=player.pk,
                               contribution_id=form.cleaned_data["contribution_id"],
                               units=form.units())
-            messages.success(request, "Community contribution recorded.")
+            messages.success(request, _("Community contribution recorded."))
         except EconomyError as exc:
-            messages.error(request, str(exc))
+            messages.error(request, _(str(exc)))
     return redirect("community:treasury")

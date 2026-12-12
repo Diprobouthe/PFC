@@ -4,6 +4,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 
 
 class Sponsor(models.Model):
@@ -38,11 +39,11 @@ class SponsorAccess(models.Model):
 
 class Wallet(models.Model):
     class Kind(models.TextChoices):
-        PLAYER = "player", "Player"
-        ESCROW = "escrow", "Escrow"
-        ISSUER = "issuer", "Issuer"
-        TREASURY = "treasury", "Community Treasury"
-        SPONSOR = "sponsor", "Sponsor"
+        PLAYER = "player", _("Player")
+        ESCROW = "escrow", _("Escrow")
+        ISSUER = "issuer", _("Issuer")
+        TREASURY = "treasury", _("Community Treasury")
+        SPONSOR = "sponsor", _("Sponsor")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     key = models.CharField(max_length=100, unique=True)
@@ -105,13 +106,13 @@ class RewardPolicy(models.Model):
 
 class LedgerTransaction(models.Model):
     class Kind(models.TextChoices):
-        MINT = "mint", "Mint"
-        TRANSFER = "transfer", "Transfer"
-        RESERVE = "reserve", "Reserve"
-        SETTLE = "settle", "Settle"
-        REFUND = "refund", "Refund"
-        BURN = "burn", "Burn"
-        REVERSAL = "reversal", "Reversal"
+        MINT = "mint", _("Mint")
+        TRANSFER = "transfer", _("Transfer")
+        RESERVE = "reserve", _("Reserve")
+        SETTLE = "settle", _("Settle")
+        REFUND = "refund", _("Refund")
+        BURN = "burn", _("Burn")
+        REVERSAL = "reversal", _("Reversal")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event_key = models.CharField(max_length=200, unique=True)
@@ -150,19 +151,19 @@ class LedgerEntry(models.Model):
 
 class CommunityTask(models.Model):
     class Status(models.TextChoices):
-        OPEN = "open", "Open"
-        BUILDING = "building", "Building team"
-        ASSIGNED = "assigned", "In progress"
-        SUBMITTED = "submitted", "Awaiting validation"
-        COMPLETED = "completed", "Completed"
-        CANCELLED = "cancelled", "Cancelled"
+        OPEN = "open", _("Open")
+        BUILDING = "building", _("Building team")
+        ASSIGNED = "assigned", _("In progress")
+        SUBMITTED = "submitted", _("Awaiting validation")
+        COMPLETED = "completed", _("Completed")
+        CANCELLED = "cancelled", _("Cancelled")
 
     class Category(models.TextChoices):
-        MAINTENANCE = "maintenance", "Court maintenance"
-        CLEANING = "cleaning", "Cleaning"
-        EVENT = "event", "Event organization"
-        COMMUNITY = "community", "Community support"
-        OTHER = "other", "Other"
+        MAINTENANCE = "maintenance", _("Court maintenance")
+        CLEANING = "cleaning", _("Cleaning")
+        EVENT = "event", _("Event organization")
+        COMMUNITY = "community", _("Community support")
+        OTHER = "other", _("Other")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     initiator = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
@@ -248,11 +249,11 @@ def offer_image_path(instance, filename):
 
 class MarketOffer(models.Model):
     class Category(models.TextChoices):
-        PRODUCT = "product", "Item"
-        SERVICE = "service", "Service"
-        PARTICIPATION = "participation", "Tournament participation"
-        TRAVEL = "travel", "Travel / subsidy"
-        OTHER = "other", "Other"
+        PRODUCT = "product", _("Item")
+        SERVICE = "service", _("Service")
+        PARTICIPATION = "participation", _("Tournament participation")
+        TRAVEL = "travel", _("Travel / subsidy")
+        OTHER = "other", _("Other")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=100)
@@ -311,9 +312,9 @@ class MarketOffer(models.Model):
 
 class MarketOrder(models.Model):
     class Status(models.TextChoices):
-        PENDING = "pending", "Awaiting delivery"
-        DELIVERED = "delivered", "Delivered"
-        REFUNDED = "refunded", "Refunded"
+        PENDING = "pending", _("Awaiting delivery")
+        DELIVERED = "delivered", _("Delivered")
+        REFUNDED = "refunded", _("Refunded")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     buyer = models.ForeignKey("teams.Player", on_delete=models.PROTECT,
@@ -369,9 +370,9 @@ class TreasuryBurn(models.Model):
 class CoachReportPurchase(models.Model):
     """Private, durable paid report. PDF bytes never enter list queries."""
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        READY = "ready", "Ready"
-        FAILED = "failed", "Failed"
+        PENDING = "pending", _("Pending")
+        READY = "ready", _("Ready")
+        FAILED = "failed", _("Failed")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="coach_report_purchases")
@@ -398,9 +399,9 @@ class MarketPermission(models.Model):
     NONE is a durable revocation, not a missing record.
     """
     class Role(models.TextChoices):
-        NONE = "none", "No Market privileges"
-        OPERATOR = "operator", "Operator — QR deliveries only"
-        MANAGER = "manager", "Manager — full Market and Treasury authority"
+        NONE = "none", _("No Market privileges")
+        OPERATOR = "operator", _("Operator — QR deliveries only")
+        MANAGER = "manager", _("Manager — full Market and Treasury authority")
 
     player = models.OneToOneField(
         "teams.Player", on_delete=models.PROTECT, related_name="market_permission",
@@ -429,9 +430,9 @@ class MarketPermission(models.Model):
 class TournamentPrizePlan(models.Model):
     """Immutable funding terms; athletic results remain in tournaments."""
     class Status(models.TextChoices):
-        RESERVED = "reserved", "Funded"
-        SETTLED = "settled", "Awarded"
-        CANCELLED = "cancelled", "Cancelled"
+        RESERVED = "reserved", _("Funded")
+        SETTLED = "settled", _("Awarded")
+        CANCELLED = "cancelled", _("Cancelled")
 
     tournament = models.OneToOneField("tournaments.Tournament", on_delete=models.PROTECT,
                                        related_name="community_prize_plan")
@@ -489,9 +490,9 @@ class TournamentPrizePlan(models.Model):
 class TournamentEntryPlan(models.Model):
     """Fixed fee, distinct from prize funding and legacy vouchers."""
     class Status(models.TextChoices):
-        OPEN = "open", "Collecting"
-        SETTLED = "settled", "Completed"
-        CANCELLED = "cancelled", "Cancelled"
+        OPEN = "open", _("Collecting")
+        SETTLED = "settled", _("Completed")
+        CANCELLED = "cancelled", _("Cancelled")
 
     tournament = models.OneToOneField("tournaments.Tournament", on_delete=models.PROTECT,
                                        related_name="community_entry_plan")
@@ -527,9 +528,9 @@ class TournamentEntryPlan(models.Model):
 class TournamentEntryPayment(models.Model):
     """One explicit, authenticated payment per registration attempt."""
     class Status(models.TextChoices):
-        HELD = "held", "Reserved"
-        SETTLED = "settled", "Paid to organizer"
-        REFUNDED = "refunded", "Refunded"
+        HELD = "held", _("Reserved")
+        SETTLED = "settled", _("Paid to organizer")
+        REFUNDED = "refunded", _("Refunded")
 
     plan = models.ForeignKey(TournamentEntryPlan, on_delete=models.PROTECT, related_name="payments")
     registration = models.OneToOneField("tournaments.MeleePlayer", on_delete=models.SET_NULL,
@@ -559,11 +560,11 @@ class TournamentCheckIn(models.Model):
 
 class TournamentCheckInRecord(models.Model):
     class Status(models.TextChoices):
-        PENDING = "pending", "Awaiting confirmation"
-        SELF = "self", "Self check-in"
-        GPS = "gps", "GPS check-in"
-        MANUAL = "manual", "Organizer verified"
-        ABSENT = "absent", "Reported absent"
+        PENDING = "pending", _("Awaiting confirmation")
+        SELF = "self", _("Self check-in")
+        GPS = "gps", _("GPS check-in")
+        MANUAL = "manual", _("Organizer verified")
+        ABSENT = "absent", _("Reported absent")
 
     checkin = models.ForeignKey(TournamentCheckIn, on_delete=models.CASCADE, related_name="records")
     registration_id_snapshot = models.PositiveBigIntegerField()
@@ -585,9 +586,9 @@ class TournamentCheckInRecord(models.Model):
 class CollectivePurchase(models.Model):
     """One immutable Market objective; never a shared spendable wallet."""
     class Status(models.TextChoices):
-        OPEN = "open", "Open"
-        PURCHASED = "purchased", "Purchased"
-        CANCELLED = "cancelled", "Cancelled"
+        OPEN = "open", _("Open")
+        PURCHASED = "purchased", _("Purchased")
+        CANCELLED = "cancelled", _("Cancelled")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     offer = models.ForeignKey(MarketOffer, on_delete=models.PROTECT, related_name="collective_purchases")
@@ -629,7 +630,7 @@ class CollectiveContribution(models.Model):
 class SponsorGrant(models.Model):
     """Auditable one-way sponsorship, not a generic transfer or new issuance."""
     class Purpose(models.TextChoices):
-        GENERAL = "general", "General purpose"
+        GENERAL = "general", _("General purpose")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sponsor = models.ForeignKey(Sponsor, on_delete=models.PROTECT, related_name="player_grants")
@@ -739,9 +740,9 @@ class DiscountQR(models.Model):
 class DiscountRollout(models.Model):
     """Manager-controlled singleton, independent of the economic policy snapshots."""
     class Mode(models.TextChoices):
-        DISABLED = "disabled", "Disabled"
-        TESTING = "testing", "Testing"
-        LIVE = "live", "Live"
+        DISABLED = "disabled", _("Disabled")
+        TESTING = "testing", _("Testing")
+        LIVE = "live", _("Live")
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.DISABLED)

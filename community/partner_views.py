@@ -11,7 +11,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.debug import sensitive_post_parameters
 from django.urls import reverse
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy
 from django.utils import timezone
 from teams.models import Player
 from .integration import pilot_config
@@ -126,7 +126,7 @@ def desk(request, link_id):
                         player_id=form.cleaned_data["player_id"], units=int(form.cleaned_data["amount"] * UNITS_PER_CREDIT))
                     messages.success(request, _("Player sponsorship recorded."))
                 except EconomyError as exc:
-                    messages.error(request, str(exc))
+                    messages.error(request, _(str(exc)))
             return redirect("community:partner", link_id=link_id)
         if request.POST.get("action") == "contribute":
             if not owner_matches(request.session, access):
@@ -140,7 +140,7 @@ def desk(request, link_id):
                         owner_version=access.owner_version, contribution_id=form.cleaned_data["contribution_id"], units=form.units())
                     messages.success(request, _("Community contribution recorded."))
                 except EconomyError as exc:
-                    messages.error(request, str(exc))
+                    messages.error(request, _(str(exc)))
             return redirect("community:partner", link_id=link_id)
         if request.POST.get("action") != "login":
             return _render(request, access, _("Invalid request."))

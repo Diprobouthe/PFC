@@ -5,6 +5,7 @@ from datetime import datetime, time
 from decimal import Decimal
 
 from django import forms
+from django.utils.translation import gettext as _, gettext_lazy
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.http import Http404, JsonResponse
@@ -34,12 +35,12 @@ class TaskForm(forms.Form):
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 3}))
     deadline = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
     team_size = forms.TypedChoiceField(choices=[(n, str(n)) for n in range(2, 7)], coerce=int, initial=4)
-    credits = forms.DecimalField(label="Reward (CB)", min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
-    treasury_funded = forms.BooleanField(required=False, label="Use community treasury")
-    include_myself = forms.BooleanField(required=False, initial=True, label="Include myself")
+    credits = forms.DecimalField(label=gettext_lazy("Reward (CB)"), min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
+    treasury_funded = forms.BooleanField(required=False, label=gettext_lazy("Use community treasury"))
+    include_myself = forms.BooleanField(required=False, initial=True, label=gettext_lazy("Include myself"))
     teammates = forms.ModelMultipleChoiceField(
         queryset=Player.objects.none(), required=False,
-        widget=forms.CheckboxSelectMultiple, label="Choose teammates")
+        widget=forms.CheckboxSelectMultiple, label=gettext_lazy("Choose teammates"))
 
     def __init__(self, *args, **kwargs):
         manager = kwargs.pop("manager", False)
@@ -120,15 +121,15 @@ def task_detail(request, task_id):
                 session, invitations = add_task_invites(
                     task_id=task.pk, actor_id=player.pk, recipients=[int(request.POST.get("recipient_id", ""))])
                 _notify_task_invites(player, session, invitations)
-                messages.success(request, "Invitation sent.")
+                messages.success(request, _("Invitation sent."))
             elif action == "revoke_invite":
                 revoke_task_invite(task_id=task.pk, actor_id=player.pk,
                                    invitation_id=int(request.POST.get("invitation_id", "")))
-                messages.success(request, "Invitation withdrawn.")
+                messages.success(request, _("Invitation withdrawn."))
             else:
                 transition(task_id=task.pk, actor_id=player.pk, action=action)
         except (EconomyError, ValueError, TypeError) as exc:
-            messages.error(request, str(exc) if isinstance(exc, EconomyError) else "Invalid invitation selection.")
+            messages.error(request, _(str(exc)) if isinstance(exc, EconomyError) else _("Invalid invitation selection."))
         return redirect("community:task", task_id=task.pk)
     build = current_build(task)
     members = member_ids(build)
