@@ -47,7 +47,7 @@ def _lock_pair(item_id, sponsor_id):
 def create_item(*, sponsor_id, name, variant, quantity, image=None, actor_id=None, access_id=None,
                 event_id=None):
     _validate_quantity(quantity)
-    if not name.strip():
+    if not name.strip() or len(name.strip()) > 100 or len(variant.strip()) > 100:
         raise EconomyError("Inventory name is required")
     # Use the request identifier as the item ID for safe retries.
     item_id = event_id or uuid.uuid4()
@@ -120,6 +120,21 @@ def link_offer(*, sponsor_id, item_id, offer_id):
     offer.inventory_item = item
     # Invalidate stale edit forms when attaching, but do not change quantity.
     offer.save(update_fields=["inventory_item", "updated_at"])
+    return offer
+
+
+@transaction.atomic
+def allocate(*, sponsor_id, item_id, quantity, expected):
+    _validate_quantity(quantity)
+    item, offer = _lock_pair(item_id, sponsor_id)
+    if not offer:
+        raise EconomyError("Offer not found")
+    if expected != offer.available_quantity:
+        raise EconomyError("Inventory changed. Reload and retry.")
+    if quantity > item.quantity:
+        raise EconomyError("Market quantity exceeds available inventory")
+    offer.available_quantity = quantity
+    offer.save(update_fields=["available_quantity"])
     return offer
 
 
