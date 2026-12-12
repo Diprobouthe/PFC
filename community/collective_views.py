@@ -2,6 +2,7 @@
 import uuid
 from decimal import Decimal
 from django import forms
+from django.utils.translation import gettext as _, gettext_lazy
 from django.contrib import messages
 from django.db import IntegrityError
 from django.db.models import Q
@@ -51,7 +52,7 @@ def send_purchase_invites(request, sender, data):
         purchase, invites = start_purchase(actor_id=sender.pk, purchase_id=uuid.UUID(str(data.get("purchase_id"))),
             offer_id=uuid.UUID(str(data.get("offer_id"))), revision=revision, recipients=raw)
     except (EconomyError, ValueError, TypeError, IntegrityError) as exc:
-        return JsonResponse({"error": str(exc) if isinstance(exc, EconomyError) else "Invalid purchase request"}, status=400)
+        return JsonResponse({"error": _(str(exc)) if isinstance(exc, EconomyError) else _("Invalid purchase request")}, status=400)
     _notify_task_invites(sender, purchase.session, invites)
     return JsonResponse({"ok": True, "purchase_url": reverse("community:collective_detail", args=[purchase.pk])})
 
@@ -63,7 +64,7 @@ def respond_purchase_invite(request, token, accept):
     try:
         purchase, inv = respond_invite(token=token, actor_id=player.pk, accept=accept)
     except EconomyError as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
+        return JsonResponse({"error": _(str(exc))}, status=400)
     _notify(purchase.session.creator_id, "invite.accepted" if accept else "invite.rejected",
             {"invite_id": inv.pk, "token": str(inv.token), "recipient_name": player.name,
              "session_id": purchase.session_id, "target_size": purchase.session.target_size,
@@ -86,9 +87,9 @@ def purchase_list(request):
 
 
 class ContributionForm(forms.Form):
-    amount = forms.DecimalField(min_value=Decimal("0.001"), max_digits=12, decimal_places=3,
+    amount = forms.DecimalField(label=gettext_lazy("Contribution in CB"), min_value=Decimal("0.001"), max_digits=12, decimal_places=3,
                                 widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.001"}))
-    confirm = forms.BooleanField(label="I authorize this amount for this purchase only.")
+    confirm = forms.BooleanField(label=gettext_lazy("I authorize this amount for this purchase only."))
 
 
 @csrf_protect
@@ -110,18 +111,18 @@ def purchase_detail(request, purchase_id):
         try:
             if request.POST.get("action") == "cancel":
                 cancel(purchase_id=purchase.pk, actor_id=player.pk)
-                messages.success(request, "Purchase cancelled; contributions returned.")
+                messages.success(request, _("Purchase cancelled; contributions returned."))
             elif request.POST.get("action") == "contribute":
                 form = ContributionForm(request.POST)
                 if not form.is_valid():
                     raise EconomyError("Confirm a valid contribution amount")
                 contribute(purchase_id=purchase.pk, actor_id=player.pk,
                            units=int(form.cleaned_data["amount"] * UNITS_PER_CREDIT))
-                messages.success(request, "Contribution confirmed.")
+                messages.success(request, _("Contribution confirmed."))
             else:
                 raise EconomyError("Invalid action")
         except EconomyError as exc:
-            messages.error(request, str(exc))
+            messages.error(request, _(str(exc)))
         return redirect("community:collective_detail", purchase_id=purchase.pk)
     contributions = {c.player_id: c.units for c in purchase.contributions.all()}
     remaining = purchase.price_units - sum(contributions.values())
