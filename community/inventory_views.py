@@ -75,10 +75,13 @@ def desk(request, link_id=None):
                 stock.adjust(sponsor_id=sponsor_id, item_id=data["item"], event_id=data["event_id"],
                     delta=data["delta"], quantity=data["quantity"], expected=data["expected"],
                     actor_id=actor_id, access_id=access_id)
-            elif action in ("create", "edit", "link"):
+            elif action in ("create", "edit", "link", "allocate"):
                 if not owner:
                     raise Http404
-                if action == "link":
+                if action == "allocate":
+                    stock.allocate(sponsor_id=sponsor_id, item_id=uuid.UUID(request.POST.get("item", "")),
+                        quantity=int(request.POST.get("quantity", "")), expected=int(request.POST.get("expected", "")))
+                elif action == "link":
                     stock.link_offer(sponsor_id=sponsor_id, item_id=uuid.UUID(request.POST.get("item", "")),
                         offer_id=uuid.UUID(request.POST.get("offer", "")))
                 else:
