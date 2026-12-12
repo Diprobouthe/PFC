@@ -9,11 +9,13 @@
 <h1>{{ sponsor.name }}</h1><h2>{% translate "Discount privileges" %}</h2>
 {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
 <p>{% translate "Scan the player's temporary privilege QR. Confirm only when the discount has actually been provided. Euro payment is outside PFC." %}</p>
+{% if stock_offers %}<div style="margin:12px 0"><label for="discountProduct">{% translate "Product sold (optional)" %}</label><select id="discountProduct" style="width:100%;padding:10px"><option value="">{% translate "Privilege use without stock movement" %}</option>{% for offer in stock_offers %}<option value="{{ offer.pk }}">{{ offer.title }} ({{ offer.available_quantity }})</option>{% endfor %}</select><small>{% translate "Select a linked product to deduct one unit on confirmation." %}</small></div>{% endif %}
 <button type="button" onclick="openQrScanner()">▦ {% translate "Scan discount privilege QR" %}</button>
 <h2>{% translate "Recent confirmed uses" %}</h2>
 <ul>{% for use in recent_uses %}<li>{{ use.privilege.get_tier_display }} · {{ use.redeemed_at|date:"SHORT_DATETIME_FORMAT" }}</li>{% empty %}<li>{% translate "No confirmed uses yet." %}</li>{% endfor %}</ul>
 <form id="discountUseForm" method="post" action="{{ confirm_url }}" hidden>{% csrf_token %}<input type="hidden" name="confirmation"></form>
 <script>
+window.QR_EXTRA_PAYLOAD = function() { var field = document.getElementById('discountProduct'); return {offer_id: field ? field.value : ''}; };
 window.QR_RESOLVE_URL = "{{ preview_url|escapejs }}";
 document.addEventListener("qrMarketResolved", function(event) {
     var form = document.getElementById("discountUseForm");
