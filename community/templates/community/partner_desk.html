@@ -23,6 +23,7 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 {% for message in messages %}<p role="status" class="notice {% if message.tags == 'error' %}error{% endif %}">{{ message }}</p>{% endfor %}
 {% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
 {% if authorized %}
+<a class="primary" href="{% url 'community:partner_inventory' link_id %}">{% translate "My inventory" %}</a>
 {% if owner %}
 <section class="wallet" aria-label="{% translate 'Sponsor wallet' %}">
 <small>{% translate "Chinese Boules" %}</small>
