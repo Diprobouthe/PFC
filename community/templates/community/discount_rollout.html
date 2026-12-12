@@ -17,6 +17,6 @@
 </form>
 </div>
 <h2 class="h5">{% translate "Recent mode changes" %}</h2>
-{% for event in events %}<div class="border-bottom py-2">{{ event.get_mode_display }} · {{ event.actor.name }} · {{ event.created_at|date:"d/m/Y H:i" }} <small>({{ event.player_ids|length }} {% translate "players" %}, {{ event.sponsor_ids|length }} {% translate "partners" %})</small></div>{% empty %}<p>{% translate "No changes yet." %}</p>{% endfor %}
+{% for event in events %}<div class="border-bottom py-2">{{ event.get_mode_display }} · {{ event.actor.name }} · {{ event.created_at|date:"d/m/Y H:i" }} <small>({{ event.player_ids|length }} {% translate "players" %}, {{ event.sponsor_ids|length }} {% translate "partners" %}{% if event.internal_testing %} + πετΑ{% endif %})</small></div>{% empty %}<p>{% translate "No changes yet." %}</p>{% endfor %}
 </div>
 {% endblock %}

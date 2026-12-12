@@ -11,11 +11,13 @@ from . import discount_rollout
 from .models import DiscountPass, DiscountQR, Sponsor
 from .partner_access import require_partner_access
 from .services import EconomyError, require_enabled
+from .market_services import require_manager
 from .task_services import require_pilot
 
 PREFIX = "PFC-DISCOUNT:"
 QR_SECONDS = 300
 CONFIRM_SALT = "pfc.discount-confirm.v1"
+INTERNAL_CONFIRM_SALT = "pfc.discount-internal-confirm.v1"
 
 
 def require_gate(*, lock=False, player_id=None, sponsor_id=None):
@@ -25,12 +27,13 @@ def require_gate(*, lock=False, player_id=None, sponsor_id=None):
     return rollout
 
 
-def remaining(privilege, sponsor_id=None):
+def remaining(privilege, sponsor_id=None, *, internal=False):
     uses = privilege.qr_tokens.filter(redeemed_at__isnull=False)
     total = None if privilege.max_uses is None else max(0, privilege.max_uses - uses.count())
     partner = None
-    if sponsor_id is not None and privilege.max_uses_per_partner is not None:
-        partner = max(0, privilege.max_uses_per_partner - uses.filter(sponsor_id=sponsor_id).count())
+    if (internal or sponsor_id is not None) and privilege.max_uses_per_partner is not None:
+        provider_uses = uses.filter(internal_actor__isnull=False) if internal else uses.filter(sponsor_id=sponsor_id)
+        partner = max(0, privilege.max_uses_per_partner - provider_uses.count())
     return total, partner
 
 
@@ -69,10 +72,11 @@ def _check(qr, privilege, sponsor, now):
             not privilege.issued_at <= now < privilege.expires_at):
         raise EconomyError("Invalid, expired or already used privilege QR")
     require_pilot(privilege.player_id)
-    if not sponsor.is_active or not discount_offers(now).filter(
-            sponsor_id=sponsor.pk, **{f"{privilege.tier}_price__isnull": False}).exists():
-        raise EconomyError("This partner has no current offers for this privilege")
-    total, partner = remaining(privilege, sponsor.pk)
+    sponsor_id = sponsor.pk if sponsor is not None else None
+    if (sponsor is not None and not sponsor.is_active) or not discount_offers(now).filter(
+            sponsor_id=sponsor_id, **{f"{privilege.tier}_price__isnull": False}).exists():
+        raise EconomyError("This provider has no current offers for this privilege")
+    total, partner = remaining(privilege, sponsor_id, internal=sponsor is None)
     if total == 0 or partner == 0:
         raise EconomyError("No remaining uses at this partner")
     return total, partner
@@ -120,4 +124,51 @@ def redeem(*, access_id, version, confirmation):
     qr.sponsor = sponsor
     qr.redeemed_at = now
     qr.save(update_fields=["sponsor", "redeemed_at"])
+    return qr
+
+
+def _require_internal_manager(actor_id):
+    require_enabled()
+    require_pilot(actor_id)
+    require_manager(actor_id)
+
+
+def preview_internal(*, actor_id, token):
+    _require_internal_manager(actor_id)
+    rollout = require_gate()
+    qr = DiscountQR.objects.select_related("privilege__player").filter(pk=decode(token)).first()
+    if not qr:
+        raise EconomyError("Invalid privilege QR")
+    discount_rollout.require_access(rollout, player_id=qr.privilege.player_id, internal=True)
+    total, partner = _check(qr, qr.privilege, None, timezone.now())
+    confirmation = signing.dumps({"qr": str(qr.pk), "actor": actor_id, "revision": rollout.revision},
+                                 salt=INTERNAL_CONFIRM_SALT)
+    return qr, total, partner, confirmation
+
+
+@transaction.atomic
+def redeem_internal(*, actor_id, confirmation):
+    _require_internal_manager(actor_id)
+    rollout = require_gate(lock=True)
+    discount_rollout.require_access(rollout, internal=True)
+    if not isinstance(confirmation, str) or len(confirmation) > 1024:
+        raise EconomyError("Invalid confirmation")
+    try:
+        data = signing.loads(confirmation, salt=INTERNAL_CONFIRM_SALT, max_age=QR_SECONDS)
+        if data["actor"] != actor_id or data["revision"] != rollout.revision:
+            raise ValueError
+        qr_id = uuid.UUID(data["qr"])
+    except (signing.BadSignature, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise EconomyError("Invalid or expired confirmation") from exc
+    reference = DiscountQR.objects.filter(pk=qr_id).values_list("privilege_id", flat=True).first()
+    if not reference:
+        raise EconomyError("Invalid privilege QR")
+    privilege = DiscountPass.objects.select_for_update().get(pk=reference)
+    discount_rollout.require_access(rollout, player_id=privilege.player_id, internal=True)
+    qr = DiscountQR.objects.filter(pk=qr_id, privilege=privilege).first()
+    now = timezone.now()
+    _check(qr, privilege, None, now)
+    qr.internal_actor_id = actor_id
+    qr.redeemed_at = now
+    qr.save(update_fields=["internal_actor", "redeemed_at"])
     return qr

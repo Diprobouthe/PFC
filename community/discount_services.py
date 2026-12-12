@@ -38,12 +38,14 @@ def discount_offers(at=None):
 
 
 def redeemable_discount_offers(at=None, *, rollout=None):
-    """Only providers with an enabled Staff PIN can confirm a network use."""
-    offers = discount_offers(at).filter(sponsor__partner_access__isnull=False).exclude(
-        sponsor__partner_access__pin_hash="")
+    """Internal Market Manager or an external provider with enabled Staff PIN."""
+    external = Q(sponsor__partner_access__isnull=False) & ~Q(sponsor__partner_access__pin_hash="")
+    internal = Q(sponsor__isnull=True)
     if rollout is not None and rollout.mode == discount_rollout.Mode.TESTING:
-        offers = offers.filter(sponsor_id__in=rollout.sponsor_ids)
-    return offers
+        external &= Q(sponsor_id__in=rollout.sponsor_ids)
+        if not rollout.internal_testing:
+            return discount_offers(at).filter(external)
+    return discount_offers(at).filter(external | internal)
 
 
 @transaction.atomic
