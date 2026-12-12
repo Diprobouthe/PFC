@@ -214,3 +214,38 @@ class InventoryConcurrencyTests(InventoryFixture, TransactionTestCase):
         self.assertEqual(sorted(outcomes), [False, True])
         self.assertEqual(self.quantities(), (0, 0))
         self.assertEqual(MarketOrder.objects.count(), int(outcomes[1]))
+
+
+class InventoryPrizeTests(MarketFixture, TestCase):
+    def setUp(self):
+        self.setup_market()
+        from datetime import timedelta
+        from tournaments.models import Tournament, Stage
+        self.t = Tournament.objects.create(id=2099, name="Inventory prize fixture",
+            format="multi_stage", play_format="doublets", is_melee=True,
+            melee_format="doublets", shuffle_players_after_round=True,
+            start_date=timezone.now(), end_date=timezone.now()+timedelta(hours=3))
+        Stage.objects.create(tournament=self.t, stage_number=1, format="swiss",
+            num_qualifiers=1, num_rounds_in_stage=1)
+        self.sponsor = Sponsor.objects.create(name="Prize inventory partner")
+        configure_access(self.sponsor, pin="82197463")
+        self.offer.sponsor = self.sponsor
+        self.offer.price_units = 10000
+        self.offer.save()
+        self.item = stock.create_item(sponsor_id=self.sponsor.pk, name="Prize jacket",
+            variant="", quantity=7)
+        stock.link_offer(sponsor_id=self.sponsor.pk, item_id=self.item.pk, offer_id=self.offer.pk)
+        self.offer.refresh_from_db()
+
+    def test_prize_reservation_and_cancellation(self):
+        from .prize_services import reserve_prize, cancel_prize
+        award(self.b)
+        reserve_prize(tournament=self.t, actor_id=self.b.pk, funding="wallet",
+            pool_units=30000, offer_id=self.offer.pk, offer_revision=self.offer.updated_at)
+        self.item.refresh_from_db()
+        self.offer.refresh_from_db()
+        self.assertEqual((self.item.quantity, self.offer.available_quantity), (6, 1))
+        cancel_prize(tournament_id=self.t.pk, actor_id=self.b.pk)
+        self.item.refresh_from_db()
+        self.offer.refresh_from_db()
+        self.assertEqual((self.item.quantity, self.offer.available_quantity), (7, 2))
