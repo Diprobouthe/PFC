@@ -1,5 +1,9 @@
 """Manager configuration and personal privilege preview / issuance."""
 import uuid
+import json
+from django.http import Http404, JsonResponse
+from django.urls import reverse
+from django.views.decorators.debug import sensitive_post_parameters
 from decimal import Decimal
 from django import forms
 from django.contrib import messages
@@ -12,7 +16,7 @@ from .task_views import _pilot_player
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from .discount_services import current_policies, redeemable_discount_offers, issuance_enabled, issue_pass, publish_policy
-from .models import DiscountPolicy, DiscountPass
+from .models import DiscountPolicy, DiscountPass, DiscountQR
 from . import discount_redemption, discount_rollout
 from .models import DiscountRolloutEvent, Sponsor
 from teams.models import Player
@@ -136,6 +140,7 @@ class RolloutForm(StyledForm):
         required=False, label=_("Testing players"), widget=forms.SelectMultiple(attrs={"size": 8}))
     sponsors = forms.ModelMultipleChoiceField(queryset=Sponsor.objects.none(),
         required=False, label=_("Testing partners"), widget=forms.SelectMultiple(attrs={"size": 6}))
+    internal_testing = forms.BooleanField(required=False, label=_("Include πετΑ as a testing provider"))
     revision = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
     confirm = forms.BooleanField(required=True, label=_("I confirm this mode change and understand that existing privileges keep their original expiry."))
 
@@ -153,13 +158,13 @@ def rollout_settings(request):
     current = discount_rollout.state()
     form = RolloutForm(request.POST if request.method == "POST" else None,
         initial={"mode": current.mode, "players": current.player_ids, "sponsors": current.sponsor_ids,
-                 "revision": current.revision})
+                 "revision": current.revision, "internal_testing": current.internal_testing})
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
             discount_rollout.configure(actor_id=actor.pk, mode=data["mode"],
                 player_ids=[p.pk for p in data["players"]], sponsor_ids=[s.pk for s in data["sponsors"]],
-                revision=data["revision"])
+                revision=data["revision"], internal_testing=data["internal_testing"])
             messages.success(request, _("Privilege service settings saved."))
             return redirect("community:discount_rollout")
         except EconomyError as exc:
@@ -169,3 +174,53 @@ def rollout_settings(request):
         "active_count": DiscountPass.objects.filter(expires_at__gt=timezone.now()).count(),
         "events": DiscountRolloutEvent.objects.select_related("actor")[:15],
     })
+
+
+@never_cache
+@require_GET
+def internal_desk(request):
+    _manager(request)
+    rollout = discount_rollout.state()
+    response = render(request, "community/internal_discount_desk.html", {
+        "enabled": discount_rollout.allowed(rollout, internal=True),
+        "preview_url": reverse("community:discount_internal_preview"),
+        "confirm_url": reverse("community:discount_internal_confirm"),
+        "recent_uses": DiscountQR.objects.filter(internal_actor__isnull=False)
+            .select_related("privilege", "internal_actor").order_by("-redeemed_at")[:20],
+    })
+    response["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@never_cache
+@csrf_protect
+@require_POST
+def internal_preview(request):
+    actor = _manager(request)
+    try:
+        payload = json.loads(request.body)
+        if not isinstance(payload, dict):
+            raise ValueError
+        qr, total, partner, confirmation = discount_redemption.preview_internal(
+            actor_id=actor.pk, token=payload.get("token"))
+    except (EconomyError, ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": _("Invalid or unavailable privilege QR for πετΑ.")}, status=400)
+    def count(value):
+        return str(value) if value is not None else _("Unlimited")
+    return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
+        "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · πετΑ: {count(partner)}",
+        "confirmation": confirmation})
+
+
+@never_cache
+@csrf_protect
+@sensitive_post_parameters("confirmation")
+@require_POST
+def internal_confirm(request):
+    actor = _manager(request)
+    try:
+        discount_redemption.redeem_internal(actor_id=actor.pk, confirmation=request.POST.get("confirmation"))
+        messages.success(request, _("Privilege use confirmed."))
+    except EconomyError:
+        messages.error(request, _("Invalid, expired or already used privilege QR."))
+    return redirect("community:discount_internal_desk")
