@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}πετΑ — {% translate "Discount privileges" %}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:620px">
+<a href="{% url 'community:market_manage' %}">← {% translate "Manage Market" %}</a>
+<h1 class="h4 mt-3">πετΑ — {% translate "Discount privileges" %}</h1>
+{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+{% if enabled %}
+<p>{% translate "Confirm only when the discount has actually been provided. No CB or euro payment is processed here." %}</p>
+<button type="button" class="btn btn-primary" onclick="openQrScanner()"><i class="fas fa-qrcode"></i> {% translate "Scan discount privilege QR" %}</button>
+<form id="internalDiscountForm" method="post" action="{{ confirm_url }}" hidden>{% csrf_token %}<input type="hidden" name="confirmation"></form>
+<script>
+window.QR_RESOLVE_URL = "{{ preview_url|escapejs }}";
+document.addEventListener("qrMarketResolved", function(event) {
+    var form = document.getElementById("internalDiscountForm");
+    if (!event.detail || !event.detail.confirmation || form.dataset.submitting) return;
+    form.dataset.submitting = "true";
+    form.elements.confirmation.value = event.detail.confirmation;
+    form.submit();
+});
+</script>
+{% include "partials/qr_scanner_modal.html" with qr_market_mode=True qr_discount_mode=True %}
+{% else %}<p>{% translate "The internal provider is not enabled in the current service mode." %}</p>{% endif %}
+<h2 class="h5 mt-4">{% translate "Recent confirmed uses" %}</h2>
+{% for use in recent_uses %}<div class="border-bottom py-2">{{ use.privilege.get_tier_display }} · {{ use.redeemed_at|date:"d/m/Y H:i" }} · {{ use.internal_actor.name }}</div>
+{% empty %}<p>{% translate "No confirmed uses yet." %}</p>{% endfor %}
+</div>
+{% endblock %}
