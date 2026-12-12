@@ -365,7 +365,7 @@
                 'Content-Type': 'application/json',
                 'X-CSRFToken': _getCsrf()
             },
-            body: JSON.stringify({ token: token })
+            body: JSON.stringify(Object.assign({ token: token }, QR_MARKET_MODE && typeof window.QR_EXTRA_PAYLOAD === "function" ? window.QR_EXTRA_PAYLOAD() : {}))
         })
         .then(function(r) { return r.json(); })
         .then(function(data) {
