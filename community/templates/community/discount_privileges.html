@@ -48,7 +48,7 @@
     {% for row in rows %}
     <article class="card card-body mb-2">
         <strong>{{ row.offer.title }}</strong>
-        {% if row.offer.sponsor %}<small>{{ row.offer.sponsor.name }}</small>{% endif %}
+        {% if row.offer.sponsor %}<small>{{ row.offer.sponsor.name }}</small>{% else %}<small>πετΑ</small>{% endif %}
         {% include "community/partials/discount_prices.html" with offer=row.offer %}
     </article>
     {% empty %}<p class="text-muted">{% translate "No current discount offers." %}</p>{% endfor %}
