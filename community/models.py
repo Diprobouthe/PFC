@@ -716,6 +716,8 @@ class DiscountQR(models.Model):
     redeemed_at = models.DateTimeField(null=True, blank=True)
     sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
                                 related_name="discount_uses")
+    internal_actor = models.ForeignKey("teams.Player", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="internal_discount_uses")
 
     class Meta:
         constraints = [
@@ -725,8 +727,9 @@ class DiscountQR(models.Model):
             models.CheckConstraint(condition=Q(expires_at__gt=models.F("issued_at")),
                 name="discount_qr_expiry"),
             models.CheckConstraint(condition=(
-                Q(redeemed_at__isnull=True, sponsor__isnull=True) |
-                Q(redeemed_at__isnull=False, sponsor__isnull=False, invalidated_at__isnull=True)),
+                Q(redeemed_at__isnull=True, sponsor__isnull=True, internal_actor__isnull=True) |
+                Q(redeemed_at__isnull=False, sponsor__isnull=False, internal_actor__isnull=True, invalidated_at__isnull=True) |
+                Q(redeemed_at__isnull=False, sponsor__isnull=True, internal_actor__isnull=False, invalidated_at__isnull=True)),
                 name="discount_qr_use_pair"),
         ]
         indexes = [models.Index(fields=["privilege", "sponsor", "redeemed_at"],
@@ -744,6 +747,7 @@ class DiscountRollout(models.Model):
     mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.DISABLED)
     player_ids = models.JSONField(default=list, blank=True)
     sponsor_ids = models.JSONField(default=list, blank=True)
+    internal_testing = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=0)
     changed_by = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.PROTECT)
     changed_at = models.DateTimeField(auto_now=True)
@@ -761,6 +765,7 @@ class DiscountRolloutEvent(models.Model):
     mode = models.CharField(max_length=8, choices=DiscountRollout.Mode.choices)
     player_ids = models.JSONField(default=list, blank=True)
     sponsor_ids = models.JSONField(default=list, blank=True)
+    internal_testing = models.BooleanField(default=False)
     actor = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
 
