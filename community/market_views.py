@@ -6,6 +6,7 @@ from decimal import Decimal
 from io import BytesIO
 
 from django import forms
+from django.utils.translation import gettext as _, gettext_lazy
 from django.contrib import messages
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -68,27 +69,27 @@ class OfferForm(StyledForm):
     revision = forms.CharField(required=False, widget=forms.HiddenInput)
     old_quantity = forms.IntegerField(required=False, widget=forms.HiddenInput)
     sponsor = forms.ModelChoiceField(queryset=Sponsor.objects.none(), required=False,
-                                     label="Sponsor (optional)")
-    title = forms.CharField(max_length=100)
-    category = forms.ChoiceField(choices=MarketOffer.Category.choices)
-    description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
-    cb_purchase_enabled = forms.ChoiceField(label="Available for direct CB purchase", choices=[("yes", "Yes"), ("no", "No")], required=False, initial="yes")
-    price = forms.DecimalField(label="Price (CB)", required=False, min_value=Decimal("0.001"),
+                                     label=gettext_lazy("Sponsor (optional)"))
+    title = forms.CharField(max_length=100, label=gettext_lazy("Title"))
+    category = forms.ChoiceField(choices=MarketOffer.Category.choices, label=gettext_lazy("Category"))
+    description = forms.CharField(label=gettext_lazy("Description"), max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
+    cb_purchase_enabled = forms.ChoiceField(label=gettext_lazy("Available for direct CB purchase"), choices=[("yes", gettext_lazy("Yes")), ("no", gettext_lazy("No"))], required=False, initial="yes")
+    price = forms.DecimalField(label=gettext_lazy("Price (CB)"), required=False, min_value=Decimal("0.001"),
                                max_digits=12, decimal_places=3)
-    euro_price = forms.DecimalField(label="Regular price (€; blank = no euro offer)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
-    bronze_price = forms.DecimalField(label="Bronze final price (€)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
-    silver_price = forms.DecimalField(label="Silver final price (€)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
-    gold_price = forms.DecimalField(label="Gold final price (€)", required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
-    sponsor_credit = forms.DecimalField(label="Sponsor credit per delivered unit (CB)",
+    euro_price = forms.DecimalField(label=gettext_lazy("Regular price (€; blank = no euro offer)"), required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    bronze_price = forms.DecimalField(label=gettext_lazy("Bronze final price (€)"), required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    silver_price = forms.DecimalField(label=gettext_lazy("Silver final price (€)"), required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    gold_price = forms.DecimalField(label=gettext_lazy("Gold final price (€)"), required=False, min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    sponsor_credit = forms.DecimalField(label=gettext_lazy("Sponsor credit per delivered unit (CB)"),
         required=False, min_value=Decimal("0"), max_digits=12, decimal_places=3,
-        help_text="Credited only on confirmed delivery, not purchase. Leave blank for zero. Changes apply to future purchases only.")
-    collective_enabled = forms.BooleanField(required=False, label="Allow collective purchase (2–6 players)")
-    quantity = forms.IntegerField(label="Available quantity", min_value=0, max_value=100000)
-    expiry = forms.DateField(required=False, label="Last available day",
+        help_text=gettext_lazy("Credited only on confirmed delivery, not purchase. Leave blank for zero. Changes apply to future purchases only."))
+    collective_enabled = forms.BooleanField(required=False, label=gettext_lazy("Allow collective purchase (2–6 players)"))
+    quantity = forms.IntegerField(label=gettext_lazy("Available quantity"), min_value=0, max_value=100000)
+    expiry = forms.DateField(required=False, label=gettext_lazy("Last available day"),
                             widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
-    image = forms.ImageField(required=False, label="Optional photo")
-    remove_image = forms.BooleanField(required=False)
-    is_active = forms.BooleanField(required=False, initial=True, label="Published")
+    image = forms.ImageField(required=False, label=gettext_lazy("Optional photo"))
+    remove_image = forms.BooleanField(required=False, label=gettext_lazy("Remove image"))
+    is_active = forms.BooleanField(required=False, initial=True, label=gettext_lazy("Published"))
 
     def __init__(self, *args, offer=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -99,7 +100,7 @@ class OfferForm(StyledForm):
         self.fields["sponsor"].queryset = qs
         if offer and (offer.orders.exists() or offer.tournamentprizeplan_set.exists()):
             self.fields["sponsor"].disabled = True
-            self.fields["sponsor"].help_text = "Sponsor is fixed after the first purchase or prize reservation."
+            self.fields["sponsor"].help_text = _("Sponsor is fixed after the first purchase or prize reservation.")
 
     def clean(self):
         data = super().clean()
@@ -108,7 +109,7 @@ class OfferForm(StyledForm):
         enabled = mode == "yes" if mode else (self.offer.cb_purchase_enabled if self.offer else True)
         data["cb_purchase_enabled"] = enabled
         if enabled and data.get("price") is None:
-            self.add_error("price", "A positive CB price is required for CB purchases.")
+            self.add_error("price", _("A positive CB price is required for CB purchases."))
         for field in ("euro_price", "bronze_price", "silver_price", "gold_price"):
             if field not in self.data and self.offer:
                 data[field] = getattr(self.offer, field)
@@ -119,14 +120,14 @@ class OfferForm(StyledForm):
             if value is None:
                 continue
             if regular is None or value >= regular:
-                self.add_error(field, "Discount price must be positive and below the regular euro price.")
+                self.add_error(field, _("Discount price must be positive and below the regular euro price."))
             elif previous is not None and value > previous:
-                self.add_error(field, "Higher tiers cannot cost more than lower tiers.")
+                self.add_error(field, _("Higher tiers cannot cost more than lower tiers."))
             previous = value
         if data.get("is_active") and not enabled and regular is None:
-            self.add_error("euro_price", "A published offer requires at least one purchase mode.")
+            self.add_error("euro_price", _("A published offer requires at least one purchase mode."))
         if data.get("sponsor_credit") and not data.get("sponsor"):
-            self.add_error("sponsor_credit", "Choose a Sponsor before setting a credit.")
+            self.add_error("sponsor_credit", _("Choose a Sponsor before setting a credit."))
         return data
 
     def clean_image(self):
@@ -134,21 +135,21 @@ class OfferForm(StyledForm):
         if not image:
             return None
         if image.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("Photo must be at most 5 MB.")
+            raise forms.ValidationError(_("Photo must be at most 5 MB."))
         try:
             image.seek(0)
             with Image.open(image) as original:
                 if original.format not in {"JPEG", "PNG", "WEBP"}:
-                    raise forms.ValidationError("Use a JPEG, PNG or WebP photo.")
+                    raise forms.ValidationError(_("Use a JPEG, PNG or WebP photo."))
                 if original.width * original.height > 20000000:
-                    raise forms.ValidationError("Photo is too large.")
+                    raise forms.ValidationError(_("Photo is too large."))
                 safe = ImageOps.exif_transpose(original).convert("RGB")
                 safe.thumbnail((1200, 1200))
                 output = BytesIO()
                 safe.save(output, format="JPEG", quality=85, optimize=True)
             return ContentFile(output.getvalue(), name="offer.jpg")
         except (OSError, ValueError, Image.DecompressionBombError) as exc:
-            raise forms.ValidationError("Invalid photo.") from exc
+            raise forms.ValidationError(_("Invalid photo.")) from exc
 
 
 class BuyForm(forms.Form):
@@ -158,10 +159,10 @@ class BuyForm(forms.Form):
 
 class BurnForm(StyledForm):
     burn_id = forms.UUIDField(widget=forms.HiddenInput)
-    amount = forms.DecimalField(label="CB to retire", min_value=Decimal("0.001"),
+    amount = forms.DecimalField(label=gettext_lazy("CB to retire"), min_value=Decimal("0.001"),
                                 max_digits=12, decimal_places=3)
-    reason = forms.CharField(max_length=200)
-    confirm = forms.BooleanField(label="I understand that these Chinese Boules will be permanently retired.")
+    reason = forms.CharField(max_length=200, label=gettext_lazy("Reason"))
+    confirm = forms.BooleanField(label=gettext_lazy("I understand that these Chinese Boules will be permanently retired."))
 
 
 def offer_rows(qs):
@@ -222,14 +223,14 @@ def buy(request, offer_id):
     player = _pilot_player(request)
     form = BuyForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Invalid purchase. Please review the offer again.")
+        messages.error(request, _("Invalid purchase. Please review the offer again."))
         return redirect("community:market")
     try:
         purchase(buyer_id=player.pk, offer_id=offer_id, **form.cleaned_data)
-        messages.success(request, "Purchase recorded. The community will arrange delivery.")
+        messages.success(request, _("Purchase recorded. The community will arrange delivery."))
         return redirect("community:market_orders")
     except EconomyError as exc:
-        messages.error(request, str(exc))
+        messages.error(request, _(str(exc)))
         return redirect("community:market")
 
 
@@ -288,9 +289,9 @@ def collection_confirm(request):
     actor = _delivery_actor(request)
     try:
         redeem_collection(actor_id=actor.pk, token=request.POST.get("token"))
-        messages.success(request, "Delivery confirmed by QR.")
+        messages.success(request, _("Delivery confirmed by QR."))
     except EconomyError as exc:
-        messages.error(request, str(exc))
+        messages.error(request, _(str(exc)))
     return redirect("community:market_manage" if is_manager(actor.pk)
                     else "community:market_collection_desk")
 
@@ -367,10 +368,10 @@ def offer_editor(request, offer_id=None):
                 elif data["remove_image"]:
                     offer.image = ""
                 offer.save()
-            messages.success(request, "Offer saved.")
+            messages.success(request, _("Offer saved."))
             return redirect("community:market_manage")
         except (EconomyError, ValueError) as exc:
-            form.add_error(None, str(exc))
+            form.add_error(None, _(str(exc)))
     return render(request, "community/market_offer_editor.html", {"offer": offer, "form": form})
 
 
@@ -386,9 +387,9 @@ def order_action(request, order_id):
                 raise EconomyError("Manual delivery reason required; use QR when possible")
             reason = "Manual: " + reason[:192]
         close_order(actor_id=player.pk, order_id=order_id, action=action, reason=reason)
-        messages.success(request, "Order updated.")
+        messages.success(request, _("Order updated."))
     except EconomyError as exc:
-        messages.error(request, str(exc))
+        messages.error(request, _(str(exc)))
     return redirect("community:market_manage")
 
 
@@ -398,13 +399,13 @@ def burn(request):
     player = _manager(request)
     form = BurnForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Enter a valid amount, reason and confirmation.")
+        messages.error(request, _("Enter a valid amount, reason and confirmation."))
     else:
         try:
             data = form.cleaned_data
             burn_credits(actor_id=player.pk, burn_id=data["burn_id"],
                          units=int(data["amount"] * UNITS_PER_CREDIT), reason=data["reason"])
-            messages.success(request, "Chinese Boules permanently retired.")
+            messages.success(request, _("Chinese Boules permanently retired."))
         except EconomyError as exc:
-            messages.error(request, str(exc))
+            messages.error(request, _(str(exc)))
     return redirect("community:market_manage")
