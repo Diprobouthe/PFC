@@ -8,9 +8,11 @@
 {% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
 {% if enabled %}
 <p>{% translate "Confirm only when the discount has actually been provided. No CB or euro payment is processed here." %}</p>
+{% if stock_offers %}<div style="margin:12px 0"><label for="discountProduct">{% translate "Product sold (optional)" %}</label><select id="discountProduct" style="width:100%;padding:10px"><option value="">{% translate "Privilege use without stock movement" %}</option>{% for offer in stock_offers %}<option value="{{ offer.pk }}">{{ offer.title }} ({{ offer.available_quantity }})</option>{% endfor %}</select><small>{% translate "Select a linked product to deduct one unit on confirmation." %}</small></div>{% endif %}
 <button type="button" class="btn btn-primary" onclick="openQrScanner()"><i class="fas fa-qrcode"></i> {% translate "Scan discount privilege QR" %}</button>
 <form id="internalDiscountForm" method="post" action="{{ confirm_url }}" hidden>{% csrf_token %}<input type="hidden" name="confirmation"></form>
 <script>
+window.QR_EXTRA_PAYLOAD = function() { var field = document.getElementById('discountProduct'); return {offer_id: field ? field.value : ''}; };
 window.QR_RESOLVE_URL = "{{ preview_url|escapejs }}";
 document.addEventListener("qrMarketResolved", function(event) {
     var form = document.getElementById("internalDiscountForm");
