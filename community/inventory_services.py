@@ -26,14 +26,14 @@ def _movement(item, delta, reason, reference="", *, actor_id=None, access_id=Non
 
 
 def _locked_item(item_id, sponsor_id):
-    item = InventoryItem.objects.select_for_update().filter(pk=item_id, sponsor_id=sponsor_id).first()
+    item = InventoryItem.objects.select_for_update().defer("image").filter(pk=item_id, sponsor_id=sponsor_id).first()
     if not item:
         raise EconomyError("Inventory item not found")
     return item
 
 
 def _lock_pair(item_id, sponsor_id):
-    offer = MarketOffer.objects.select_for_update().filter(inventory_item_id=item_id).first()
+    offer = MarketOffer.objects.select_for_update().filter(inventory_item_id=item_id, sponsor_id=sponsor_id).first()
     item = _locked_item(item_id, sponsor_id)
     current = MarketOffer.objects.filter(inventory_item_id=item.pk).values_list("pk", flat=True).first()
     if current != (offer.pk if offer else None):
@@ -72,7 +72,10 @@ def edit_item(*, sponsor_id, item_id, name, variant, image=None, remove_image=Fa
         item.image = image
     elif remove_image:
         item.image = None
-    item.save(update_fields=["name", "variant", "image"])
+    fields = ["name", "variant"]
+    if image or remove_image:
+        fields.append("image")
+    item.save(update_fields=fields)
     return item
 
 
