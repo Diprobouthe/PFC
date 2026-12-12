@@ -1,0 +1,52 @@
+{% load i18n %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% translate "My inventory" %} — {{ provider }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#202936;font:16px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}a{color:#2359aa}h1{font-size:1.55rem;margin:14px 0 2px}h2{font-size:1.05rem}
+.card{background:white;border:1px solid #dfe4ec;border-radius:14px;padding:14px;margin:12px 0}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}.qty{font-size:1.4rem;font-weight:700;min-width:28px;text-align:center}
+button,.btn{font:inherit;border:1px solid #bbc9df;background:white;color:#1b477f;border-radius:9px;padding:9px 13px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}.primary{background:#245eb0;color:white;border-color:#245eb0}
+input,select{font:inherit;width:100%;padding:10px;border:1px solid #c6cdd6;border-radius:8px}input[type=checkbox]{width:auto}
+form{margin:0}form p{margin:8px 0}label{display:block;font-size:.88rem;margin-bottom:4px}small,.muted{color:#657283}
+summary{cursor:pointer;color:#2359aa;font-weight:600}.photo{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.details{border-top:1px solid #e5e9ef;margin-top:12px;padding-top:9px}.adjust button{font-size:1.35rem;min-width:42px;padding:5px}
+.alert{padding:10px;background:#fff0d6;border-radius:8px}.history{font-size:.85rem;padding:8px 0;border-bottom:1px solid #e5e9ef}
+@media(max-width:390px){.row{gap:6px}.card{padding:10px}.photo{width:34px;height:34px}.adjust button{min-width:36px}}
+</style></head>
+<body><main>
+{% if link_id %}<a href="{% url 'community:partner' link_id %}">← {{ provider }}</a>{% else %}<a href="{% url 'community:market_manage' %}">← {% translate "Manage Market" %}</a>{% endif %}
+<h1>{% translate "My inventory" %}</h1><p class="muted">{{ provider }} · {% translate "Private available stock" %}</p>
+{% for message in messages %}<p role="status" class="alert">{{ message }}</p>{% endfor %}
+<form method="get" class="row"><input name="q" value="{{ query }}" placeholder="{% translate 'Search inventory' %}" aria-label="{% translate 'Search inventory' %}"><button>{% translate "Search" %}</button></form>
+{% if owner %}
+<details class="card" {% if editing or form.errors %}open{% endif %}><summary>{% if editing %}{% translate "Edit product" %}{% else %}+ {% translate "New product" %}{% endif %}</summary>
+<form method="post" enctype="multipart/form-data" action="{{ url }}">{% csrf_token %}
+{% if editing %}<input type="hidden" name="item" value="{{ editing.pk }}">{% endif %}{{ form.as_p }}
+<button class="primary" name="action" value="{% if editing %}edit{% else %}create{% endif %}">{% translate "Save product" %}</button>
+{% if editing %}<a href="{{ url }}">{% translate "Cancel" %}</a>{% endif %}
+</form></details>
+{% endif %}
+{% for row in rows %}
+<section class="card"><div class="row">
+{% if row.item.has_photo %}<img class="photo" src="{{ row.photo_url }}" alt="" loading="lazy">{% endif %}
+<div class="grow"><strong>{{ row.item.name }}</strong>{% if row.item.variant %}<br><small>{{ row.item.variant }}</small>{% endif %}
+{% if row.offer %}<br><small>{% translate "In Market" %}: {{ row.offer.available_quantity }}{% if not row.offer.is_active %} · {% translate "Unpublished" %}{% endif %}</small>{% endif %}</div>
+<form method="post" action="{{ url }}" class="adjust">{% csrf_token %}<input type="hidden" name="action" value="adjust"><input type="hidden" name="item" value="{{ row.item.pk }}"><input type="hidden" name="event_id" value="{{ row.minus_id }}"><button name="delta" value="-1" aria-label="{% translate 'Remove one' %}" {% if not row.item.quantity %}disabled{% endif %}>−</button></form>
+<span class="qty">{{ row.item.quantity }}</span>
+<form method="post" action="{{ url }}" class="adjust">{% csrf_token %}<input type="hidden" name="action" value="adjust"><input type="hidden" name="item" value="{{ row.item.pk }}"><input type="hidden" name="event_id" value="{{ row.plus_id }}"><button name="delta" value="1" aria-label="{% translate 'Add one' %}">+</button></form>
+</div>
+<details class="details"><summary>{% translate "Stock correction" %}{% if owner %} / {% translate "Product settings" %}{% endif %}</summary>
+<form method="post" action="{{ url }}" class="row" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="adjust"><input type="hidden" name="item" value="{{ row.item.pk }}"><input type="hidden" name="event_id" value="{{ row.set_id }}"><input type="hidden" name="expected" value="{{ row.item.quantity }}"><input type="number" name="quantity" min="0" max="2147483647" value="{{ row.item.quantity }}" required aria-label="{% translate 'Available quantity' %}"><button>{% translate "Save quantity" %}</button></form>
+{% if owner %}<p><a href="?edit={{ row.item.pk }}">{% translate "Edit product" %}</a></p>
+{% if not row.offer and offers %}<form method="post" action="{{ url }}">{% csrf_token %}<input type="hidden" name="action" value="link"><input type="hidden" name="item" value="{{ row.item.pk }}"><label>{% translate "Link existing Market offer" %}</label><select name="offer" required><option value="">—</option>{% for offer in offers %}<option value="{{ offer.pk }}">{{ offer.title }} ({{ offer.available_quantity }})</option>{% endfor %}</select><p><small>{% translate "Enter available stock excluding items already sold or reserved. The offer link is permanent." %}</small></p><button>{% translate "Link offer" %}</button></form>{% endif %}
+{% endif %}
+</details></section>
+{% empty %}<p class="card muted">{% translate "No inventory products found." %}</p>{% endfor %}
+<details class="card"><summary>{% translate "Recent stock movements" %}</summary>
+{% for move in history %}<div class="history">{{ move.item }} · {% if move.delta > 0 %}+{% endif %}{{ move.delta }} → {{ move.balance }}<br><small>{{ move.created_at|date:"d/m/Y H:i" }} · {% if move.reason == "manual" %}{% translate "Stock correction" %}{% elif move.reason == "initial" %}{% translate "Initial stock" %}{% elif move.reason == "purchase" %}{% translate "Market purchase" %}{% elif move.reason == "refund" %}{% translate "Market refund" %}{% elif move.reason == "collective" %}{% translate "Collective Purchase" %}{% elif move.reason == "discount" %}{% translate "Discount privilege" %}{% elif move.reason == "prize_reserve" %}{% translate "Tournament prize reservation" %}{% elif move.reason == "prize_release" %}{% translate "Tournament prize returned" %}{% endif %}</small></div>
+{% empty %}<p>{% translate "No stock movements yet." %}</p>{% endfor %}</details>
+</main></body></html>
