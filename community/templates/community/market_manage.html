@@ -5,6 +5,7 @@
 <div class="container py-3" style="max-width:900px">
     <a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
     <h1 class="h4 my-3">{% translate "Community Treasury" %}</h1>
+    <a class="btn btn-primary mb-3" href="{% url 'community:inventory' %}">{% translate "My inventory" %}</a>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_policies' %}">{% translate "Discount privilege settings" %}</a>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_rollout' %}">{% translate "Privilege service activation" %}</a>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_internal_desk' %}"><i class="fas fa-qrcode"></i> {% translate "πετΑ — Scan discount privilege QR" %}</a>
