@@ -7,6 +7,7 @@
     <h1 class="h4 my-3">{% translate "Community Treasury" %}</h1>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_policies' %}">{% translate "Discount privilege settings" %}</a>
     <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_rollout' %}">{% translate "Privilege service activation" %}</a>
+    <a class="btn btn-outline-primary mb-3" href="{% url 'community:discount_internal_desk' %}"><i class="fas fa-qrcode"></i> {% translate "πετΑ — Scan discount privilege QR" %}</a>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="row g-2 mb-3">
         <div class="col-6"><div class="card card-body"><small>{% translate "Outstanding CB" %}</small><strong class="fs-4">{{ totals.outstanding|floatformat:"-3" }} CB</strong></div></div>
