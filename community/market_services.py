@@ -5,6 +5,7 @@ All treasury writers serialize through the same issuer lock. Pending orders are
 refund liabilities, unavailable for funding tasks or burning.
 """
 from django.db import transaction
+from .inventory_services import move_offer_stock
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -92,9 +93,7 @@ def purchase(*, buyer_id, order_id, offer_id, revision):
     _post(event_key=f"market:{order.pk}:purchase", kind=LedgerTransaction.Kind.TRANSFER,
           reason="market_purchase", source_type="market_order", source_id=order.pk,
           changes=[(player_wallet(buyer_id), -units), (treasury_wallet(), units)])
-    offer.available_quantity -= 1
-    # Stock movement does not change commercial terms or invalidate other buyers.
-    offer.save(update_fields=["available_quantity"])
+    move_offer_stock(offer, -1, reason="purchase", reference=order.pk)
     return order
 
 
@@ -147,8 +146,7 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
                     [(prize_escrow(plan), -order.price_units),
                      (issuer if action == "deliver" else plan.payer, order.price_units)])
         if action == "refund":
-            offer.available_quantity += 1
-            offer.save(update_fields=["available_quantity"])
+            move_offer_stock(offer, 1, reason="refund", reference=order.pk)
     elif action == "refund":
         from .models import CollectivePurchase
         collective = CollectivePurchase.objects.filter(order_id=order.pk).first()
@@ -164,8 +162,7 @@ def close_order(*, actor_id=None, order_id, action, reason="", expected_buyer_id
         _post(event_key=f"market:{order.pk}:refund", kind=LedgerTransaction.Kind.REFUND,
               reason="market_refund", source_type="market_order", source_id=order.pk,
               changes=[(treasury_wallet(), -order.price_units), *recipients])
-        offer.available_quantity += 1
-        offer.save(update_fields=["available_quantity"])
+        move_offer_stock(offer, 1, reason="refund", reference=order.pk)
     order.status = target
     order.closed_by_id = actor_id
     order.closed_by_sponsor_id = partner.sponsor_id if partner else None
