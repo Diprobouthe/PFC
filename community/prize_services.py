@@ -6,6 +6,7 @@ Reserved prize stock and CB are never available to other purchases or tasks.
 """
 from collections import defaultdict
 from django.db import transaction
+from .inventory_services import move_offer_stock
 from django.utils import timezone
 from .models import LedgerTransaction, MarketOffer, MarketOrder, TournamentPrizePlan, Wallet
 from .services import (EconomyError, InsufficientFunds, _amount, _lock_issuer, _post,
@@ -79,8 +80,7 @@ def reserve_prize(*, tournament, actor_id, funding, pool_units, offer_id=None, o
     _post_prize(plan, "reserve", LedgerTransaction.Kind.RESERVE, "tournament_prize_reserve",
                 [(payer, -total), (prize_escrow(plan), total)])
     if offer:
-        offer.available_quantity -= 1
-        offer.save(update_fields=["available_quantity"])
+        move_offer_stock(offer, -1, reason="prize_reserve", reference=plan.pk)
     return plan
 
 
@@ -184,8 +184,7 @@ def settle_prize(tournament_id):
             description_snapshot=plan.description_snapshot, price_units=plan.sponsor_units,
             offer_revision=plan.offer_revision)
     elif offer:
-        offer.available_quantity += 1
-        offer.save(update_fields=["available_quantity"])
+        move_offer_stock(offer, 1, reason="prize_release", reference=plan.pk)
     plan.status = S.SETTLED
     plan.result = {"allocations": {str(pid): units for pid, units in payable.items()},
                    "returned_units": refund, "winner_id": winner,
@@ -219,8 +218,7 @@ def cancel_prize(*, tournament_id, actor_id):
     _post_prize(plan, "cancel", LedgerTransaction.Kind.REFUND, "tournament_prize_cancel",
                 [(prize_escrow(plan), -plan.total_units), (plan.payer, plan.total_units)])
     if offer:
-        offer.available_quantity += 1
-        offer.save(update_fields=["available_quantity"])
+        move_offer_stock(offer, 1, reason="prize_release", reference=plan.pk)
     plan.status = S.CANCELLED
     plan.closed_at = timezone.now()
     plan.save(update_fields=["status", "closed_at"])

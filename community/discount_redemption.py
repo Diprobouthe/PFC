@@ -12,6 +12,7 @@ from .models import DiscountPass, DiscountQR, Sponsor
 from .partner_access import require_partner_access
 from .services import EconomyError, require_enabled
 from .market_services import require_manager
+from .inventory_services import check_discount_product, move_offer_stock
 from .task_services import require_pilot
 
 PREFIX = "PFC-DISCOUNT:"
@@ -82,7 +83,7 @@ def _check(qr, privilege, sponsor, now):
     return total, partner
 
 
-def preview(*, access_id, version, token):
+def preview(*, access_id, version, token, offer_id=None):
     rollout = require_gate()
     access = require_partner_access(access_id, version)
     discount_rollout.require_access(rollout, sponsor_id=access.sponsor_id)
@@ -92,7 +93,9 @@ def preview(*, access_id, version, token):
     discount_rollout.require_access(rollout, player_id=qr.privilege.player_id, sponsor_id=access.sponsor_id)
     total, partner = _check(qr, qr.privilege, access.sponsor, timezone.now())
     # Confirmation is scoped to the authorized partner and its current credential version.
-    confirmation = signing.dumps({"qr": str(qr.pk), "access": access.pk, "version": version},
+    offer = check_discount_product(offer_id, access.sponsor_id, qr.privilege.tier)
+    confirmation = signing.dumps({"qr": str(qr.pk), "access": access.pk, "version": version,
+                                 "offer": str(offer.pk) if offer else None},
                                  salt=CONFIRM_SALT)
     return qr, total, partner, confirmation
 
@@ -121,6 +124,9 @@ def redeem(*, access_id, version, confirmation):
     sponsor = Sponsor.objects.select_for_update().get(pk=access.sponsor_id)
     now = timezone.now()
     _check(qr, privilege, sponsor, now)
+    offer = check_discount_product(data.get("offer"), sponsor.pk, privilege.tier, lock=True)
+    if offer:
+        move_offer_stock(offer, -1, reason="discount", reference=qr.pk)
     qr.sponsor = sponsor
     qr.redeemed_at = now
     qr.save(update_fields=["sponsor", "redeemed_at"])
@@ -133,7 +139,7 @@ def _require_internal_manager(actor_id):
     require_manager(actor_id)
 
 
-def preview_internal(*, actor_id, token):
+def preview_internal(*, actor_id, token, offer_id=None):
     _require_internal_manager(actor_id)
     rollout = require_gate()
     qr = DiscountQR.objects.select_related("privilege__player").filter(pk=decode(token)).first()
@@ -141,7 +147,9 @@ def preview_internal(*, actor_id, token):
         raise EconomyError("Invalid privilege QR")
     discount_rollout.require_access(rollout, player_id=qr.privilege.player_id, internal=True)
     total, partner = _check(qr, qr.privilege, None, timezone.now())
-    confirmation = signing.dumps({"qr": str(qr.pk), "actor": actor_id, "revision": rollout.revision},
+    offer = check_discount_product(offer_id, None, qr.privilege.tier)
+    confirmation = signing.dumps({"qr": str(qr.pk), "actor": actor_id, "revision": rollout.revision,
+                                 "offer": str(offer.pk) if offer else None},
                                  salt=INTERNAL_CONFIRM_SALT)
     return qr, total, partner, confirmation
 
@@ -168,6 +176,9 @@ def redeem_internal(*, actor_id, confirmation):
     qr = DiscountQR.objects.filter(pk=qr_id, privilege=privilege).first()
     now = timezone.now()
     _check(qr, privilege, None, now)
+    offer = check_discount_product(data.get("offer"), None, privilege.tier, lock=True)
+    if offer:
+        move_offer_stock(offer, -1, reason="discount", reference=qr.pk)
     qr.internal_actor_id = actor_id
     qr.redeemed_at = now
     qr.save(update_fields=["internal_actor", "redeemed_at"])

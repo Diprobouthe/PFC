@@ -247,6 +247,39 @@ def offer_image_path(instance, filename):
     return f"community/offers/{instance.pk}/{uuid.uuid4().hex}.jpg"
 
 
+class InventoryItem(models.Model):
+    """Private available (uncommitted) stock; NULL sponsor means internal πετΑ."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="inventory_items")
+    name = models.CharField(max_length=100)
+    variant = models.CharField(max_length=100, blank=True)
+    quantity = models.PositiveIntegerField(default=0)
+    image = models.BinaryField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "variant", "pk"]
+
+    def __str__(self):
+        return f"{self.name} — {self.variant}" if self.variant else self.name
+
+
+class InventoryMovement(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    item = models.ForeignKey(InventoryItem, on_delete=models.PROTECT, related_name="movements")
+    delta = models.IntegerField()
+    balance = models.PositiveIntegerField()
+    reason = models.CharField(max_length=32)
+    reference = models.CharField(max_length=100, blank=True)
+    actor = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.PROTECT)
+    sponsor_access = models.ForeignKey(SponsorAccess, null=True, blank=True, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+
 class MarketOffer(models.Model):
     class Category(models.TextChoices):
         PRODUCT = "product", _("Item")
@@ -268,6 +301,8 @@ class MarketOffer(models.Model):
     sponsor_credit_units = models.PositiveBigIntegerField(default=0)
     collective_enabled = models.BooleanField(default=False)
     available_quantity = models.PositiveIntegerField()
+    inventory_item = models.OneToOneField(InventoryItem, null=True, blank=True, on_delete=models.PROTECT,
+                                          related_name="market_offer")
     image = models.ImageField(upload_to=offer_image_path, blank=True)
     is_active = models.BooleanField(default=True)
     expires_at = models.DateTimeField(null=True, blank=True)

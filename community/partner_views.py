@@ -23,6 +23,7 @@ from .market_redemption import preview_partner_collection, redeem_partner_collec
 from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
+from .inventory_services import discount_product_offers
 from . import discount_redemption
 from .discount_services import issuance_enabled
 from django.views.decorators.http import require_GET
@@ -198,6 +199,7 @@ def discount_desk(request, link_id):
         raise Http404
     response = render(request, "community/partner_discount_desk.html", {
         "sponsor": access.sponsor, "link_id": link_id,
+        "stock_offers": discount_product_offers(access.sponsor_id),
         "preview_url": reverse("community:partner_discount_preview", args=[link_id]),
         "confirm_url": reverse("community:partner_discount_confirm", args=[link_id]),
         "recent_uses": access.sponsor.discount_uses.filter(redeemed_at__isnull=False)
@@ -220,13 +222,15 @@ def discount_preview(request, link_id):
         if not isinstance(payload, dict):
             raise ValueError
         qr, total, partner, confirmation = discount_redemption.preview(
-            access_id=access.pk, version=access.version, token=payload.get("token"))
+            access_id=access.pk, version=access.version, token=payload.get("token"), offer_id=payload.get("offer_id"))
     except (EconomyError, ValueError, UnicodeDecodeError):
         return JsonResponse({"ok": False, "error": _("Invalid or unavailable privilege QR for this partner.")}, status=400)
     def count(value):
         return str(value) if value is not None else _("Unlimited")
+    product = discount_product_offers(access.sponsor_id).filter(pk=payload["offer_id"]).first() if payload.get("offer_id") else None
+    product_label = f" · {product.title}" if product else ""
     return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
-        "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · {_('Here')}: {count(partner)}",
+        "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · {_('Here')}: {count(partner)}{product_label}",
         "confirmation": confirmation})
 
 
