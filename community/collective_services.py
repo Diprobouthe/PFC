@@ -9,6 +9,7 @@ import uuid
 
 from django.conf import settings
 from django.db import transaction
+from .inventory_services import move_offer_stock
 from django.utils import timezone
 from invites.models import Invitation, TeamBuildSession
 from teams.models import Player
@@ -167,8 +168,7 @@ def contribute(*, purchase_id, actor_id, units):
         _post(event_key=f"collective:{purchase.pk}:checkout", kind=K.SETTLE,
               reason="collective_checkout", source_type="collective_purchase", source_id=purchase.pk,
               changes=[(_escrow(purchase), -purchase.price_units), (treasury_wallet(), purchase.price_units)])
-        offer.available_quantity -= 1
-        offer.save(update_fields=["available_quantity"])
+        move_offer_stock(offer, -1, reason="collective", reference=order.pk)
         purchase.order = order
         purchase.status = S.PURCHASED
         purchase.save(update_fields=["order", "status"])
