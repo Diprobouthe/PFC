@@ -20,20 +20,20 @@ from .models import DiscountPolicy, DiscountPass, DiscountQR
 from . import discount_redemption, discount_rollout
 from .models import DiscountRolloutEvent, Sponsor
 from teams.models import Player
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy
 from .services import UNITS_PER_CREDIT, EconomyError
 
 
 class PolicyForm(StyledForm):
     tier = forms.ChoiceField(choices=DiscountPolicy.Tier.choices, widget=forms.HiddenInput)
-    cost = forms.DecimalField(label="Activation cost (CB)", min_value=Decimal("0.001"),
+    cost = forms.DecimalField(label=gettext_lazy("Activation cost (CB)"), min_value=Decimal("0.001"),
                               max_digits=12, decimal_places=3)
-    duration_days = forms.IntegerField(label="Validity (days)", min_value=1, max_value=36500)
-    max_uses = forms.IntegerField(label="Total uses (blank = unlimited)", required=False,
+    duration_days = forms.IntegerField(label=gettext_lazy("Validity (days)"), min_value=1, max_value=36500)
+    max_uses = forms.IntegerField(label=gettext_lazy("Total uses (blank = unlimited)"), required=False,
                                  min_value=1, max_value=2147483647)
-    max_uses_per_partner = forms.IntegerField(label="Uses per partner (blank = unlimited)", required=False,
+    max_uses_per_partner = forms.IntegerField(label=gettext_lazy("Uses per partner (blank = unlimited)"), required=False,
                                              min_value=1, max_value=2147483647)
-    enabled = forms.BooleanField(label="Enabled for future issuance", required=False)
+    enabled = forms.BooleanField(label=gettext_lazy("Enabled for future issuance"), required=False)
 
 
 @never_cache
@@ -48,10 +48,10 @@ def policies(request):
             publish_policy(actor_id=actor.pk, tier=data["tier"], cost_units=int(data["cost"] * UNITS_PER_CREDIT),
                 duration_days=data["duration_days"], max_uses=data["max_uses"],
                 max_uses_per_partner=data["max_uses_per_partner"], enabled=data["enabled"])
-            messages.success(request, "New policy revision saved. Previous revisions were not changed.")
+            messages.success(request, _("New policy revision saved. Previous revisions were not changed."))
             return redirect("community:discount_policies")
         except EconomyError as exc:
-            bound.add_error(None, str(exc))
+            bound.add_error(None, _(str(exc)))
     rows = []
     for tier, label in DiscountPolicy.Tier.choices:
         current = DiscountPolicy.objects.filter(tier=tier).first()
@@ -103,14 +103,14 @@ def activate(request):
     player = _pilot_player(request)
     form = IssueForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Review the privilege terms and confirm activation.")
+        messages.error(request, _("Review the privilege terms and confirm activation."))
     else:
         try:
             issue_pass(player_id=player.pk, pass_id=form.cleaned_data["pass_id"],
                        policy_id=form.cleaned_data["policy_id"])
-            messages.success(request, "Privilege activated.")
+            messages.success(request, _("Privilege activated."))
         except EconomyError as exc:
-            messages.error(request, str(exc))
+            messages.error(request, _(str(exc)))
     return redirect("community:discount_privileges")
 
 
@@ -122,7 +122,7 @@ def generate_qr(request, pass_id):
     try:
         qr = discount_redemption.issue_qr(player_id=player.pk, pass_id=pass_id)
     except EconomyError as exc:
-        messages.error(request, str(exc))
+        messages.error(request, _(str(exc)))
         return redirect("community:discount_privileges")
     from pfc_core.qr_utils import render_qr_data_uri
     response = render(request, "community/discount_qr.html", {
@@ -135,14 +135,14 @@ def generate_qr(request, pass_id):
 
 
 class RolloutForm(StyledForm):
-    mode = forms.ChoiceField(choices=discount_rollout.Mode.choices, label=_("Service mode"))
+    mode = forms.ChoiceField(choices=discount_rollout.Mode.choices, label=gettext_lazy("Service mode"))
     players = forms.ModelMultipleChoiceField(queryset=Player.objects.none(),
-        required=False, label=_("Testing players"), widget=forms.SelectMultiple(attrs={"size": 8}))
+        required=False, label=gettext_lazy("Testing players"), widget=forms.SelectMultiple(attrs={"size": 8}))
     sponsors = forms.ModelMultipleChoiceField(queryset=Sponsor.objects.none(),
-        required=False, label=_("Testing partners"), widget=forms.SelectMultiple(attrs={"size": 6}))
-    internal_testing = forms.BooleanField(required=False, label=_("Include πετΑ as a testing provider"))
+        required=False, label=gettext_lazy("Testing partners"), widget=forms.SelectMultiple(attrs={"size": 6}))
+    internal_testing = forms.BooleanField(required=False, label=gettext_lazy("Include πετΑ as a testing provider"))
     revision = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
-    confirm = forms.BooleanField(required=True, label=_("I confirm this mode change and understand that existing privileges keep their original expiry."))
+    confirm = forms.BooleanField(required=True, label=gettext_lazy("I confirm this mode change and understand that existing privileges keep their original expiry."))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -168,7 +168,7 @@ def rollout_settings(request):
             messages.success(request, _("Privilege service settings saved."))
             return redirect("community:discount_rollout")
         except EconomyError as exc:
-            form.add_error(None, str(exc))
+            form.add_error(None, _(str(exc)))
     return render(request, "community/discount_rollout.html", {
         "form": form, "rollout": current,
         "active_count": DiscountPass.objects.filter(expires_at__gt=timezone.now()).count(),
