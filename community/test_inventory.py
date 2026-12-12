@@ -245,6 +245,12 @@ class InventoryPrizeTests(MarketFixture, TestCase):
         self.item.refresh_from_db()
         self.offer.refresh_from_db()
         self.assertEqual((self.item.quantity, self.offer.available_quantity), (6, 1))
+        # Cancellation must preserve the existing sporting archive guard.
+        with self.assertRaises(EconomyError):
+            cancel_prize(tournament_id=self.t.pk, actor_id=self.b.pk)
+        from tournaments.models import Tournament
+        Tournament.objects.filter(pk=self.t.pk).update(is_active=False, is_archived=True)
+        cancel_prize(tournament_id=self.t.pk, actor_id=self.b.pk)
         cancel_prize(tournament_id=self.t.pk, actor_id=self.b.pk)
         self.item.refresh_from_db()
         self.offer.refresh_from_db()
