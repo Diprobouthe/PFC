@@ -2,6 +2,9 @@
 msgid ""
 msgstr "Project-Id-Version: PFC Community Market\nLanguage: el\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "A linked inventory offer must remain a product"
+msgstr "Η συνδεδεμένη προσφορά πρέπει να παραμείνει προϊόν"
+
 msgid "A positive CB price is required for CB purchases."
 msgstr "Για αγορά με CB απαιτείται θετική τιμή σε CB."
 
@@ -28,6 +31,9 @@ msgstr "Ενεργό προνόμιο"
 
 msgid "Add Offer"
 msgstr "Προσθήκη προσφοράς"
+
+msgid "Add one"
+msgstr "Προσθήκη ενός τεμαχίου"
 
 msgid "All"
 msgstr "Όλα"
@@ -377,6 +383,9 @@ msgstr "Ανενεργή: καμία ενεργοποίηση ή χρήση QR. 
 msgid "Discount price must be positive and below the regular euro price."
 msgstr "Η εκπτωτική τιμή πρέπει να είναι θετική και χαμηλότερη από την κανονική τιμή σε ευρώ."
 
+msgid "Discount privilege"
+msgstr "Εκπτωτικό προνόμιο"
+
 msgid "Discount privilege QR"
 msgstr "QR εκπτωτικού προνομίου"
 
@@ -401,6 +410,9 @@ msgstr "Αποκτήθηκαν από επιβεβαιωμένες παραδό�
 msgid "Edit Offer"
 msgstr "Επεξεργασία προσφοράς"
 
+msgid "Edit product"
+msgstr "Επεξεργασία προϊόντος"
+
 msgid "Enabled for future issuance"
 msgstr "Ενεργό για μελλοντικές εκδόσεις"
 
@@ -409,6 +421,9 @@ msgstr "Καταχώρισε έγκυρο ποσό συνεισφοράς σε C
 
 msgid "Enter a valid amount, reason and confirmation."
 msgstr "Καταχώρισε έγκυρο ποσό, αιτιολογία και επιβεβαίωση."
+
+msgid "Enter available stock excluding items already sold or reserved. The offer link is permanent."
+msgstr "Καταχώρισε το διαθέσιμο απόθεμα χωρίς τα ήδη πωλημένα ή δεσμευμένα τεμάχια. Η σύνδεση με την προσφορά είναι μόνιμη."
 
 msgid "Escrow"
 msgstr "Δέσμευση"
@@ -464,6 +479,9 @@ msgstr "Τελική τιμή Gold (€)"
 msgid "Grant Chinese Boules"
 msgstr "Χορήγηση κινέζικων μπουλών"
 
+msgid "Here"
+msgstr "Εδώ"
+
 msgid "Higher tiers cannot cost more than lower tiers."
 msgstr "Οι ανώτερες βαθμίδες δεν μπορούν να έχουν υψηλότερη τιμή από τις κατώτερες."
 
@@ -481,6 +499,9 @@ msgstr "Κατανοώ ότι οι CB αφαιρούνται οριστικά κ
 
 msgid "I understand that these Chinese Boules will be permanently retired."
 msgstr "Κατανοώ ότι αυτές οι κινέζικες μπούλες θα αποσυρθούν οριστικά."
+
+msgid "In Market"
+msgstr "Στο Market"
 
 msgid "In progress"
 msgstr "Σε εξέλιξη"
@@ -502,6 +523,9 @@ msgstr "Λανθασμένο PIN ιδιοκτήτη ή προσωρινό κλε
 
 msgid "Incorrect PIN or temporarily locked. Try again later."
 msgstr "Λανθασμένο PIN ή προσωρινό κλείδωμα. Δοκίμασε αργότερα."
+
+msgid "Initial stock"
+msgstr "Αρχικό απόθεμα"
 
 msgid "Initiator"
 msgstr "Δημιουργός"
@@ -553,6 +577,12 @@ msgstr "Μη έγκυρα στοιχεία ενέργειας"
 
 msgid "Invalid internal provider selection"
 msgstr "Μη έγκυρη επιλογή εσωτερικού παρόχου"
+
+msgid "Invalid inventory product"
+msgstr "Μη έγκυρο προϊόν αποθήκης"
+
+msgid "Invalid inventory quantity"
+msgstr "Μη έγκυρη ποσότητα αποθέματος"
 
 msgid "Invalid invitation selection."
 msgstr "Μη έγκυρη επιλογή πρόσκλησης."
@@ -638,6 +668,27 @@ msgstr "Μη έγκυρο, ληγμένο ή ήδη χρησιμοποιημέν
 msgid "Invalid, expired or already used privilege QR."
 msgstr "Μη έγκυρο, ληγμένο ή ήδη χρησιμοποιημένο QR προνομίου."
 
+msgid "Inventory changed. Reload and retry."
+msgstr "Το απόθεμα άλλαξε. Ανανέωσε τη σελίδα και δοκίμασε ξανά."
+
+msgid "Inventory item not found"
+msgstr "Το προϊόν της αποθήκης δεν βρέθηκε"
+
+msgid "Inventory item or offer is already linked"
+msgstr "Το προϊόν ή η προσφορά έχει ήδη συνδεθεί"
+
+msgid "Inventory name is required"
+msgstr "Απαιτείται έγκυρη ονομασία προϊόντος"
+
+msgid "Inventory product is unavailable for this privilege"
+msgstr "Το προϊόν αποθήκης δεν είναι διαθέσιμο για αυτό το προνόμιο"
+
+msgid "Inventory provider mismatch"
+msgstr "Το προϊόν ανήκει σε διαφορετικό πάροχο"
+
+msgid "Inventory reference already used"
+msgstr "Ο κωδικός ενέργειας αποθήκης έχει ήδη χρησιμοποιηθεί"
+
 msgid "Invitation is no longer available"
 msgstr "Η πρόσκληση δεν είναι πλέον διαθέσιμη"
 
@@ -670,6 +721,12 @@ msgstr "Τελευταίες 30 συναλλαγές"
 
 msgid "Latest 50 entries; personal wallet data is not displayed."
 msgstr "Τελευταίες 50 κινήσεις. Δεν εμφανίζονται στοιχεία προσωπικών πορτοφολιών."
+
+msgid "Link existing Market offer"
+msgstr "Σύνδεση με υπάρχουσα προσφορά στο Market"
+
+msgid "Link offer"
+msgstr "Σύνδεση προσφοράς"
 
 msgid "Live"
 msgstr "Ενεργή"
@@ -710,6 +767,9 @@ msgstr "Απαιτείται εξουσιοδότηση παράδοσης"
 msgid "Market purchase"
 msgstr "Αγορά από το Market"
 
+msgid "Market quantity exceeds available inventory"
+msgstr "Η ποσότητα στο Market υπερβαίνει το διαθέσιμο απόθεμα"
+
 msgid "Market refund"
 msgstr "Επιστροφή από το Market"
 
@@ -737,6 +797,9 @@ msgstr "Το πορτοφόλι μου"
 msgid "My funded tournaments"
 msgstr "Τα τουρνουά που χρηματοδοτώ"
 
+msgid "My inventory"
+msgstr "Η αποθήκη μου"
+
 msgid "My privilege history"
 msgstr "Ιστορικό προνομίων μου"
 
@@ -745,6 +808,9 @@ msgstr "Τα προνόμιά μου"
 
 msgid "New policy revision saved. Previous revisions were not changed."
 msgstr "Αποθηκεύτηκε νέα έκδοση πολιτικής. Οι προηγούμενες εκδόσεις δεν άλλαξαν."
+
+msgid "New product"
+msgstr "Νέο προϊόν"
 
 msgid "No"
 msgstr "Όχι"
@@ -785,6 +851,9 @@ msgstr "Δεν υπάρχει ισχύουσα πολιτική επιβράβε
 msgid "No eligible players found."
 msgstr "Δεν βρέθηκαν επιλέξιμοι παίκτες."
 
+msgid "No inventory products found."
+msgstr "Δεν βρέθηκαν προϊόντα στην αποθήκη."
+
 msgid "No offers are currently available."
 msgstr "Δεν υπάρχουν διαθέσιμες προσφορές αυτή τη στιγμή."
 
@@ -805,6 +874,9 @@ msgstr "Δεν απομένουν χρήσεις"
 
 msgid "No remaining uses at this partner"
 msgstr "Δεν απομένουν χρήσεις στον συγκεκριμένο πάροχο"
+
+msgid "No stock movements yet."
+msgstr "Δεν υπάρχουν ακόμη κινήσεις αποθήκης."
 
 msgid "No transactions yet."
 msgstr "Δεν υπάρχουν ακόμη συναλλαγές."
@@ -977,6 +1049,9 @@ msgstr "Τιμή (CB)"
 msgid "Price too small for this many contributors"
 msgstr "Η τιμή είναι πολύ μικρή για τόσους συμμετέχοντες"
 
+msgid "Private available stock"
+msgstr "Ιδιωτικό διαθέσιμο απόθεμα"
+
 msgid "Privilege activated."
 msgstr "Το προνόμιο ενεργοποιήθηκε."
 
@@ -998,11 +1073,23 @@ msgstr "Οι όροι του προνομίου άλλαξαν. Έλεγξε τ�
 msgid "Privilege use confirmed."
 msgstr "Επιβεβαιώθηκε η χρήση προνομίου."
 
+msgid "Privilege use without stock movement"
+msgstr "Χρήση προνομίου χωρίς μεταβολή αποθέματος"
+
 msgid "Prize budget returned"
 msgstr "Επιστροφή προϋπολογισμού επάθλων"
 
 msgid "Prize · No charge"
 msgstr "Έπαθλο · Χωρίς χρέωση"
+
+msgid "Product name"
+msgstr "Ονομασία προϊόντος"
+
+msgid "Product settings"
+msgstr "Ρυθμίσεις προϊόντος"
+
+msgid "Product sold (optional)"
+msgstr "Προϊόν που πωλήθηκε (προαιρετικό)"
 
 msgid "Published"
 msgstr "Δημοσιευμένη"
@@ -1049,6 +1136,9 @@ msgstr "Πρόσφατες αλλαγές λειτουργίας"
 msgid "Recent player sponsorships"
 msgstr "Πρόσφατες χορηγίες παικτών"
 
+msgid "Recent stock movements"
+msgstr "Πρόσφατες κινήσεις αποθήκης"
+
 msgid "Recent wallet transactions"
 msgstr "Πρόσφατες συναλλαγές πορτοφολιού"
 
@@ -1088,6 +1178,9 @@ msgstr "Υπόλοιπο χρήσεων"
 msgid "Remove image"
 msgstr "Αφαίρεση φωτογραφίας"
 
+msgid "Remove one"
+msgstr "Αφαίρεση ενός τεμαχίου"
+
 msgid "Reported absent"
 msgstr "Δηλώθηκε απών"
 
@@ -1106,17 +1199,29 @@ msgstr "Οριστική απόσυρση CB"
 msgid "Reversal"
 msgstr "Αντιστροφή"
 
+msgid "Review inventory product details"
+msgstr "Έλεγξε τα στοιχεία του προϊόντος"
+
 msgid "Review the privilege terms and confirm activation."
 msgstr "Έλεγξε τους όρους του προνομίου και επιβεβαίωσε την ενεργοποίηση."
 
 msgid "Reward (CB)"
 msgstr "Επιβράβευση (CB)"
 
+msgid "Save Market quantity"
+msgstr "Αποθήκευση ποσότητας στο Market"
+
 msgid "Save Offer"
 msgstr "Αποθήκευση προσφοράς"
 
 msgid "Save new policy revision"
 msgstr "Αποθήκευση νέας έκδοσης πολιτικής"
+
+msgid "Save product"
+msgstr "Αποθήκευση προϊόντος"
+
+msgid "Save quantity"
+msgstr "Αποθήκευση ποσότητας"
 
 msgid "Save service mode"
 msgstr "Αποθήκευση λειτουργίας υπηρεσίας"
@@ -1133,6 +1238,9 @@ msgstr "Σάρωση QR εκπτωτικού προνομίου"
 msgid "Scan the player"
 msgstr "Σάρωση QR παίκτη"
 
+msgid "Scan the player's temporary privilege QR. Confirm only when the discount has actually been provided. Euro payment is outside PFC."
+msgstr "Σάρωσε το προσωρινό QR προνομίου του παίκτη. Επιβεβαίωσε μόνο όταν έχει πράγματι δοθεί η έκπτωση. Η πληρωμή σε ευρώ γίνεται εκτός PFC."
+
 msgid "Search"
 msgstr "Αναζήτηση"
 
@@ -1142,8 +1250,14 @@ msgstr "Αναζήτηση με όνομα"
 msgid "Search eligible players by name"
 msgstr "Αναζήτηση επιλέξιμων παικτών με όνομα"
 
+msgid "Search inventory"
+msgstr "Αναζήτηση στην αποθήκη"
+
 msgid "Search players"
 msgstr "Αναζήτηση παικτών"
+
+msgid "Select a linked product to deduct one unit on confirmation."
+msgstr "Επίλεξε συνδεδεμένο προϊόν για αυτόματη αφαίρεση ενός τεμαχίου κατά την επιβεβαίωση."
 
 msgid "Select at least one test player and one authorized partner"
 msgstr "Επίλεξε τουλάχιστον έναν παίκτη δοκιμής και έναν εξουσιοδοτημένο πάροχο"
@@ -1199,6 +1313,9 @@ msgstr "Συνδέσου ξανά."
 msgid "Silver final price (€)"
 msgstr "Τελική τιμή Silver (€)"
 
+msgid "Size / variant"
+msgstr "Μέγεθος / παραλλαγή"
+
 msgid "Sponsor"
 msgstr "Χορηγός"
 
@@ -1231,6 +1348,9 @@ msgstr "Πορτοφόλια χορηγών"
 
 msgid "Sponsorship in CB"
 msgstr "Χορηγία σε CB"
+
+msgid "Stock correction"
+msgstr "Διόρθωση αποθέματος"
 
 msgid "Stock is confirmed only at final checkout. Unfinished purchases expire and return all contributions."
 msgstr "Η διαθεσιμότητα επιβεβαιώνεται μόνο κατά την ολοκλήρωση της αγοράς. Οι μη ολοκληρωμένες αγορές λήγουν και επιστρέφονται όλες οι συνεισφορές."
@@ -1333,6 +1453,12 @@ msgstr "Έπαθλο τουρνουά"
 
 msgid "Tournament prize budget"
 msgstr "Προϋπολογισμός επάθλων τουρνουά"
+
+msgid "Tournament prize reservation"
+msgstr "Δέσμευση επάθλου τουρνουά"
+
+msgid "Tournament prize returned"
+msgstr "Επιστροφή επάθλου τουρνουά"
 
 msgid "Tournament prize — no charge"
 msgstr "Έπαθλο τουρνουά — χωρίς χρέωση"
