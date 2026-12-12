@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from .discount_services import current_policies, redeemable_discount_offers, issuance_enabled, issue_pass, publish_policy
 from .models import DiscountPolicy, DiscountPass, DiscountQR
+from .inventory_services import discount_product_offers
 from . import discount_redemption, discount_rollout
 from .models import DiscountRolloutEvent, Sponsor
 from teams.models import Player
@@ -183,6 +184,7 @@ def internal_desk(request):
     rollout = discount_rollout.state()
     response = render(request, "community/internal_discount_desk.html", {
         "enabled": discount_rollout.allowed(rollout, internal=True),
+        "stock_offers": discount_product_offers(None),
         "preview_url": reverse("community:discount_internal_preview"),
         "confirm_url": reverse("community:discount_internal_confirm"),
         "recent_uses": DiscountQR.objects.filter(internal_actor__isnull=False)
@@ -202,13 +204,15 @@ def internal_preview(request):
         if not isinstance(payload, dict):
             raise ValueError
         qr, total, partner, confirmation = discount_redemption.preview_internal(
-            actor_id=actor.pk, token=payload.get("token"))
+            actor_id=actor.pk, token=payload.get("token"), offer_id=payload.get("offer_id"))
     except (EconomyError, ValueError, UnicodeDecodeError):
         return JsonResponse({"ok": False, "error": _("Invalid or unavailable privilege QR for πετΑ.")}, status=400)
     def count(value):
         return str(value) if value is not None else _("Unlimited")
+    product = discount_product_offers(None).filter(pk=payload["offer_id"]).first() if payload.get("offer_id") else None
+    product_label = f" · {product.title}" if product else ""
     return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
-        "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · πετΑ: {count(partner)}",
+        "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · πετΑ: {count(partner)}{product_label}",
         "confirmation": confirmation})
 
 
