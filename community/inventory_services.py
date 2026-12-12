@@ -53,7 +53,7 @@ def create_item(*, sponsor_id, name, variant, quantity, image=None, actor_id=Non
     item_id = event_id or uuid.uuid4()
     item, created = InventoryItem.objects.get_or_create(pk=item_id, defaults={
         "sponsor_id": sponsor_id, "name": name.strip(), "variant": variant.strip(),
-        "quantity": quantity, "image": image or ""})
+        "quantity": quantity, "image": image or None})
     if not created:
         if item.sponsor_id != sponsor_id or item.name != name.strip() or item.variant != variant.strip():
             raise EconomyError("Inventory reference already used")
@@ -71,7 +71,7 @@ def edit_item(*, sponsor_id, item_id, name, variant, image=None, remove_image=Fa
     if image:
         item.image = image
     elif remove_image:
-        item.image = ""
+        item.image = None
     item.save(update_fields=["name", "variant", "image"])
     return item
 
