@@ -2,8 +2,17 @@
 msgid ""
 msgstr "Project-Id-Version: PFC Community Market\nLanguage: el\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "A positive CB price is required for CB purchases."
+msgstr "Για αγορά με CB απαιτείται θετική τιμή σε CB."
+
+msgid "A published offer requires at least one purchase mode."
+msgstr "Μια δημοσιευμένη προσφορά χρειάζεται τουλάχιστον έναν τρόπο αγοράς."
+
 msgid "A testing participant is no longer eligible"
 msgstr "Κάποιος συμμετέχων στη δοκιμή δεν είναι πλέον επιλέξιμος"
+
+msgid "Action not allowed in current task state"
+msgstr "Η ενέργεια δεν επιτρέπεται στην τρέχουσα κατάσταση της δράσης"
 
 msgid "Activate"
 msgstr "Ενεργοποίηση"
@@ -26,11 +35,20 @@ msgstr "Όλα"
 msgid "All invited teammates must accept before anyone contributes."
 msgstr "Όλοι οι προσκεκλημένοι συμπαίκτες πρέπει να αποδεχτούν πριν συνεισφέρει οποιοσδήποτε."
 
+msgid "Allocations must exhaust the task budget"
+msgstr "Οι κατανομές πρέπει να καλύπτουν ολόκληρο τον προϋπολογισμό της δράσης"
+
 msgid "Allow collective purchase (2–6 players)"
 msgstr "Να επιτρέπεται συλλογική αγορά (2–6 παίκτες)"
 
 msgid "An active privilege already exists."
 msgstr "Υπάρχει ήδη ενεργό προνόμιο."
+
+msgid "Another authorized person must confirm your collective collection"
+msgstr "Άλλο εξουσιοδοτημένο άτομο πρέπει να επιβεβαιώσει τη συλλογική παραλαβή"
+
+msgid "Another authorized person must confirm your delivery"
+msgstr "Άλλο εξουσιοδοτημένο άτομο πρέπει να επιβεβαιώσει την παράδοσή σου"
 
 msgid "Ask the buyer to show their collection QR. Check the buyer and item before handing over the order."
 msgstr "Ζήτησε από τον αγοραστή να δείξει το QR παραλαβής. Έλεγξε τον αγοραστή και το προϊόν πριν από την παράδοση."
@@ -59,11 +77,20 @@ msgstr "Διαθέσιμο υπόλοιπο ταμείου"
 msgid "Available until"
 msgstr "Διαθέσιμο έως"
 
+msgid "Awaiting confirmation"
+msgstr "Αναμονή επιβεβαίωσης"
+
 msgid "Awaiting delivery"
 msgstr "Αναμονή παράδοσης"
 
 msgid "Awaiting response"
 msgstr "Αναμονή απάντησης"
+
+msgid "Awaiting validation"
+msgstr "Αναμονή επικύρωσης"
+
+msgid "Awarded"
+msgstr "Απονεμήθηκε"
 
 msgid "Back to Staff Mode"
 msgstr "Επιστροφή στη λειτουργία προσωπικού"
@@ -82,6 +109,18 @@ msgstr "Τελική τιμή Bronze (€)"
 
 msgid "Building task team"
 msgstr "Σχηματισμός ομάδας δράσης"
+
+msgid "Building team"
+msgstr "Σχηματισμός ομάδας"
+
+msgid "Burn"
+msgstr "Οριστική απόσυρση"
+
+msgid "Burn reason required"
+msgstr "Απαιτείται αιτιολογία οριστικής απόσυρσης"
+
+msgid "Burn reference already used"
+msgstr "Ο κωδικός οριστικής απόσυρσης έχει ήδη χρησιμοποιηθεί"
 
 msgid "Buy as a Team"
 msgstr "Συλλογική αγορά"
@@ -104,6 +143,9 @@ msgstr "Ακύρωση αγοράς και επιστροφή συνεισφορ
 msgid "Cancelled"
 msgstr "Ακυρώθηκε"
 
+msgid "Cannot burn more CB than issued"
+msgstr "Δεν μπορούν να αποσυρθούν περισσότερες CB από όσες έχουν εκδοθεί"
+
 msgid "Category"
 msgstr "Κατηγορία"
 
@@ -122,8 +164,26 @@ msgstr "Χαρτονομίσματα κινέζικων μπουλών"
 msgid "Chinese Boules permanently retired."
 msgstr "Οι κινέζικες μπούλες αποσύρθηκαν οριστικά."
 
+msgid "Choose a Sponsor before setting a credit."
+msgstr "Επίλεξε χορηγό πριν ορίσεις πίστωση."
+
+msgid "Choose an amount that leaves at least 0.001 CB for each remaining teammate; the last payment must complete the total."
+msgstr "Επίλεξε ποσό που αφήνει τουλάχιστον 0,001 CB για κάθε συμπαίκτη που απομένει. Η τελευταία συνεισφορά πρέπει να συμπληρώνει το σύνολο."
+
+msgid "Choose one to five eligible teammates"
+msgstr "Επίλεξε έναν έως πέντε επιλέξιμους συμπαίκτες"
+
+msgid "Choose one to five teammates"
+msgstr "Επίλεξε έναν έως πέντε συμπαίκτες"
+
+msgid "Choose teammates"
+msgstr "Επιλογή συμπαικτών"
+
 msgid "Christmas Edition 2024"
 msgstr "Χριστουγεννιάτικη έκδοση 2024"
+
+msgid "Cleaning"
+msgstr "Καθαρισμός"
 
 msgid "Coach Report refund"
 msgstr "Επιστροφή CB για Coach Report"
@@ -137,8 +197,17 @@ msgstr "Συγκέντρωση συνεισφορών"
 msgid "Collection QR"
 msgstr "QR παραλαβής"
 
+msgid "Collection QR expired; ask the buyer to refresh it"
+msgstr "Το QR παραλαβής έληξε. Ζήτησε από τον αγοραστή να το ανανεώσει"
+
 msgid "Collective Purchase"
 msgstr "Συλλογική αγορά"
+
+msgid "Collective purchase not found"
+msgstr "Η συλλογική αγορά δεν βρέθηκε"
+
+msgid "Collective purchase was cancelled and funds returned"
+msgstr "Η συλλογική αγορά ακυρώθηκε και οι CB επιστράφηκαν"
 
 msgid "Community Impact"
 msgstr "Προσφορά στην κοινότητα"
@@ -161,6 +230,15 @@ msgstr "Συνεισφορά στην κοινότητα"
 msgid "Community contribution recorded."
 msgstr "Η συνεισφορά στην κοινότητα καταχωρίστηκε."
 
+msgid "Community manager authorization required"
+msgstr "Απαιτείται εξουσιοδότηση διαχειριστή κοινότητας"
+
+msgid "Community pilot unavailable"
+msgstr "Η λειτουργία της κοινότητας δεν είναι διαθέσιμη"
+
+msgid "Community support"
+msgstr "Στήριξη κοινότητας"
+
 msgid "Community task budget"
 msgstr "Προϋπολογισμός δράσης κοινότητας"
 
@@ -169,6 +247,9 @@ msgstr "Σύγκριση τρεχουσών τιμών"
 
 msgid "Completed"
 msgstr "Ολοκληρώθηκε"
+
+msgid "Completed purchases use the existing Market refund workflow"
+msgstr "Για ολοκληρωμένες αγορές χρησιμοποιείται η διαδικασία επιστροφής του Market"
 
 msgid "Configuration error: resolve URL not set."
 msgstr "Σφάλμα ρύθμισης: δεν έχει οριστεί η διεύθυνση επαλήθευσης."
@@ -215,11 +296,17 @@ msgstr "Επιβεβαίωση χορηγίας"
 msgid "Confirmed delivery"
 msgstr "Επιβεβαιωμένη παράδοση"
 
+msgid "Contribution already confirmed"
+msgstr "Η συνεισφορά έχει ήδη επιβεβαιωθεί"
+
 msgid "Contribution confirmed."
 msgstr "Η συνεισφορά επιβεβαιώθηκε."
 
 msgid "Contribution in CB"
 msgstr "Συνεισφορά σε CB"
+
+msgid "Court maintenance"
+msgstr "Συντήρηση γηπέδων"
 
 msgid "Create Task"
 msgstr "Δημιουργία δράσης"
@@ -287,6 +374,9 @@ msgstr "Ανενεργή"
 msgid "Disabled: no activation or QR use. Testing: only selected players and partners. Live: all eligible community players and authorized partners."
 msgstr "Ανενεργή: καμία ενεργοποίηση ή χρήση QR. Δοκιμή: μόνο επιλεγμένοι παίκτες και πάροχοι. Ενεργή: όλοι οι επιλέξιμοι παίκτες και εξουσιοδοτημένοι πάροχοι."
 
+msgid "Discount price must be positive and below the regular euro price."
+msgstr "Η εκπτωτική τιμή πρέπει να είναι θετική και χαμηλότερη από την κανονική τιμή σε ευρώ."
+
 msgid "Discount privilege QR"
 msgstr "QR εκπτωτικού προνομίου"
 
@@ -320,8 +410,17 @@ msgstr "Καταχώρισε έγκυρο ποσό συνεισφοράς σε C
 msgid "Enter a valid amount, reason and confirmation."
 msgstr "Καταχώρισε έγκυρο ποσό, αιτιολογία και επιβεβαίωση."
 
+msgid "Escrow"
+msgstr "Δέσμευση"
+
 msgid "Euro payment directly to the provider, not through PFC."
 msgstr "Η πληρωμή σε ευρώ γίνεται απευθείας στον πάροχο, όχι μέσω του PFC."
+
+msgid "Event key was already used with different terms"
+msgstr "Ο κωδικός ενέργειας έχει ήδη χρησιμοποιηθεί με διαφορετικούς όρους"
+
+msgid "Event organization"
+msgstr "Οργάνωση εκδήλωσης"
 
 msgid "Expired practice deposit"
 msgstr "Ληγμένη εγγύηση προπόνησης"
@@ -329,17 +428,29 @@ msgstr "Ληγμένη εγγύηση προπόνησης"
 msgid "Expires"
 msgstr "Λήγει"
 
+msgid "Failed"
+msgstr "Απέτυχε"
+
 msgid "For delivery without a QR, contact a Market manager."
 msgstr "Για παράδοση χωρίς QR, επικοινώνησε με διαχειριστή της αγοράς."
 
 msgid "Fund Community Tasks"
 msgstr "Χρηματοδότηση δράσεων κοινότητας"
 
+msgid "Funded"
+msgstr "Χρηματοδοτήθηκε"
+
 msgid "Funded by the community treasury"
 msgstr "Χρηματοδοτείται από το ταμείο της κοινότητας"
 
+msgid "GPS check-in"
+msgstr "Παρουσία μέσω GPS"
+
 msgid "General Purpose only. CB are credited to the player"
 msgstr "Μόνο γενικού σκοπού. Οι CB πιστώνονται στον παίκτη"
+
+msgid "General purpose"
+msgstr "Γενικού σκοπού"
 
 msgid "Generate new QR"
 msgstr "Δημιουργία νέου QR"
@@ -352,6 +463,9 @@ msgstr "Τελική τιμή Gold (€)"
 
 msgid "Grant Chinese Boules"
 msgstr "Χορήγηση κινέζικων μπουλών"
+
+msgid "Higher tiers cannot cost more than lower tiers."
+msgstr "Οι ανώτερες βαθμίδες δεν μπορούν να έχουν υψηλότερη τιμή από τις κατώτερες."
 
 msgid "I authorize this amount for this purchase only."
 msgstr "Εξουσιοδοτώ αυτό το ποσό αποκλειστικά για τη συγκεκριμένη αγορά."
@@ -367,6 +481,12 @@ msgstr "Κατανοώ ότι οι CB αφαιρούνται οριστικά κ
 
 msgid "I understand that these Chinese Boules will be permanently retired."
 msgstr "Κατανοώ ότι αυτές οι κινέζικες μπούλες θα αποσυρθούν οριστικά."
+
+msgid "In progress"
+msgstr "Σε εξέλιξη"
+
+msgid "Include myself"
+msgstr "Συμπερίληψη του εαυτού μου"
 
 msgid "Include yourself only if you will take part in the work. Treasury-funded task creators organize without taking a paid place."
 msgstr "Συμπερίλαβε τον εαυτό σου μόνο αν θα συμμετάσχεις στην εργασία. Οι διοργανωτές δράσεων που χρηματοδοτούνται από το ταμείο οργανώνουν χωρίς να καταλαμβάνουν αμειβόμενη θέση."
@@ -389,17 +509,59 @@ msgstr "Δημιουργός"
 msgid "Insufficient CB"
 msgstr "Ανεπαρκές υπόλοιπο CB"
 
+msgid "Insufficient available CB"
+msgstr "Ανεπαρκές διαθέσιμο υπόλοιπο CB"
+
+msgid "Insufficient uncommitted treasury CB"
+msgstr "Ανεπαρκείς μη δεσμευμένες CB στο ταμείο"
+
 msgid "Invalid QR code"
 msgstr "Μη έγκυρο QR"
+
+msgid "Invalid bonus rate"
+msgstr "Μη έγκυρο ποσοστό επιβράβευσης"
+
+msgid "Invalid budget, team size or deadline"
+msgstr "Μη έγκυρος προϋπολογισμός, μέγεθος ομάδας ή προθεσμία"
+
+msgid "Invalid collection QR"
+msgstr "Μη έγκυρο QR παραλαβής"
+
+msgid "Invalid collective refund allocations"
+msgstr "Μη έγκυρη κατανομή επιστροφών συλλογικής αγοράς"
 
 msgid "Invalid confirmation"
 msgstr "Μη έγκυρη επιβεβαίωση"
 
+msgid "Invalid contribution reference"
+msgstr "Μη έγκυρος κωδικός συνεισφοράς"
+
 msgid "Invalid discount policy"
 msgstr "Μη έγκυρη πολιτική εκπτώσεων"
 
+msgid "Invalid discount privilege activation"
+msgstr "Μη έγκυρη ενεργοποίηση εκπτωτικού προνομίου"
+
+msgid "Invalid escrow reference"
+msgstr "Μη έγκυρος κωδικός δέσμευσης"
+
+msgid "Invalid event key"
+msgstr "Μη έγκυρος κωδικός ενέργειας"
+
+msgid "Invalid event metadata"
+msgstr "Μη έγκυρα στοιχεία ενέργειας"
+
 msgid "Invalid internal provider selection"
 msgstr "Μη έγκυρη επιλογή εσωτερικού παρόχου"
+
+msgid "Invalid invitation selection."
+msgstr "Μη έγκυρη επιλογή πρόσκλησης."
+
+msgid "Invalid ledger delta"
+msgstr "Μη έγκυρη μεταβολή λογαριασμού"
+
+msgid "Invalid offer revision"
+msgstr "Μη έγκυρη έκδοση προσφοράς"
 
 msgid "Invalid or expired confirmation"
 msgstr "Μη έγκυρη ή ληγμένη επιβεβαίωση"
@@ -413,6 +575,15 @@ msgstr "Μη έγκυρο ή μη διαθέσιμο QR προνομίου γι�
 msgid "Invalid or unavailable privilege QR for πετΑ."
 msgstr "Μη έγκυρο ή μη διαθέσιμο QR προνομίου για την πετΑ."
 
+msgid "Invalid organizer participation"
+msgstr "Μη έγκυρη συμμετοχή διοργανωτή"
+
+msgid "Invalid partner delivery action"
+msgstr "Μη έγκυρη ενέργεια παράδοσης παρόχου"
+
+msgid "Invalid photo."
+msgstr "Μη έγκυρη φωτογραφία."
+
 msgid "Invalid policy reference"
 msgstr "Μη έγκυρος κωδικός πολιτικής"
 
@@ -425,6 +596,12 @@ msgstr "Μη έγκυρη διάρκεια προνομίου"
 msgid "Invalid privilege reference"
 msgstr "Μη έγκυρος κωδικός προνομίου"
 
+msgid "Invalid prize collection"
+msgstr "Μη έγκυρη παραλαβή επάθλου"
+
+msgid "Invalid purchase request"
+msgstr "Μη έγκυρο αίτημα αγοράς"
+
 msgid "Invalid purchase. Please review the offer again."
 msgstr "Μη έγκυρη αγορά. Έλεγξε ξανά την προσφορά."
 
@@ -434,8 +611,23 @@ msgstr "Μη έγκυρο αίτημα."
 msgid "Invalid rollout mode"
 msgstr "Μη έγκυρη λειτουργία υπηρεσίας"
 
+msgid "Invalid source id"
+msgstr "Μη έγκυρος κωδικός προέλευσης"
+
+msgid "Invalid sponsor contribution"
+msgstr "Μη έγκυρη συνεισφορά χορηγού"
+
+msgid "Invalid sponsor delivery credit"
+msgstr "Μη έγκυρη πίστωση παράδοσης χορηγού"
+
+msgid "Invalid sponsor player grant"
+msgstr "Μη έγκυρη χορηγία παίκτη"
+
 msgid "Invalid testing participant"
 msgstr "Μη έγκυρος συμμετέχων στη δοκιμή"
+
+msgid "Invalid transaction kind"
+msgstr "Μη έγκυρος τύπος συναλλαγής"
 
 msgid "Invalid usage limits"
 msgstr "Μη έγκυρα όρια χρήσης"
@@ -446,11 +638,26 @@ msgstr "Μη έγκυρο, ληγμένο ή ήδη χρησιμοποιημέν
 msgid "Invalid, expired or already used privilege QR."
 msgstr "Μη έγκυρο, ληγμένο ή ήδη χρησιμοποιημένο QR προνομίου."
 
+msgid "Invitation is no longer available"
+msgstr "Η πρόσκληση δεν είναι πλέον διαθέσιμη"
+
+msgid "Invitation is not available"
+msgstr "Η πρόσκληση δεν είναι διαθέσιμη"
+
+msgid "Invitation sent."
+msgstr "Η πρόσκληση εστάλη."
+
+msgid "Invitation withdrawn."
+msgstr "Η πρόσκληση ανακλήθηκε."
+
 msgid "Invite more players"
 msgstr "Πρόσκληση επιπλέον παικτών"
 
 msgid "Is this the correct player?"
 msgstr "Είναι ο σωστός παίκτης;"
+
+msgid "Issuer"
+msgstr "Εκδότης"
 
 msgid "Item"
 msgstr "Προϊόν"
@@ -482,14 +689,23 @@ msgstr "Διαχείριση ομάδας δράσης"
 msgid "Manage tournament prizes"
 msgstr "Διαχείριση επάθλων τουρνουά"
 
+msgid "Manager — full Market and Treasury authority"
+msgstr "Διαχειριστής — πλήρης πρόσβαση στην αγορά και το ταμείο"
+
 msgid "Manual delivery (without QR)"
 msgstr "Χειροκίνητη παράδοση (χωρίς QR)"
 
 msgid "Manual delivery reason"
 msgstr "Αιτιολογία χειροκίνητης παράδοσης"
 
+msgid "Manual sponsored delivery requires a reason"
+msgstr "Η χειροκίνητη παράδοση προϊόντος χορηγού απαιτεί αιτιολογία"
+
 msgid "Market Offer"
 msgstr "Προσφορά αγοράς"
+
+msgid "Market delivery authorization required"
+msgstr "Απαιτείται εξουσιοδότηση παράδοσης"
 
 msgid "Market purchase"
 msgstr "Αγορά από το Market"
@@ -499,6 +715,9 @@ msgstr "Επιστροφή από το Market"
 
 msgid "Match Broadcast reward"
 msgstr "Επιβράβευση μετάδοσης αγώνα"
+
+msgid "Mint"
+msgstr "Έκδοση"
 
 msgid "My Collective Purchases"
 msgstr "Οι συλλογικές αγορές μου"
@@ -530,6 +749,9 @@ msgstr "Αποθηκεύτηκε νέα έκδοση πολιτικής. Οι π
 msgid "No"
 msgstr "Όχι"
 
+msgid "No Market privileges"
+msgstr "Χωρίς δικαιώματα διαχείρισης αγοράς"
+
 msgid "No changes yet."
 msgstr "Δεν υπάρχουν ακόμη αλλαγές."
 
@@ -556,6 +778,9 @@ msgstr "Δεν υπάρχουν διαθέσιμες προσφορές για �
 
 msgid "No delivery credits yet."
 msgstr "Δεν υπάρχουν ακόμη πιστώσεις παραδόσεων."
+
+msgid "No effective reward policy"
+msgstr "Δεν υπάρχει ισχύουσα πολιτική επιβράβευσης"
 
 msgid "No eligible players found."
 msgstr "Δεν βρέθηκαν επιλέξιμοι παίκτες."
@@ -596,23 +821,71 @@ msgstr "Δεν διατίθεται για αγορά με CB"
 msgid "Not configured"
 msgstr "Δεν έχει ρυθμιστεί"
 
+msgid "Offer changed or sold out. Cancel to recover contributions."
+msgstr "Η προσφορά άλλαξε ή εξαντλήθηκε. Ακύρωσε για να επιστραφούν οι συνεισφορές."
+
+msgid "Offer changed; review its current terms"
+msgstr "Η προσφορά άλλαξε. Έλεγξε τους τρέχοντες όρους"
+
+msgid "Offer is no longer available for collective purchase"
+msgstr "Η προσφορά δεν είναι πλέον διαθέσιμη για συλλογική αγορά"
+
+msgid "Offer no longer available"
+msgstr "Η προσφορά δεν είναι πλέον διαθέσιμη"
+
+msgid "Offer not found"
+msgstr "Η προσφορά δεν βρέθηκε"
+
 msgid "Offer saved."
 msgstr "Η προσφορά αποθηκεύτηκε."
 
 msgid "Offers"
 msgstr "Προσφορές"
 
+msgid "Only a pending invitation can be withdrawn"
+msgstr "Μόνο εκκρεμής πρόσκληση μπορεί να ανακληθεί"
+
+msgid "Only confirmed teammates may cancel"
+msgstr "Μόνο επιβεβαιωμένοι συμπαίκτες μπορούν να ακυρώσουν"
+
+msgid "Only confirmed teammates may contribute"
+msgstr "Μόνο επιβεβαιωμένοι συμπαίκτες μπορούν να συνεισφέρουν"
+
+msgid "Only the active task team leader can manage invitations"
+msgstr "Μόνο ο ενεργός αρχηγός της ομάδας δράσης διαχειρίζεται προσκλήσεις"
+
 msgid "Only uncommitted treasury CB can be retired. This cannot be undone."
 msgstr "Μόνο οι μη δεσμευμένες CB του ταμείου μπορούν να αποσυρθούν. Η ενέργεια δεν αντιστρέφεται."
 
+msgid "Open"
+msgstr "Ανοιχτή"
+
+msgid "Operator — QR deliveries only"
+msgstr "Χειριστής — μόνο παραδόσεις QR"
+
 msgid "Optional photo"
 msgstr "Προαιρετική φωτογραφία"
+
+msgid "Order already closed"
+msgstr "Η παραγγελία έχει ήδη κλείσει"
+
+msgid "Order is no longer awaiting delivery"
+msgstr "Η παραγγελία δεν βρίσκεται πλέον σε αναμονή παράδοσης"
+
+msgid "Order is not awaiting delivery"
+msgstr "Η παραγγελία δεν βρίσκεται σε αναμονή παράδοσης"
+
+msgid "Order not found"
+msgstr "Η παραγγελία δεν βρέθηκε"
 
 msgid "Order status"
 msgstr "Κατάσταση παραγγελίας"
 
 msgid "Order updated."
 msgstr "Η παραγγελία ενημερώθηκε."
+
+msgid "Organizer verified"
+msgstr "Επιβεβαιώθηκε από διοργανωτή"
 
 msgid "Other"
 msgstr "Άλλο"
@@ -632,11 +905,17 @@ msgstr "Πρόσβαση ιδιοκτήτη"
 msgid "Owner access required."
 msgstr "Απαιτείται πρόσβαση ιδιοκτήτη."
 
+msgid "Paid to organizer"
+msgstr "Πιστώθηκε στον διοργανωτή"
+
 msgid "Partner access is disabled."
 msgstr "Η πρόσβαση παρόχου είναι απενεργοποιημένη."
 
 msgid "Partner desk"
 msgstr "Πίνακας παρόχου"
+
+msgid "Pending"
+msgstr "Εκκρεμεί"
 
 msgid "Pending purchases & prizes"
 msgstr "Εκκρεμείς αγορές και έπαθλα"
@@ -646,6 +925,12 @@ msgstr "Ανά πάροχο"
 
 msgid "Permanently retire CB"
 msgstr "Οριστική απόσυρση CB"
+
+msgid "Photo is too large."
+msgstr "Η φωτογραφία είναι πολύ μεγάλη."
+
+msgid "Photo must be at most 5 MB."
+msgstr "Η φωτογραφία πρέπει να είναι έως 5 MB."
 
 msgid "Player"
 msgstr "Παίκτης"
@@ -689,6 +974,9 @@ msgstr "Μόνο προεπισκόπηση. Η υπηρεσία προνομί�
 msgid "Price (CB)"
 msgstr "Τιμή (CB)"
 
+msgid "Price too small for this many contributors"
+msgstr "Η τιμή είναι πολύ μικρή για τόσους συμμετέχοντες"
+
 msgid "Privilege activated."
 msgstr "Το προνόμιο ενεργοποιήθηκε."
 
@@ -722,8 +1010,14 @@ msgstr "Δημοσιευμένη"
 msgid "Purchase cancelled; contributions returned."
 msgstr "Η αγορά ακυρώθηκε και οι συνεισφορές επιστράφηκαν."
 
+msgid "Purchase has not expired"
+msgstr "Η αγορά δεν έχει λήξει"
+
 msgid "Purchase recorded. The community will arrange delivery."
 msgstr "Η αγορά καταχωρίστηκε. Η κοινότητα θα οργανώσει την παράδοση."
+
+msgid "Purchase reference already used"
+msgstr "Ο κωδικός αγοράς έχει ήδη χρησιμοποιηθεί"
 
 msgid "Purchased"
 msgstr "Αγοράστηκε"
@@ -733,6 +1027,9 @@ msgstr "Το QR ισχύει έως"
 
 msgid "Quantity means remaining available units. Use separate offers for sizes or different services. Unpublish an offer rather than deleting it."
 msgstr "Η ποσότητα αφορά τα διαθέσιμα τεμάχια που απομένουν. Χρησιμοποίησε ξεχωριστές προσφορές για μεγέθη ή διαφορετικές υπηρεσίες. Απόσυρε τη δημοσίευση αντί να διαγράψεις την προσφορά."
+
+msgid "Ready"
+msgstr "Έτοιμο"
 
 msgid "Reason"
 msgstr "Αιτιολογία"
@@ -764,6 +1061,9 @@ msgstr "Επιστροφή"
 msgid "Refund reason"
 msgstr "Αιτιολογία επιστροφής"
 
+msgid "Refund reason required"
+msgstr "Απαιτείται αιτιολογία επιστροφής"
+
 msgid "Refunded"
 msgstr "Επιστράφηκε"
 
@@ -788,14 +1088,29 @@ msgstr "Υπόλοιπο χρήσεων"
 msgid "Remove image"
 msgstr "Αφαίρεση φωτογραφίας"
 
+msgid "Reported absent"
+msgstr "Δηλώθηκε απών"
+
+msgid "Reserve"
+msgstr "Δέσμευση"
+
+msgid "Reserved"
+msgstr "Δεσμευμένο"
+
 msgid "Reserved for refunds"
 msgstr "Δεσμευμένες για επιστροφές"
 
 msgid "Retire CB (Burn)"
 msgstr "Οριστική απόσυρση CB"
 
+msgid "Reversal"
+msgstr "Αντιστροφή"
+
 msgid "Review the privilege terms and confirm activation."
 msgstr "Έλεγξε τους όρους του προνομίου και επιβεβαίωσε την ενεργοποίηση."
+
+msgid "Reward (CB)"
+msgstr "Επιβράβευση (CB)"
 
 msgid "Save Offer"
 msgstr "Αποθήκευση προσφοράς"
@@ -833,8 +1148,20 @@ msgstr "Αναζήτηση παικτών"
 msgid "Select at least one test player and one authorized partner"
 msgstr "Επίλεξε τουλάχιστον έναν παίκτη δοκιμής και έναν εξουσιοδοτημένο πάροχο"
 
+msgid "Select eligible players for unreserved team places"
+msgstr "Επίλεξε επιλέξιμους παίκτες για τις ελεύθερες θέσεις της ομάδας"
+
+msgid "Select eligible teammates"
+msgstr "Επίλεξε επιλέξιμους συμπαίκτες"
+
+msgid "Select exactly the required number of eligible teammates"
+msgstr "Επίλεξε ακριβώς τον απαιτούμενο αριθμό επιλέξιμων συμπαικτών"
+
 msgid "Select player"
 msgstr "Επιλογή παίκτη"
+
+msgid "Self check-in"
+msgstr "Δήλωση παρουσίας"
 
 msgid "Send invitation"
 msgstr "Αποστολή πρόσκλησης"
@@ -850,6 +1177,9 @@ msgstr "Λειτουργία υπηρεσίας"
 
 msgid "Settings changed. Reload before saving."
 msgstr "Οι ρυθμίσεις άλλαξαν. Ανανέωσε τη σελίδα πριν από την αποθήκευση."
+
+msgid "Settle"
+msgstr "Εκκαθάριση"
 
 msgid "Show collection QR"
 msgstr "Εμφάνιση QR παραλαβής"
@@ -884,6 +1214,15 @@ msgstr "Πίστωση χορηγού ανά παραδοθέν τεμάχιο (
 msgid "Sponsor credited"
 msgstr "Πίστωση χορηγού"
 
+msgid "Sponsor identity required"
+msgstr "Απαιτείται ταυτότητα χορηγού"
+
+msgid "Sponsor is fixed after the first purchase or prize reservation."
+msgstr "Ο χορηγός δεν αλλάζει μετά την πρώτη αγορά ή δέσμευση επάθλου."
+
+msgid "Sponsor transactions are not enabled"
+msgstr "Οι συναλλαγές χορηγών δεν είναι ενεργές"
+
 msgid "Sponsor wallet"
 msgstr "Πορτοφόλι χορηγού"
 
@@ -911,6 +1250,30 @@ msgstr "Δεσμευμένες CB για δράσεις και έπαθλα"
 msgid "Task budget returned"
 msgstr "Επιστροφή προϋπολογισμού δράσης"
 
+msgid "Task has no reservation"
+msgstr "Η δράση δεν έχει δεσμευμένο ποσό"
+
+msgid "Task identifier already used"
+msgstr "Ο κωδικός δράσης έχει ήδη χρησιμοποιηθεί"
+
+msgid "Task invite not found"
+msgstr "Η πρόσκληση δράσης δεν βρέθηκε"
+
+msgid "Task is not open"
+msgstr "Η δράση δεν είναι ανοιχτή"
+
+msgid "Task not found"
+msgstr "Η δράση δεν βρέθηκε"
+
+msgid "Task roster is no longer eligible"
+msgstr "Η σύνθεση της ομάδας δράσης δεν είναι πλέον επιλέξιμη"
+
+msgid "Task team is no longer being formed"
+msgstr "Ο σχηματισμός της ομάδας δράσης έχει ολοκληρωθεί"
+
+msgid "Task title, description and category required"
+msgstr "Απαιτούνται τίτλος, περιγραφή και κατηγορία δράσης"
+
 msgid "Team leader"
 msgstr "Αρχηγός ομάδας"
 
@@ -934,6 +1297,9 @@ msgstr "Το ποσό δεσμεύεται αποκλειστικά για αυ�
 
 msgid "The internal provider is not enabled in the current service mode."
 msgstr "Ο εσωτερικός πάροχος δεν είναι ενεργός στην τρέχουσα λειτουργία της υπηρεσίας."
+
+msgid "This coupon is not awaiting delivery at your shop"
+msgstr "Αυτό το κουπόνι δεν είναι σε αναμονή παράδοσης στο κατάστημά σου"
 
 msgid "This provider has no current offers for this privilege"
 msgstr "Ο πάροχος δεν έχει τρέχουσες προσφορές για αυτό το προνόμιο"
@@ -974,6 +1340,9 @@ msgstr "Έπαθλο τουρνουά — χωρίς χρέωση"
 msgid "Transaction History"
 msgstr "Ιστορικό συναλλαγών"
 
+msgid "Transfer"
+msgstr "Μεταφορά"
+
 msgid "Transfers your own CB to the community. No goods, QR or cash involved."
 msgstr "Μεταφέρει δικές σου CB στην κοινότητα. Δεν αφορά προϊόντα, QR ή χρήματα."
 
@@ -989,8 +1358,26 @@ msgstr "Υπόλοιπο ταμείου"
 msgid "Treasury history"
 msgstr "Ιστορικό ταμείου"
 
+msgid "Treasury-funded task initiator cannot join the execution team"
+msgstr "Ο δημιουργός δράσης που χρηματοδοτείται από το ταμείο δεν μπορεί να συμμετάσχει στην ομάδα εκτέλεσης"
+
+msgid "Unbalanced or empty transaction"
+msgstr "Μη ισοσκελισμένη ή κενή συναλλαγή"
+
 msgid "Unexpired privileges"
 msgstr "Προνόμια σε ισχύ"
+
+msgid "Unknown order action"
+msgstr "Άγνωστη ενέργεια παραγγελίας"
+
+msgid "Unknown reward type"
+msgstr "Άγνωστος τύπος επιβράβευσης"
+
+msgid "Unknown teammate"
+msgstr "Άγνωστος συμπαίκτης"
+
+msgid "Unknown wallet"
+msgstr "Άγνωστο πορτοφόλι"
 
 msgid "Unlimited"
 msgstr "Απεριόριστες"
@@ -1001,11 +1388,29 @@ msgstr "Ξεκλείδωμα πορτοφολιού ιδιοκτήτη"
 msgid "Unpublished"
 msgstr "Μη δημοσιευμένη"
 
+msgid "Use a JPEG, PNG or WebP photo."
+msgstr "Χρησιμοποίησε φωτογραφία JPEG, PNG ή WebP."
+
+msgid "Use a lifecycle-aware task correction"
+msgstr "Χρησιμοποίησε τη διαδικασία διόρθωσης της δράσης"
+
+msgid "Use a positive integer amount in milli-credits"
+msgstr "Χρησιμοποίησε θετικό ποσό σε χιλιοστά CB"
+
+msgid "Use community treasury"
+msgstr "Χρήση ταμείου κοινότητας"
+
+msgid "Use the lifecycle-aware market refund workflow"
+msgstr "Χρησιμοποίησε τη διαδικασία επιστροφής της αγοράς"
+
 msgid "Uses per partner (blank = unlimited)"
 msgstr "Χρήσεις ανά πάροχο (κενό = απεριόριστες)"
 
 msgid "Valid for %(minutes)s minutes from generation, and for one successful delivery only."
 msgstr "Ισχύει για %(minutes)s λεπτά από τη δημιουργία του και για μία μόνο επιτυχή παράδοση."
+
+msgid "Valid for up to %(minutes)s minutes. Expiry or replacement does not consume a use. A use is recorded only when the partner confirms it."
+msgstr "Ισχύει για έως %(minutes)s λεπτά. Η λήξη ή αντικατάσταση δεν καταναλώνει χρήση. Η χρήση καταγράφεται μόνο όταν την επιβεβαιώσει ο πάροχος."
 
 msgid "Valid until"
 msgstr "Ισχύει έως"
@@ -1022,8 +1427,17 @@ msgstr "Επαλήθευση QR…"
 msgid "View offer"
 msgstr "Προβολή προσφοράς"
 
+msgid "Wait for the whole team to accept"
+msgstr "Περίμενε να αποδεχτεί ολόκληρη η ομάδα"
+
 msgid "Wallet balance"
 msgstr "Υπόλοιπο πορτοφολιού"
+
+msgid "Wallet capacity exceeded"
+msgstr "Υπέρβαση ορίου πορτοφολιού"
+
+msgid "Wallet identity mismatch"
+msgstr "Δεν αντιστοιχεί το πορτοφόλι"
 
 msgid "Withdraw"
 msgstr "Αποχώρηση"
