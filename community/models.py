@@ -247,10 +247,6 @@ def offer_image_path(instance, filename):
     return f"community/offers/{instance.pk}/{uuid.uuid4().hex}.jpg"
 
 
-def inventory_image_path(instance, filename):
-    return f"community/inventory/{instance.pk}/{uuid.uuid4().hex}.jpg"
-
-
 class InventoryItem(models.Model):
     """Private available (uncommitted) stock; NULL sponsor means internal πετΑ."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -259,7 +255,7 @@ class InventoryItem(models.Model):
     name = models.CharField(max_length=100)
     variant = models.CharField(max_length=100, blank=True)
     quantity = models.PositiveIntegerField(default=0)
-    image = models.ImageField(upload_to=inventory_image_path, blank=True)
+    image = models.BinaryField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
