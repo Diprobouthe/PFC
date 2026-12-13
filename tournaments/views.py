@@ -1632,7 +1632,14 @@ def vs_encounter_detail(request, encounter_id):
     tournament = encounter.tournament
     requesting_team = _get_team_from_pin(request, tournament, encounter)
 
-    sub_games = Match.objects.filter(vs_encounter=encounter).order_by("id")
+    # Canonical activation uses MatchActivation, not the legacy VS lock flags.
+    # Read both sides in the same query; expose only submission booleans.
+    from matches.models import MatchActivation
+    activations = MatchActivation.objects.filter(match_id=models.OuterRef("pk"))
+    sub_games = Match.objects.filter(vs_encounter=encounter).annotate(
+        team1_has_activation=models.Exists(activations.filter(team_id=encounter.team1_id)),
+        team2_has_activation=models.Exists(activations.filter(team_id=encounter.team2_id)),
+    ).order_by("id")
 
     # Build sub-game context with lineup visibility rules applied
     sub_game_data = []
@@ -1664,6 +1671,8 @@ def vs_encounter_detail(request, encounter_id):
 
         sub_game_data.append({
             "match": match,
+            "team1_submitted": match.team1_has_activation or t1_locked,
+            "team2_submitted": match.team2_has_activation or t2_locked,
             "both_locked": both_locked,
             "own_locked": own_locked,
             "opp_locked": opp_locked,
