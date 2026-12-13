@@ -470,6 +470,81 @@ class VSModeRegressionTests(TestCase):
             for player in selected:
                 self.assertContains(detail, player.name)
 
+    def test_vs_overview_shows_each_activation_without_revealing_players(self):
+        from django.conf import settings
+        from django.test import Client
+
+        encounter = self.register_two()
+        games = list(Match.objects.filter(vs_encounter=encounter).order_by("pk"))
+        self.assertEqual(len(games), 3)
+        clients = [Client(), Client()]
+        for team, client in zip(self.teams[:2], clients):
+            login = client.post(
+                reverse("team_pin_login"),
+                data=json.dumps({"team_pin": team.pin, "remember_me": False}),
+                content_type="application/json",
+            )
+            self.assertTrue(login.json()["success"])
+        public = Client()
+        public.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+        url = reverse("vs_encounter_detail", args=[encounter.pk])
+
+        def activate(game, side):
+            team = self.teams[side]
+            player = self.players[team.pk][0]
+            with self.captureOnCommitCallbacks(execute=True):
+                response = clients[side].post(
+                    reverse("match_activate", args=[game.pk, team.pk]),
+                    {"pin": team.pin, "players": [player.pk],
+                     f"role_{player.pk}": "pointer"},
+                )
+            self.assertEqual(response.status_code, 302)
+
+        def check(expected, labels):
+            response = public.get(url)
+            self.assertEqual(response.status_code, 200)
+            rows = response.context["sub_game_data"]
+            self.assertEqual(
+                [(row["team1_submitted"], row["team2_submitted"]) for row in rows],
+                expected,
+            )
+            html = response.content.decode()
+            for index, (game, pair, label) in enumerate(zip(games, expected, labels)):
+                row = html.split(f'id="vs-match-{game.pk}"', 1)[1].split("</a>", 1)[0]
+                self.assertIn(f"Match {index + 1}", row)
+                self.assertIn(label, row)
+                for side, submitted in enumerate(pair, 1):
+                    self.assertIn(
+                        f'data-vs-side="{side}" data-submitted="{str(submitted).lower()}"',
+                        row,
+                    )
+                for team in self.teams[:2]:
+                    for player in self.players[team.pk]:
+                        self.assertNotIn(player.name, row)
+            return response
+
+        check([(False, False)] * 3, ["Pending"] * 3)
+        activate(games[0], 1)
+        activate(games[1], 0)
+        check([(False, True), (True, False), (False, False)],
+              ["Waiting for second team", "Waiting for second team", "Pending"])
+        activate(games[0], 0)
+        Court.objects.filter(pk__in=self.tournament.courts.values("pk")).update(is_available=False)
+        activate(games[1], 1)
+        check([(True, True), (True, True), (False, False)],
+              ["Match active", "Waiting for a court", "Pending"])
+
+    def test_vs_overview_preserves_legacy_one_side_lineup_indicator(self):
+        encounter = self.register_two()
+        game = Match.objects.filter(vs_encounter=encounter).order_by("pk").first()
+        self.assertEqual(self.post_lineup(game, self.teams[1], 1).status_code, 200)
+        response = self.client.get(reverse("vs_encounter_detail", args=[encounter.pk]))
+        row = response.context["sub_game_data"][0]
+        self.assertFalse(row["team1_submitted"])
+        self.assertTrue(row["team2_submitted"])
+        self.assertContains(response, 'data-vs-side="2" data-submitted="true"')
+        self.assertNotContains(response, self.players[self.teams[1].pk][0].name)
+
     def test_vs_live_score_views_hide_lineups_until_both_captains_submit(self):
         """Public embed and score-entry page share the canonical VS reveal rule.
 
