@@ -57,7 +57,7 @@ class TournamentScenarioAdmin(admin.ModelAdmin):
         }),
         ('Court Configuration', {
             'fields': ('default_court_complex', 'max_courts', 'recommended_courts'),
-            'description': 'Court complex is REQUIRED for all tournaments using this scenario.'
+            'description': 'Max and Recommended Courts still control the Scenario. The default complex is retained for legacy compatibility only; the live Simple Creator selects its own venue.'
         }),
         ('Scenario Mode', {
             'fields': ('scenario_mode', 'vs_default_num_matches'),
@@ -96,6 +96,14 @@ class TournamentScenarioAdmin(admin.ModelAdmin):
         })
     )
     
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        from .venue_policy import resolve_venue
+        virtual = resolve_venue(None)
+        if virtual is not None:
+            initial.setdefault('default_court_complex', virtual.pk)
+        return initial
+
     inlines = [ScenarioDisplayTranslationInline, ScenarioStageInline]
 
 

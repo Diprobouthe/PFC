@@ -191,7 +191,7 @@ def create_simple_tournament(request):
 
 
 def _create_simple_tournament(request, funding=None):
-    """Create a simple tournament using virtual courts"""
+    """Create a simple tournament at the authorized selected Court Complex."""
     if request.method != 'POST':
         return redirect('simple_creator_home')
     
@@ -310,7 +310,7 @@ def _create_simple_tournament(request, funding=None):
         end_datetime = start_datetime + timedelta(hours=3)
         event_date = timezone.localtime(start_datetime, venue_tz).date()
         
-        # Create tournament using virtual courts
+        # Create tournament using the existing scenario engine
         # 'singles' maps to max_singles; 'doubles' to max_doubles; 'triples' to max_triples
         max_players = scenario.get(f'max_{format_type}', 24)
         # A title must identify one Scenario-created Tournament unambiguously.
@@ -495,8 +495,6 @@ def _create_simple_tournament(request, funding=None):
                 create_entry_plan(tournament=tournament, actor_id=funding["actor_id"],
                                   fee_units=fee_units, treasury_funded=funding["funding"] == "treasury")
 
-        # No real court assignment needed for virtual courts
-        
         # Consume only after successful creation; the outer transaction
         # rolls back both codes and all tournament/funding writes on failure.
         for redeemed in (voucher, venue_voucher):

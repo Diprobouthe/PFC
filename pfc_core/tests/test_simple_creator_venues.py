@@ -1,4 +1,6 @@
+from datetime import datetime
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 from django.test import TestCase
 from django.urls import reverse
 from courts.models import Court, CourtComplex
@@ -72,6 +74,28 @@ class SimpleCreatorVenueTests(TestCase):
         self.assertTrue(scenario_code.is_used)
         self.assertTrue(self.code.is_used)
         self.assertEqual(scenario_code.used_for_tournament_id, self.code.used_for_tournament_id)
+
+    @patch("pfc_core.simple_creator.timezone.now")
+    def test_selected_physical_timezone_not_legacy_scenario_timezone(self, now):
+        now.return_value = datetime(2026, 12, 14, 12, tzinfo=ZoneInfo("UTC"))
+        response = self.post(court_complex_id=self.physical.pk, venue_voucher_code=self.code.code,
+                             schedule_mode="scheduled", scheduled_start="2026-12-15T17:00")
+        self.assertEqual(response.url, reverse("simple_creator_success"))
+        self.code.refresh_from_db()
+        self.assertEqual(self.code.used_for_tournament.start_date,
+                         datetime(2026, 12, 15, 17, tzinfo=ZoneInfo("UTC")))
+
+    def test_paid_scenario_at_virtual_requires_only_scenario_code(self):
+        self.scenario.is_free = False
+        self.scenario.save(update_fields=["is_free"])
+        scenario_code = VoucherCode.objects.create(code="SCENARIO-B", scenario=self.scenario)
+        self.assert_rejected(court_complex_id=self.virtual.pk)
+        self.assertEqual(self.post(court_complex_id=self.virtual.pk, voucher_code=scenario_code.code).url,
+                         reverse("simple_creator_success"))
+        scenario_code.refresh_from_db()
+        self.code.refresh_from_db()
+        self.assertTrue(scenario_code.is_used)
+        self.assertFalse(self.code.is_used)
 
     def test_home_excludes_non_geolocated_other_and_defaults_virtual(self):
         response = self.client.get(reverse("simple_creator_home"))
