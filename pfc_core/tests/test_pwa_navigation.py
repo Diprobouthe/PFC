@@ -1,0 +1,73 @@
+from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.test import SimpleTestCase, TestCase, RequestFactory
+from django.urls import reverse, resolve
+from django.utils import timezone
+
+from pfc_core.pwa_navigation import navigation_context
+
+
+class PWANavigationPolicyTests(SimpleTestCase):
+    def context(self, name, args=None, player=None):
+        request = RequestFactory().get(reverse(name, args=args))
+        request.resolver_match = resolve(request.path)
+        return navigation_context(request, player)
+
+    def test_browsing_routes_and_action_routes_are_separate(self):
+        for name in ("home", "billboard:list", "my_matches_list", "community:wallet", "live_scores_list"):
+            self.assertTrue(self.context(name)["pwa_nav_section"])
+        for name, args in (
+            ("match_activate", [1, 1]), ("match_submit_result", [1, 1]),
+            ("match_validate_result", [1, 1]), ("scoreboard_detail", [1]),
+            ("friendly_games:create_game", None), ("friendly_games:join_game", None),
+            ("friendly_games:game_detail", [1]), ("tournament_register_melee", [1]),
+            ("invites:hub", None), ("vs_sub_game_detail", [1]),
+        ):
+            self.assertEqual(self.context(name, args), {}, name)
+
+    @patch("community.integration.pilot_config")
+    def test_wallet_uses_existing_eligibility(self, pilot):
+        player = SimpleNamespace(pk=17)
+        now = timezone.now()
+        pilot.return_value = ({17}, now - timedelta(days=1), timezone.get_current_timezone())
+        self.assertTrue(self.context("home", player=player)["pwa_nav_wallet"])
+        self.assertFalse(self.context("home", player=SimpleNamespace(pk=18))["pwa_nav_wallet"])
+        self.assertFalse(self.context("home")["pwa_nav_wallet"])
+        pilot.return_value = None
+        self.assertFalse(self.context("home", player=player)["pwa_nav_wallet"])
+
+
+class PWANavigationRenderingTests(TestCase):
+    def test_guest_navigation_and_footer(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, 'class="pfc-bottom-nav"')
+        self.assertContains(response, 'class="footer pfc-site-footer"')
+        self.assertContains(response, 'href="' + reverse("team_list") + '"')
+        self.assertNotContains(response, 'id="qrScanModal"')
+        self.assertNotContains(response, 'data-pfc-player-scan data-feedback="pfc-nav-scan-feedback"')
+
+    @patch("community.integration.pilot_config")
+    def test_player_home_and_billboard_share_one_scanner(self, pilot):
+        from friendly_games.models import PlayerCodename
+        from teams.models import Player, Team
+
+        player = Player.objects.create(name="PWA player", team=Team.objects.create(name="PWA team"))
+        code = PlayerCodename.objects.create(player=player, codename="PWANAV")
+        session = self.client.session
+        session["player_codename"] = code.codename
+        session["session_active"] = True
+        session.save()
+        pilot.return_value = ({player.pk}, timezone.now() - timedelta(days=1), timezone.get_current_timezone())
+        for name in ("home", "billboard:list", "my_matches_list"):
+            response = self.client.get(reverse(name))
+            self.assertContains(response, 'class="pfc-bottom-nav"')
+            self.assertContains(response, 'id="qrScanModal"', count=1)
+            self.assertContains(response, 'window.QR_RESOLVE_URL =', count=1)
+            self.assertContains(response, 'href="' + reverse("community:wallet") + '"')
+            self.assertContains(response, 'data-pfc-player-scan data-feedback="pfc-nav-scan-feedback"')
+            self.assertContains(response, reverse("pfc_qr_next_action"))
+        self.assertContains(self.client.get(reverse("home")), 'id="homeQrActionBtn"')
+        self.assertContains(self.client.get(reverse("home")), '<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>', count=1)
+        self.assertNotContains(self.client.get(reverse("billboard:list")), '<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>')

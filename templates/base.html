@@ -23,8 +23,12 @@
     <link href="{% static 'css/styles.css' %}" rel="stylesheet">
     <!-- Team PIN Auto-Fill CSS -->
     <link href="{% static 'css/team_pin_autofill_simple.css' %}" rel="stylesheet">
+    <link href="{% static 'css/pwa_navigation.css' %}" rel="stylesheet">
+    <script>
+    {% include "partials/pwa_display_mode.html" %}
+    </script>
 </head>
-<body>
+<body{% if pwa_nav_section %} class="pfc-has-bottom-nav"{% endif %}>
     <!-- Navigation -->
     <style>
     /* ── PFC Header v2 ───────────────────────────────────────────────── */
@@ -288,6 +292,7 @@
                             <i class="fas fa-download me-1"></i>{% translate "Install PFC" %}
                         </button>
                     </li>
+                    {% include "partials/pwa_menu_links.html" %}
                     <!-- Live Scores Link -->
                     <li class="nav-item">
                         <a class="nav-link text-white" href="{% url 'live_scores_list' %}">
@@ -372,8 +377,19 @@
         {% block content %}{% endblock %}
     </main>
 
+    {% if pwa_nav_section %}
+    {% include "partials/pwa_bottom_navigation.html" %}
+    {% if pwa_nav_player %}
+    {% if pwa_nav_section == "home" %}
+    {% include "partials/player_action_scan.html" %}
+    {% else %}
+    {% include "partials/player_action_scan.html" with qr_lazy_library=True %}
+    {% endif %}
+    {% endif %}
+    {% endif %}
+
     <!-- Footer -->
-    <footer class="footer">
+    <footer class="footer pfc-site-footer">
         <div class="container">
             <div class="row">
                 <div class="col-md-6">

@@ -1,6 +1,7 @@
 # Context Processor for Authentication
 from .session_utils import SessionManager
 from .team_session_utils import TeamSessionManager
+from .pwa_navigation import navigation_context
 
 
 def auth_context(request):
@@ -33,4 +34,5 @@ def auth_context(request):
         **codename_context,
         'team_session': team_context,
         'notify_player_id': notify_player_id,
+        **navigation_context(request, logged_in_player),
     }

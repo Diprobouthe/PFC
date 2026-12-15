@@ -210,7 +210,7 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+{% if not qr_lazy_library %}<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>{% endif %}
 <script>
 (function() {
     var QR_MARKET_MODE = {% if qr_market_mode %}true{% else %}false{% endif %};
