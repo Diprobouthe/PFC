@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}Invitations — PFC{% endblock %}
+{% block title %}{% translate "Messages" %} — PFC{% endblock %}
 
 {% block content %}
 <div class="ih-wrap">
 
   <!-- ── Page header ──────────────────────────────────────────────── -->
   <div class="ih-header">
-    <div class="ih-header-title">Invitations</div>
+    <div class="ih-header-title">{% translate "Messages" %}</div>
     {% if player %}
       <div class="ih-header-sub">Logged in as <strong>{{ player.name }}</strong></div>
     {% else %}
@@ -34,7 +34,7 @@
   <!-- ── Accepted Invitation history (read-only) ───────────────────── -->
   <section class="ih-section" id="ih-history-section">
     <div class="ih-section-head ih-history-head">
-      <span class="ih-section-title">{% translate "Accepted Invitations" %}</span>
+      <span class="ih-section-title">{% translate "History" %}</span>
       <button type="button" id="ih-history-toggle" class="ih-history-toggle" hidden aria-expanded="false"></button>
     </div>
     <div id="ih-history-list" class="ih-inbox-list">
@@ -45,7 +45,7 @@
   <!-- ── Send invite ───────────────────────────────────────────────── -->
   <section class="ih-section">
     <div class="ih-section-head">
-      <span class="ih-section-title">{% if task_build %}{% translate "Create Team for Task" %}{% elif purchase_offer %}{% translate "Buy as a Team" %}{% else %}Send Invite{% endif %}</span>
+      <span class="ih-section-title">{% if task_build %}{% translate "Create Team for Task" %}{% elif purchase_offer %}{% translate "Buy as a Team" %}{% else %}{% translate "Send" %}{% endif %}</span>
     </div>
 
     {% if task_build %}
@@ -59,13 +59,16 @@
     {% endif %}
     <!-- Type toggle -->
     <div class="ih-type-row" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
-      <button class="ih-type-btn ih-type-active" data-type="play" id="btn-type-play">
+      <button type="button" class="ih-type-btn ih-type-active" data-type="message" id="btn-type-message"><i class="fas fa-comment"></i> {% translate "Message" %}</button>
+      <button class="ih-type-btn" data-type="play" id="btn-type-play">
         <i class="fas fa-play-circle"></i> Play
       </button>
       <button class="ih-type-btn" data-type="team_build" id="btn-type-team">
         <i class="fas fa-users"></i> Team Build
       </button>
     </div>
+
+    <div id="ih-recent-contacts" class="ih-field" hidden><div class="ih-label">{% translate "Recent contacts" %}</div><div id="ih-recent-list" class="ih-selected-list"></div></div>
 
     <!-- Player search -->
     <div class="ih-field">
@@ -88,7 +91,7 @@
     </div>
 
     <!-- PLAY INVITE extras -->
-    <div id="ih-play-extras" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
+    <div id="ih-play-extras" style="display:none">
       <div class="ih-field">
         <label class="ih-label">Proposed time <span class="ih-optional">(optional)</span></label>
         <input type="datetime-local" id="ih-play-time" class="ih-input">
@@ -139,7 +142,7 @@
     </div>
 
     <button class="ih-send-btn" id="ih-send-btn" disabled>
-      <i class="fas fa-paper-plane"></i> Send Invite
+      <i class="fas fa-paper-plane"></i> <span id="ih-send-label">{% translate "Send" %}</span>
     </button>
     <div id="ih-send-result" class="ih-send-result" style="display:none;"></div>
   </section>
@@ -424,7 +427,7 @@
 .ih-invite-card-msg { font-size: 0.85rem; color: #444; margin-bottom: 8px; font-style: italic; }
 .ih-invite-card-meta { font-size: 0.78rem; color: #888; margin-bottom: 10px; }
 .ih-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ih-accept-btn, .ih-reject-btn {
+.ih-accept-btn, .ih-reject-btn, .ih-message-action {
   padding: 8px 0;
   border: none;
   border-radius: 8px;
@@ -433,8 +436,8 @@
   cursor: pointer;
   transition: opacity .15s;
 }
-.ih-accept-btn { background: #1a4fa0; color: #fff; }
-.ih-reject-btn { background: #f5f5f5; color: #666; border: 1.5px solid #ddd; }
+.ih-accept-btn, .ih-reply-message { background: #1a4fa0; color: #fff; }
+.ih-reject-btn, .ih-read-message { background: #f5f5f5; color: #666; border: 1.5px solid #ddd; }
 .ih-accept-btn:hover { background: #163d80; }
 .ih-reject-btn:hover { background: #ebebeb; }
 
@@ -500,7 +503,7 @@
   const purchaseOffer = "{% if purchase_offer %}{{ purchase_offer.pk }}{% endif %}";
   const purchaseId = "{% if purchase_id %}{{ purchase_id }}{% endif %}";
   const purchaseRevision = "{% if purchase_revision %}{{ purchase_revision|escapejs }}{% endif %}";
-  let currentType     = (taskId || purchaseOffer) ? "team_build" : "play";
+  let currentType     = (taskId || purchaseOffer) ? "team_build" : "message";
   let currentBuild    = purchaseOffer ? "collective_purchase" : taskId ? "task" : "normal";
   let activeSessionToken = null;
   let sessionRefreshTimer = null;
@@ -534,6 +537,7 @@
       document.getElementById("ih-play-extras").style.display = currentType === "play" ? "" : "none";
       document.getElementById("ih-team-extras").style.display = currentType === "team_build" ? "" : "none";
       document.getElementById("ih-qr-section").style.display  = currentType === "team_build" ? "" : "none";
+      updateSendBtn();
     });
   });
 
@@ -550,6 +554,7 @@
   // ── Message char counter ───────────────────────────────────────────
   msgInput.addEventListener("input", () => {
     msgCount.textContent = msgInput.value.length;
+    updateSendBtn();
   });
 
   // ── Player search ──────────────────────────────────────────────────
@@ -593,6 +598,35 @@
     }
   });
 
+  // Device-local selections only: no extra endpoint, no message content.
+  const recentKey = "pfc:recent-contacts:{{ player.pk|default:'' }}";
+  const recentWrap = document.getElementById("ih-recent-contacts");
+  const recentList = document.getElementById("ih-recent-list");
+  let recentContacts = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(recentKey) || "[]");
+    if (Array.isArray(stored)) recentContacts = stored.filter(p => p &&
+        Number.isSafeInteger(p.id) && p.id > 0 && typeof p.name === "string").slice(0,6);
+  } catch (_) {}
+  function renderRecent() {
+    recentWrap.hidden = recentContacts.length === 0;
+    recentList.replaceChildren();
+    recentContacts.forEach(p => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ih-player-chip";
+      btn.textContent = p.name;
+      btn.addEventListener("click", () => addPlayer(p));
+      recentList.appendChild(btn);
+    });
+  }
+  function rememberContact(p) {
+    recentContacts = [{id:p.id,name:p.name,team_name:p.team_name || ""},
+      ...recentContacts.filter(x=>x.id !== p.id)].slice(0,6);
+    try { localStorage.setItem(recentKey, JSON.stringify(recentContacts)); } catch (_) {}
+    renderRecent();
+  }
+
   function addPlayer(p) {
     if (selectedPlayers.find(x => x.id === p.id)) return;
     if (purchaseOffer && selectedPlayers.length >= 5) {
@@ -600,6 +634,7 @@
       return;
     }
     selectedPlayers.push(p);
+    rememberContact(p);
     renderSelected();
     searchInput.value = "";
     searchResults.style.display = "none";
@@ -630,7 +665,7 @@
   }
 
   function updateSendBtn() {
-    sendBtn.disabled = purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0;
+    sendBtn.disabled = purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim());
   }
   if (taskInclude) {
     taskInclude.addEventListener("change", updateSendBtn);
@@ -639,7 +674,7 @@
 
   // ── Send invite ────────────────────────────────────────────────────
   sendBtn.addEventListener("click", () => {
-    if (selectedPlayers.length === 0) return;
+    if (selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim())) return;
 
     const body = {
       invite_type:   currentType,
@@ -652,7 +687,7 @@
       const pc = document.getElementById("ih-play-court").value;
       if (pt) body.play_time = pt;
       if (pc) body.play_court_id = parseInt(pc);
-    } else {
+    } else if (currentType === "team_build") {
       body.target_size    = purchaseOffer ? selectedPlayers.length + 1 : taskId ? taskSize : parseInt(document.getElementById("ih-target-size").value);
       body.build_type     = currentBuild;
       if (taskId) {
@@ -679,7 +714,7 @@
       .then(data => {
         if (data.ok) {
           if (data.purchase_url) { window.location.assign(data.purchase_url); return; }
-          showResult("ok", `Invite sent to ${selectedPlayers.length} player(s).`);
+          showResult("ok", `${currentType === "message" ? "Message" : "Invite"} sent to ${data.count ?? selectedPlayers.length} player(s).`);
           selectedPlayers = [];
           renderSelected();
           msgInput.value = "";
@@ -706,9 +741,15 @@
   // ── Inbox ──────────────────────────────────────────────────────────
   {% translate "Accepted" as invitation_accepted_label %}
   {% translate "Accepted invitation" as invitation_accepted_history_label %}
-  {% translate "No accepted invitations yet." as no_accepted_invitations_label %}
-  {% translate "Show all accepted" as show_all_accepted_label %}
-  {% translate "Hide accepted history" as hide_accepted_history_label %}
+  {% translate "No history yet." as no_accepted_invitations_label %}
+  {% translate "Show all" as show_all_accepted_label %}
+  {% translate "Hide history" as hide_accepted_history_label %}
+  {% translate "Read" as message_read_label %}
+  {% translate "Reply" as message_reply_label %}
+  {% translate "Message" as message_type_label %}
+  const READ_LABEL = '{{ message_read_label|escapejs }}';
+  const REPLY_LABEL = '{{ message_reply_label|escapejs }}';
+  const MESSAGE_LABEL = '{{ message_type_label|escapejs }}';
   const INVITATION_ACCEPTED_LABEL = '{{ invitation_accepted_label|escapejs }}';
   const INVITATION_ACCEPTED_HISTORY_LABEL = '{{ invitation_accepted_history_label|escapejs }}';
   const NO_ACCEPTED_INVITATIONS_LABEL = '{{ no_accepted_invitations_label|escapejs }}';
@@ -724,6 +765,7 @@
     }
     const visible = acceptedHistoryExpanded ? acceptedHistory : acceptedHistory.slice(0, 1);
     historyList.innerHTML = visible.map(inv => buildAcceptedHistoryCard(inv)).join("");
+    bindMessageActions(historyList, visible);
     if (historyToggle) {
       historyToggle.hidden = acceptedHistory.length < 2;
       historyToggle.setAttribute("aria-expanded", acceptedHistoryExpanded ? "true" : "false");
@@ -753,7 +795,7 @@
   }
 
   function buildAcceptedHistoryCard(inv) {
-    const typeLabel = inv.invite_type === "play" ? "Play" : "Team Build";
+    const typeLabel = inv.invite_type === "message" ? MESSAGE_LABEL : inv.invite_type === "play" ? "Play" : "Team Build";
     const typeCls = inv.invite_type === "play" ? "play" : "";
     let meta = "";
     if (inv.play_time) meta += `<i class="fas fa-clock"></i> ${fmtTime(inv.play_time)}  `;
@@ -765,13 +807,13 @@
           <span class="ih-invite-card-from">${escHtml(inv.sender_name)}</span>
           <span>
             <span class="ih-invite-card-type ${typeCls}">${typeLabel}</span>
-            <span class="ih-invite-status"><i class="fas fa-check"></i> ${INVITATION_ACCEPTED_LABEL}</span>
+            <span class="ih-invite-status"><i class="fas fa-check"></i> ${inv.invite_type === "message" ? READ_LABEL : INVITATION_ACCEPTED_LABEL}</span>
           </span>
         </div>
         ${inv.message ? `<div class="ih-invite-card-msg">"${escHtml(inv.message)}"</div>` : ""}
         ${inv.play_notes ? `<div class="ih-invite-card-meta">${escHtml(inv.play_notes)}</div>` : ""}
         ${meta ? `<div class="ih-invite-card-meta">${meta}</div>` : ""}
-        <div class="ih-invite-history-note"><i class="fas fa-check-circle"></i> ${INVITATION_ACCEPTED_HISTORY_LABEL}</div>
+        ${inv.invite_type === "message" ? messageActions(inv, true) : `<div class="ih-invite-history-note"><i class="fas fa-check-circle"></i> ${INVITATION_ACCEPTED_HISTORY_LABEL}</div>`}
       </div>`;
   }
 
@@ -785,10 +827,11 @@
       return;
     }
     inboxList.innerHTML = invites.map(inv => buildInviteCard(inv)).join("");
-    inboxList.querySelectorAll(".ih-accept-btn").forEach(btn => {
+    bindMessageActions(inboxList, invites);
+    inboxList.querySelectorAll(".ih-accept-btn[data-token]").forEach(btn => {
       btn.addEventListener("click", () => respondInvite(btn.dataset.token, "accept", btn));
     });
-    inboxList.querySelectorAll(".ih-reject-btn").forEach(btn => {
+    inboxList.querySelectorAll(".ih-reject-btn[data-token]").forEach(btn => {
       btn.addEventListener("click", () => respondInvite(btn.dataset.token, "reject", btn));
     });
   }
@@ -806,7 +849,7 @@
   }
 
   function buildInviteCard(inv) {
-    const typeLabel = inv.invite_type === "play" ? "Play" : "Team Build";
+    const typeLabel = inv.invite_type === "message" ? MESSAGE_LABEL : inv.invite_type === "play" ? "Play" : "Team Build";
     const typeCls   = inv.invite_type === "play" ? "play" : "";
     let meta = "";
     if (inv.play_time) meta += `<i class="fas fa-clock"></i> ${fmtTime(inv.play_time)}  `;
@@ -820,11 +863,46 @@
         </div>
         ${inv.message ? `<div class="ih-invite-card-msg">"${escHtml(inv.message)}"</div>` : ""}
         ${meta ? `<div class="ih-invite-card-meta">${meta}</div>` : ""}
-        <div class="ih-invite-actions">
+        ${inv.invite_type === "message" ? messageActions(inv, false) : `<div class="ih-invite-actions">
           <button class="ih-accept-btn" data-token="${inv.token}"><i class="fas fa-check"></i> Accept</button>
           <button class="ih-reject-btn" data-token="${inv.token}"><i class="fas fa-times"></i> Decline</button>
-        </div>
+        </div>`}
       </div>`;
+  }
+
+  function messageActions(inv, read) {
+    return `<div class="ih-invite-actions">
+      ${read ? "" : `<button type="button" class="ih-reject-btn ih-read-message" data-id="${inv.id}">${READ_LABEL}</button>`}
+      ${taskId || purchaseOffer ? "" : `<button type="button" class="ih-accept-btn ih-reply-message" data-id="${inv.id}">${REPLY_LABEL}</button>`}
+    </div>`;
+  }
+  function markRead(inv, btn) {
+    btn.disabled = true;
+    return fetch(`/invites/${inv.token}/read/`, {
+      method:"POST", headers:{"X-CSRFToken":getCsrf()}
+    }).then(r=>r.json()).then(data=>{
+      if (!data.ok) throw Error("Read failed");
+      loadInbox();
+      loadAcceptedHistory();
+    }).catch(()=>{btn.disabled=false;});
+  }
+  function bindMessageActions(root, messages) {
+    root.querySelectorAll(".ih-read-message,.ih-reply-message").forEach(btn=>{
+      // Message controls must never enter the legacy accept/reject path.
+      btn.classList.remove("ih-accept-btn","ih-reject-btn");
+      btn.classList.add("ih-message-action");
+      btn.addEventListener("click",()=>{
+        const inv=messages.find(x=>x.id===Number(btn.dataset.id));
+        if (!inv || inv.invite_type!=="message") return;
+        if (btn.classList.contains("ih-reply-message")) {
+          document.getElementById("btn-type-message").click();
+          selectedPlayers=[];
+          addPlayer({id:inv.sender_id,name:inv.sender_name,team_name:""});
+          msgInput.focus();
+        }
+        if (inv.token) markRead(inv,btn);
+      });
+    });
   }
 
   function respondInvite(token, action, btn) {
@@ -1065,6 +1143,7 @@
   // If there is no global player identity, preserve the standalone load.
   {% if not notify_player_id %}loadInbox();{% endif %}
   loadAcceptedHistory();
+  renderRecent();
 })();
 </script>
 {% endblock %}

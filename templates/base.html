@@ -690,6 +690,7 @@
     -->
     {% if notify_player_id %}
     {% translate "New invite from" as invite_from_label %}
+    {% translate "New message from" as message_from_label %}
     {% translate "someone" as invite_someone_label %}
     {% translate "Tap to view" as invite_tap_to_view_label %}
     {% translate "A new match is available and requires action from your side." as match_alert_new_label %}
@@ -708,6 +709,7 @@
 
         var PLAYER_ID   = {{ notify_player_id }};
         var INVITE_FROM_LABEL = '{{ invite_from_label|escapejs }}';
+        var MESSAGE_FROM_LABEL = '{{ message_from_label|escapejs }}';
         var INVITE_SOMEONE_LABEL = '{{ invite_someone_label|escapejs }}';
         var INVITE_TAP_TO_VIEW_LABEL = '{{ invite_tap_to_view_label|escapejs }}';
         var MATCH_ALERT_NEW_LABEL = '{{ match_alert_new_label|escapejs }}';
@@ -909,7 +911,7 @@
                     inboxRevision++;
                     setBadge(true);
                     showToast(
-                        INVITE_FROM_LABEL + ' ' + (msg.sender_name || INVITE_SOMEONE_LABEL),
+                        (msg.invite_type === 'message' ? MESSAGE_FROM_LABEL : INVITE_FROM_LABEL) + ' ' + (msg.sender_name || INVITE_SOMEONE_LABEL),
                         msg.message || INVITE_TAP_TO_VIEW_LABEL,
                         { icon: 'fa-envelope', url: '/invites/' }
                     );
