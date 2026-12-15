@@ -1,5 +1,4 @@
-import json
-from html.parser import HTMLParser
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 from courts.models import Court, CourtComplex
@@ -44,3 +43,9 @@ class NearbyCourtsTests(TestCase):
     def test_home_guest_shortcut(self):
         response = self.client.get(reverse("home"))
         self.assertContains(response, reverse("nearby_courts") + "?locate=1")
+
+    def test_greek_catalogue(self):
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"
+        response = self.client.get(reverse("nearby_courts"))
+        self.assertContains(response, "Βρες γήπεδα κοντά μου")
+        self.assertContains(response, "Ακτίνα αναζήτησης")
