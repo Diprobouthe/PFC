@@ -3,7 +3,8 @@ invites/models.py
 =================
 Targeted invitation system for PFC.
 
-Two invitation types:
+Three invitation types:
+  - MESSAGE       : short direct message, read without acceptance
   - PLAY_INVITE   : invite player(s) to play at a time/place (no team created)
   - TEAM_BUILD    : invite players to form a team (normal or tournament)
 

@@ -5,7 +5,7 @@ HTTP views for the PFC invitation system.
 
 Endpoints:
     GET  /invites/                          — invite hub (send + inbox)
-    POST /invites/send/                     — send play or team-build invite
+    POST /invites/send/                     — send message, play or team-build invite
     POST /invites/<token>/accept/           — accept an invite
     POST /invites/<token>/reject/           — reject an invite
     GET  /invites/inbox/                    — JSON: pending invites for current player
@@ -117,7 +117,7 @@ def send_invite(request):
     """
     POST /invites/send/
     Body (JSON):
-        invite_type      : "play" | "team_build"
+        invite_type      : "message" | "play" | "team_build"
         recipient_ids    : [int, ...]          — Player PKs
         message          : str (max 200 chars, optional)
 
@@ -469,7 +469,7 @@ def inbox(request):
 
 @require_GET
 def accepted_history(request):
-    """GET /invites/history/ — read-only accepted Invitation history."""
+    """GET /invites/history/ — accepted invitations and read messages."""
     player = _get_current_player(request)
     if not player:
         return JsonResponse({"error": "Not authenticated"}, status=401)

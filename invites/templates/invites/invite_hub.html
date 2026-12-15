@@ -85,7 +85,7 @@
 
     <!-- Optional message -->
     <div class="ih-field">
-      <label class="ih-label">Message <span class="ih-optional">(optional, max 200 chars)</span></label>
+      <label class="ih-label" for="ih-message">Message <span class="ih-optional" id="ih-message-optional">(max 200 chars)</span></label>
       <input type="text" id="ih-message" class="ih-input" maxlength="200" placeholder="e.g. Let's play at 7pm">
       <div class="ih-char-count"><span id="ih-msg-count">0</span>/200</div>
     </div>
@@ -494,6 +494,7 @@
 <script>
 (function () {
   "use strict";
+  if (!document.getElementById("ih-player-search")) return;
 
   // ── State ──────────────────────────────────────────────────────────
   let selectedPlayers = [];   // [{id, name, team_name}]
@@ -665,6 +666,7 @@
   }
 
   function updateSendBtn() {
+    document.getElementById("ih-message-optional").textContent = currentType === "message" ? "(max 200 chars)" : "(optional, max 200 chars)";
     sendBtn.disabled = purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim());
   }
   if (taskInclude) {
@@ -872,8 +874,8 @@
 
   function messageActions(inv, read) {
     return `<div class="ih-invite-actions">
-      ${read ? "" : `<button type="button" class="ih-reject-btn ih-read-message" data-id="${inv.id}">${READ_LABEL}</button>`}
-      ${taskId || purchaseOffer ? "" : `<button type="button" class="ih-accept-btn ih-reply-message" data-id="${inv.id}">${REPLY_LABEL}</button>`}
+      ${read ? "" : `<button type="button" class="ih-message-action ih-read-message" data-id="${inv.id}">${READ_LABEL}</button>`}
+      ${taskId || purchaseOffer ? "" : `<button type="button" class="ih-message-action ih-reply-message" data-id="${inv.id}">${REPLY_LABEL}</button>`}
     </div>`;
   }
   function markRead(inv, btn) {
@@ -888,9 +890,6 @@
   }
   function bindMessageActions(root, messages) {
     root.querySelectorAll(".ih-read-message,.ih-reply-message").forEach(btn=>{
-      // Message controls must never enter the legacy accept/reject path.
-      btn.classList.remove("ih-accept-btn","ih-reject-btn");
-      btn.classList.add("ih-message-action");
       btn.addEventListener("click",()=>{
         const inv=messages.find(x=>x.id===Number(btn.dataset.id));
         if (!inv || inv.invite_type!=="message") return;
@@ -1144,6 +1143,7 @@
   {% if not notify_player_id %}loadInbox();{% endif %}
   loadAcceptedHistory();
   renderRecent();
+  updateSendBtn();
 })();
 </script>
 {% endblock %}

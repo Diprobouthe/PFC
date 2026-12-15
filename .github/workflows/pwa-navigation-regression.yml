@@ -19,6 +19,7 @@ on:
       - 'pfc_core/tests/test_notification_transport.js'
       - 'invites/**'
       - 'pfc_core/tests/test_lightweight_messages.py'
+      - 'pfc_core/tests/test_recent_contacts.js'
       - 'community/integration.py'
       - 'static/css/pwa_navigation.css'
       - '.github/workflows/pwa-navigation-regression.yml'
@@ -58,3 +59,4 @@ jobs:
       - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_lightweight_messages --verbosity 2
       - run: node pfc_core/tests/test_pwa_navigation.js
       - run: node pfc_core/tests/test_notification_transport.js
+      - run: node pfc_core/tests/test_recent_contacts.js
