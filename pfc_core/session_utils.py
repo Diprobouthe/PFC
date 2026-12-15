@@ -137,7 +137,7 @@ class TeamPinSessionManager:
         """Get player object by codename (helper method)"""
         try:
             from friendly_games.models import PlayerCodename
-            player_codename = PlayerCodename.objects.get(codename=codename.upper())
+            player_codename = PlayerCodename.objects.select_related('player__team').get(codename=codename.upper())
             return player_codename.player
         except:
             return None

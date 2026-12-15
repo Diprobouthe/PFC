@@ -19,7 +19,11 @@ def auth_context(request):
     for unauthenticated visitors.
     """
     # Get codename session data (includes logged_in_player Player instance)
-    codename_context = SessionManager.get_session_context(request)
+    # Home already resolved the same identity in this GET. Reuse it only
+    # within this request; never cache authentication across requests.
+    codename_context = getattr(request, '_pfc_home_session_context', None)
+    if codename_context is None:
+        codename_context = SessionManager.get_session_context(request)
 
     # Get team session data
     team_context = TeamSessionManager.get_team_session_data(request)
