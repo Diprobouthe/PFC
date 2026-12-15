@@ -1,0 +1,97 @@
+{% load i18n %}
+<script>window.QR_RESOLVE_URL = "{% url 'qr_resolve_match' %}";</script>
+{% include "partials/qr_scanner_modal.html" %}
+{% translate "QR scanner is unavailable. Please reload and try again." as qr_scanner_unavailable %}
+{% translate "Finding" as qr_finding %}
+{% translate "next action…" as qr_next_action %}
+{% translate "No current action was found." as qr_no_current_action %}
+{% translate "Unable to resolve the player action." as qr_unable_to_resolve %}
+<script>
+// Same player-card Smart action from Home and the installed-app bar.
+// Other QR workflows keep their own scanner and event handler.
+(function() {
+    var buttons = Array.from(document.querySelectorAll('[data-pfc-player-scan]'));
+    var feedback = null, loading = false, resolving = false;
+    var labels = {
+        scannerUnavailable: '{{ qr_scanner_unavailable|escapejs }}',
+        finding: '{{ qr_finding|escapejs }}',
+        nextAction: '{{ qr_next_action|escapejs }}',
+        noCurrentAction: '{{ qr_no_current_action|escapejs }}',
+        unableToResolve: '{{ qr_unable_to_resolve|escapejs }}'
+    };
+    function getCookie(name) {
+        var value = '; ' + document.cookie;
+        var parts = value.split('; ' + name + '=');
+        return parts.length === 2 ? parts.pop().split(';').shift() : '';
+    }
+    function showFeedback(message, ok) {
+        if (!feedback) return;
+        feedback.textContent = message;
+        feedback.classList.toggle('text-success', Boolean(ok));
+        feedback.classList.toggle('text-danger', !ok);
+    }
+    function setDisabled(value) {
+        buttons.forEach(function(button) { button.disabled = value; });
+    }
+    function loadDecoder() {
+        if (typeof window.jsQR === 'function') return Promise.resolve();
+        // Non-Home pages do not download the decoder unless the user scans.
+        return new Promise(function(resolve, reject) {
+            var script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+            script.onload = function() {
+                if (typeof window.jsQR === 'function') resolve();
+                else { script.remove(); reject(new Error('QR decoder unavailable')); }
+            };
+            script.onerror = function() { script.remove(); reject(new Error('QR decoder unavailable')); };
+            document.head.appendChild(script);
+        });
+    }
+    buttons.forEach(function(button) {
+        button.addEventListener('click', async function() {
+            if (loading || resolving) return;
+            if (feedback) feedback.textContent = '';
+            feedback = document.getElementById(button.dataset.feedback);
+            loading = true;
+            setDisabled(true);
+            try {
+                await loadDecoder();
+                if (typeof window.openQrScanner !== 'function') throw new Error('QR scanner unavailable');
+                window.openQrScanner();
+            } catch (_) {
+                showFeedback(labels.scannerUnavailable, false);
+            } finally {
+                loading = false;
+                setDisabled(false);
+            }
+        });
+    });
+    document.addEventListener('qrPlayerResolved', function(event) {
+        if (!feedback || resolving || !event.detail) return;
+        resolving = true;
+        setDisabled(true);
+        showFeedback(labels.finding + ' ' + event.detail.player_name + ' ' + labels.nextAction, true);
+        fetch("{% url 'pfc_qr_next_action' %}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify({})
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            if (!data.ok) throw new Error(data.error || labels.noCurrentAction);
+            window.location.assign(data.next_url);
+        })
+        .catch(function(error) {
+            showFeedback(error.message || labels.unableToResolve, false);
+            resolving = false;
+            setDisabled(false);
+        });
+    });
+    window.addEventListener('pageshow', function(event) {
+        if (!event.persisted) return;
+        loading = resolving = false;
+        setDisabled(false);
+        if (feedback) feedback.textContent = '';
+    });
+})();
+</script>

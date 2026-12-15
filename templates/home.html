@@ -504,11 +504,11 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
     {% endif %}
 
     <!-- Existing QR scan action: scans another player's card, not this user's QR. -->
-    {% if request.session.player_codename %}
-    <button type="button" id="homeQrActionBtn" class="home-qr-panel">
+    {% if pwa_nav_player %}
+    <button type="button" id="homeQrActionBtn" class="home-qr-panel pfc-browser-only" data-pfc-player-scan data-feedback="homeQrFeedback">
         <i class="fas fa-qrcode" aria-hidden="true"></i>{% translate "Scan Player QR" %}
     </button>
-    <div id="homeQrFeedback" class="home-qr-feedback" aria-live="polite"></div>
+    <div id="homeQrFeedback" class="home-qr-feedback pfc-browser-only" aria-live="polite"></div>
     {% else %}
     <a href="{% url 'player_auth:login' %}" class="home-qr-panel">
         <i class="fas fa-qrcode" aria-hidden="true"></i>{% translate "Scan Player QR" %}
@@ -686,10 +686,6 @@ function toggleSec(id, btn) {
     }
 }
 
-{% if request.session.player_codename %}
-window.QR_RESOLVE_URL = "{% url 'qr_resolve_match' %}";
-{% endif %}
-
 // Show tournament form buttons only when team is logged in
 document.addEventListener('DOMContentLoaded', function () {
     {% if request.session.team_pin %}
@@ -737,66 +733,6 @@ function manualHereSuccess(d){
 }
 manualHereState.available={{ home_here_available|yesno:"true,false" }};
 updateManualHereAvailability();
-</script>
-{% include 'partials/qr_scanner_modal.html' %}
-{% translate "QR scanner is unavailable. Please reload and try again." as qr_scanner_unavailable %}
-{% translate "Finding" as qr_finding %}
-{% translate "next action…" as qr_next_action %}
-{% translate "No current action was found." as qr_no_current_action %}
-{% translate "Unable to resolve the player action." as qr_unable_to_resolve %}
-<script>
-(function() {
-    var scanButton = document.getElementById('homeQrActionBtn');
-    var feedback = document.getElementById('homeQrFeedback');
-    var homeQrI18n = {
-        scannerUnavailable: '{{ qr_scanner_unavailable|escapejs }}',
-        finding: '{{ qr_finding|escapejs }}',
-        nextAction: '{{ qr_next_action|escapejs }}',
-        noCurrentAction: '{{ qr_no_current_action|escapejs }}',
-        unableToResolve: '{{ qr_unable_to_resolve|escapejs }}'
-    };
-    var resolving = false;
-    function getCookie(name) {
-        var value = '; ' + document.cookie;
-        var parts = value.split('; ' + name + '=');
-        return parts.length === 2 ? parts.pop().split(';').shift() : '';
-    }
-    function showFeedback(message, ok) {
-        if (!feedback) return;
-        feedback.className = 'home-qr-feedback ' + (ok ? 'text-success' : 'text-danger');
-        feedback.textContent = message;
-    }
-    if (scanButton) {
-        scanButton.addEventListener('click', function() {
-            if (typeof openQrScanner !== 'function') {
-                showFeedback(homeQrI18n.scannerUnavailable, false);
-                return;
-            }
-            openQrScanner();
-        });
-    }
-    document.addEventListener('qrPlayerResolved', function(event) {
-        if (resolving) return;
-        resolving = true;
-        if (scanButton) scanButton.disabled = true;
-        showFeedback(homeQrI18n.finding + ' ' + event.detail.player_name + ' ' + homeQrI18n.nextAction, true);
-        fetch("{% url 'pfc_qr_next_action' %}", {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
-            body: JSON.stringify({})
-        })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (!data.ok) throw new Error(data.error || homeQrI18n.noCurrentAction);
-            window.location.assign(data.next_url);
-        })
-        .catch(function(error) {
-            showFeedback(error.message || homeQrI18n.unableToResolve, false);
-            resolving = false;
-            if (scanButton) scanButton.disabled = false;
-        });
-    });
-})();
 </script>
 {% endif %}
 {% endblock %}

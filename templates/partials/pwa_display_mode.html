@@ -1,0 +1,11 @@
+// An installed PWA is a presentation mode, not a separate login or application.
+(function () {
+    const mode = window.matchMedia && window.matchMedia('(display-mode: standalone)');
+    function update() {
+        document.documentElement.classList.toggle('pfc-app-mode',
+            Boolean((mode && mode.matches) || navigator.standalone === true));
+    }
+    update();
+    if (mode && mode.addEventListener) mode.addEventListener('change', update);
+    else if (mode && mode.addListener) mode.addListener(update);
+})();
