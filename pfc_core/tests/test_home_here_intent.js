@@ -1,71 +1,108 @@
-// Exercise the actual inline boot handlers with a minimal browser double.
+// Both real templates include the same GPS implementation and button.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const key = "pfc:home-here-intent";
-const now = 1760000000000;
 const home = fs.readFileSync("templates/home.html", "utf8");
 const billboard = fs.readFileSync("billboard/templates/billboard/billboard_list.html", "utf8");
-const homeStart = home.indexOf("    var here = document.getElementById('homeHereShortcut');");
-const homeEnd = home.indexOf("    var weather =", homeStart);
-assert.ok(homeStart >= 0 && homeEnd > homeStart);
-const bootStart = billboard.indexOf("document.addEventListener('DOMContentLoaded',async()=>{");
-const bootEnd = billboard.indexOf("\nasync function fetchDefaults", bootStart);
-assert.ok(bootStart >= 0 && bootEnd > bootStart);
-const boot = billboard.slice(bootStart, bootEnd)
-    .replace(/^[ \t]*\{% if courts %\}.*\{% endif %\}[^\n]*\n/m, "");
-function storage() {
-    const data = new Map();
-    return {
-        getItem: k => data.has(k) ? data.get(k) : null,
-        setItem: (k, v) => data.set(k, String(v)),
-        removeItem: k => data.delete(k),
-    };
+const source = fs.readFileSync("templates/partials/manual_here_script.html", "utf8");
+const button = fs.readFileSync("templates/partials/manual_here_button.html", "utf8");
+for (const page of [home,billboard]) {
+    assert.ok(page.includes('{% include "partials/manual_here_script.html" %}'));
+    assert.ok(page.includes('{% include "partials/manual_here_button.html"'));
+    assert.ok(!page.includes("pfc:home-here-intent"));
+    assert.ok(!page.includes("async function oneTapHere()"));
 }
-function tapHome(s, event = {}) {
-    let handler;
-    vm.runInNewContext(home.slice(homeStart, homeEnd), {
-        document: {getElementById: () => ({addEventListener: (name, cb) => {handler = cb;}})},
-        sessionStorage: s, Date: {now: () => now},
+assert.ok(button.includes('onclick="oneTapHere()"'));
+// Translation tags are the only Django syntax in the shared script.
+const shared = source.replace("{% load i18n %}","")
+    .replace(/\{% translate "([^"]*)" %\}/g, (_, value)=>value.replace(/'/g,"\\'"));
+function adapter(page) {
+    const start=page.indexOf("function manualHereSuccess(d){");
+    const end=page.indexOf("\n}",start)+2;
+    assert.ok(start>=0&&end>start);
+    return page.slice(start,end);
+}
+function setup(page,responses,errors=[],url="/") {
+    const now=Date.now();
+    const requests=[],gps=[],nav=[],messages=[],options=[];
+    const button={dataset:{readyLabel:"Ready",busyLabel:"Busy",successLabel:"Success"},style:{},setAttribute(){}};
+    const label={};
+    const panel={style:{},innerHTML:"",querySelectorAll(){return options;}};
+    const option={dataset:{confirmVenue:"8"},addEventListener(n,fn){this.click=fn;}};
+    options.push(option);
+    const elements={"btn-im-here":button,"here-label":label,"bb-venue-confirmation":panel,"anon-toggle":{checked:false}};
+    const location=new URL(url,"https://pfc.events");
+    location.replace=href=>nav.push(href);
+    location.reload=()=>nav.push("home-reload");
+    const context=vm.createContext({
+        document:{getElementById:id=>elements[id]||null,cookie:"csrftoken=test-token"},
+        navigator:{geolocation:{getCurrentPosition(ok,fail,opts){
+            gps.push(opts);
+            if(errors.length)fail({code:errors.shift()});
+            else ok({coords:{latitude:37.99,longitude:23.73,accuracy:12},timestamp:now});
+        }}},
+        fetch:async(url,opts)=>{
+            requests.push({url,headers:opts.headers,body:JSON.parse(opts.body)});
+            const data=responses.shift();
+            if(data instanceof Error)throw data;
+            return {json:async()=>data};
+        },
+        window:{location},URL,URLSearchParams,toast:msg=>messages.push(msg),
+        setTimeout:fn=>fn()
     });
-    handler(event);
+    vm.runInContext(shared+"\n"+adapter(page)+"\nmanualHereState.available=true;updateManualHereAvailability();",context);
+    return {tap:()=>vm.runInContext("oneTapHere()",context),requests,gps,nav,messages,button,label,panel,option};
 }
-async function load(url, s, ready = true, time = now) {
-    let handler, here = 0, going = 0;
-    const window = {location: new URL(url, "https://pfc.events")};
-    const BB = {defaultsReady: false};
-    const history = {state: null, replaceState: (state, title, href) => {window.location = new URL(href);}};
-    vm.runInNewContext(boot, {
-        document: {addEventListener: (name, cb) => {handler = cb;}, getElementById: () => null},
-        window, history, sessionStorage: s, Date: {now: () => time}, URL, URLSearchParams, BB,
-        fetchDefaults: async () => {BB.defaultsReady = ready;},
-        _initCommunityPresence: () => {},
-        oneTapHere: () => {here++;},
-        oneTapGoingOpen: () => {going++;},
-        setTimeout: fn => fn(),
+async function boot(url) {
+    const start=billboard.indexOf("document.addEventListener('DOMContentLoaded',async()=>{");
+    const end=billboard.indexOf("\nasync function fetchDefaults",start);
+    let handler,here=0,going=0;
+    vm.runInNewContext(billboard.slice(start,end).replace(/^[ \t]*\{% if courts %\}.*\{% endif %\}[^\n]*\n/m,""),{
+        document:{addEventListener:(n,cb)=>handler=cb,getElementById:()=>null},
+        window:{location:new URL(url,"https://pfc.events")},URLSearchParams,URL,
+        fetchDefaults:async()=>{},_initCommunityPresence:()=>{},
+        oneTapHere:()=>here++,oneTapGoingOpen:()=>going++,setTimeout:fn=>fn()
     });
     await handler();
-    return {here, going, url: window.location.href};
+    return {here,going};
 }
-(async () => {
-    const s = storage();
-    tapHome(s);
-    assert.equal(s.getItem(key), String(now));
-    let first = await load("/billboard/?action=here", s);
-    assert.equal(first.here, 1);
-    assert.equal(s.getItem(key), null);
-    assert.equal(new URL(first.url).searchParams.has("action"), false);
-    assert.equal((await load(first.url, s)).here, 0);
-    assert.equal((await load("/billboard/?action=here", s)).here, 0);
-    tapHome(s, {ctrlKey: true});
-    assert.equal(s.getItem(key), null);
-    tapHome(s);
-    assert.equal((await load("/billboard/?action=here", s, true, now + 60001)).here, 0);
-    tapHome(s);
-    assert.equal((await load("/billboard/?action=here", s, false)).here, 0);
-    assert.equal(s.getItem(key), null);
-    assert.equal((await load("/billboard/", s)).here, 0);
-    assert.equal((await load("/billboard/?action=going", s)).going, 1);
-    assert.equal((await load("/billboard/?action=arrival&going_entry_id=42", s)).here, 1);
-    console.log("Home check-in intent and existing Billboard entry points passed");
-})().catch(err => {console.error(err); process.exitCode = 1;});
+(async()=>{
+    // Same exact API, GPS and anonymity on both pages; only the success adapter differs.
+    for(const page of [home,billboard]){
+        const isHome=page===home;
+        let x=setup(page,[{ok:true,court:"PETA",court_id:1}],[],isHome?"/":"/billboard/?action=arrival&going_entry_id=42");
+        assert.equal(x.gps.length,0);assert.equal(x.requests.length,0);
+        await x.tap();
+        assert.equal(x.gps.length,1);assert.equal(x.requests.length,1);
+        assert.equal(x.requests[0].url,"/billboard/api/im-here/");
+        assert.equal(x.requests[0].headers["X-CSRFToken"],"test-token");
+        assert.equal(x.requests[0].body.is_anonymous,true);
+        assert.equal(x.requests[0].body.accuracy,12);
+        assert.equal("court_id" in x.requests[0].body,false);
+        assert.equal(x.requests[0].body.going_entry_id,isHome?undefined:42);
+        assert.equal(x.label.textContent,"Success");assert.equal(x.button.disabled,true);
+        assert.deepEqual(x.nav,[isHome?"home-reload":"https://pfc.events/billboard/?court_id=1"]);
+        await x.tap();assert.equal(x.requests.length,1);
+        x=setup(page,[{ok:false,error:"Not at courts"}]);
+        await x.tap();assert.ok(x.messages.at(-1).includes("Not at courts"));
+        assert.equal(x.nav.length,0);assert.equal(x.button.disabled,false);
+        x=setup(page,[{ok:false,requires_venue_confirmation:true,verification:{venues:[{id:8,name:"B"}]}},{ok:true,court:"B",court_id:8}]);
+        await x.tap();assert.equal(x.panel.style.display,"flex");assert.equal(x.nav.length,0);
+        await x.option.click();
+        assert.equal(x.requests[1].body.court_id,8);
+        assert.equal(x.requests[1].body.confirm_ambiguous_venue,true);
+        assert.equal(x.nav.length,1);
+        x=setup(page,[{ok:true,court:"PETA"}],[2]);
+        await x.tap();assert.equal(x.gps.length,2);assert.equal(x.requests.length,1);
+        assert.equal(x.gps[0].timeout,15000);assert.equal(x.gps[1].timeout,20000);
+        x=setup(page,[],[1]);await x.tap();assert.equal(x.requests.length,0);
+        assert.ok(x.messages.at(-1).includes("location permission"));
+        x=setup(page,[new Error("offline")]);await x.tap();assert.equal(x.nav.length,0);
+        assert.ok(x.messages.at(-1).includes("check-in request could not be completed"));
+    }
+    assert.deepEqual(await boot("/billboard/"),{here:0,going:0});
+    assert.deepEqual(await boot("/billboard/?action=here"),{here:0,going:0});
+    assert.deepEqual(await boot("/billboard/?action=going"),{here:0,going:1});
+    assert.deepEqual(await boot("/billboard/?action=arrival&going_entry_id=42"),{here:1,going:0});
+    console.log("Shared I'm Here GPS, API, retry, confirmation and page adapters passed");
+})().catch(err=>{console.error(err);process.exitCode=1;});

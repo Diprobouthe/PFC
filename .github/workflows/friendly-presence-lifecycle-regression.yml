@@ -13,6 +13,9 @@ on:
       - 'billboard/templates/billboard/billboard_list.html'
       - 'templates/home.html'
       - 'templates/partials/home_presence_prompt.html'
+      - 'templates/partials/manual_here_button.html'
+      - 'templates/partials/manual_here_script.html'
+      - 'billboard/tests.py'
       - 'static/js/home_presence_prompt.js'
       - 'locale/el/LC_MESSAGES/django.po'
       - 'locale/el/LC_MESSAGES/django.mo'
@@ -63,10 +66,10 @@ jobs:
             friendly_games.tests.test_expiration_and_cancel \
             pfc_core.test_smart_identity_presence \
             pfc_core.test_smart_router_no_global_expiration \
-            pfc_core.tests.test_home_weather \
+            pfc_core.tests.test_home_weather billboard.tests \
             --verbosity 2
       - name: Home proximity script syntax
         run: node --check static/js/home_presence_prompt.js
 
-      - name: Home check-in intent and Billboard entry points
+      - name: Shared I'm Here button and Billboard entry points
         run: node pfc_core/tests/test_home_here_intent.js

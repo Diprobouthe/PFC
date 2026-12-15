@@ -96,12 +96,7 @@ canvas.bb-chart{width:100%!important;max-height:180px}
       <span class="bb-live-label">LIVE</span>
     </div>
     <div class="bb-onetap-row">
-      <button type="button" class="bb-onetap-btn bb-btn-here" id="btn-im-here" onclick="oneTapHere()" disabled
-        data-ready-label="{% translate "I'm here" %}" data-busy-label="{% translate "Locating you…" %}" data-success-label="{% translate "You're here!" %}">
-        <i class="fas fa-map-marker-alt bb-btn-icon" aria-hidden="true"></i>
-        <span class="bb-btn-label" id="here-label" aria-live="polite">{% translate "I'm here" %}</span>
-        <span class="bb-btn-sub">{% translate "At the courts" %}</span>
-      </button>
+      {% include "partials/manual_here_button.html" %}
       <button type="button" class="bb-onetap-btn bb-btn-going" id="btn-going" onclick="setGoingOpen(!BB.expandOpen)" aria-controls="expand-panel" aria-expanded="false">
         <i class="fas fa-walking bb-btn-icon" aria-hidden="true"></i>
         <span class="bb-btn-label">{% translate "I'm going" %}</span>
@@ -341,25 +336,9 @@ canvas.bb-chart{width:100%!important;max-height:180px}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const BB={defaults:{},courts:[],dateMode:'today',timeMode:'plus30',expandOpen:false,charts:{},friendlyPresenceActive:false,manualHereAvailable:false,manualHereBusy:false,manualHereSucceeded:false,defaultsReady:false,defaultsRequest:0,communityCourtId:null,activeGoing:[],recentCanceledGoing:null};
+const BB={defaults:{},courts:[],dateMode:'today',timeMode:'plus30',expandOpen:false,charts:{},friendlyPresenceActive:false,defaultsReady:false,defaultsRequest:0,communityCourtId:null,activeGoing:[],recentCanceledGoing:null};
 document.addEventListener('DOMContentLoaded',async()=>{
   const params = new URLSearchParams(window.location.search);
-  // Only an explicit, recent Home button click may start a quick check-in.
-  // Consume the tab-local intent before any asynchronous work. Refreshes,
-  // copied links and ordinary Billboard visits must not trigger check-in.
-  let homeHereRequested = false;
-  if (params.get('action') === 'here') {
-    try {
-      const intent = Number(sessionStorage.getItem('pfc:home-here-intent'));
-      sessionStorage.removeItem('pfc:home-here-intent');
-      const age = Date.now() - intent;
-      homeHereRequested = intent > 0 && age >= 0 && age <= 60000;
-    } catch (_) { /* Fall back to the normal manual Billboard button. */ }
-    const clean = new URL(window.location.href);
-    clean.searchParams.delete('action');
-    clean.searchParams.delete('going_entry_id');
-    history.replaceState(history.state, '', clean.href);
-  }
   const requestedCourt = params.get('court_id');
   const selector=document.getElementById('sel-court');
   if(requestedCourt && selector && Array.from(selector.options).some(o=>o.value===requestedCourt))selector.value=requestedCourt;
@@ -377,8 +356,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // deliberately taps the reminder.
   if (params.get('action') === 'arrival') {
     setTimeout(oneTapHere, 150);
-  } else if (homeHereRequested && BB.defaultsReady) {
-    oneTapHere();
   }
 });
 async function fetchDefaults(courtId, initial=false, refreshFriendly=false){
@@ -395,7 +372,7 @@ async function fetchDefaults(courtId, initial=false, refreshFriendly=false){
       if(tog) tog.checked = !d.last_anonymous; // "Show my name" = NOT anonymous
     }
     BB.friendlyPresenceActive = Boolean(d.friendly_presence_active);
-    BB.manualHereAvailable = Boolean(d.manual_here_available);
+    manualHereState.available = Boolean(d.manual_here_available);
     BB.activeGoing = d.active_going || [];
     BB.recentCanceledGoing = d.recent_canceled_going || null;
     renderGoingStatus();
@@ -415,24 +392,11 @@ async function fetchDefaults(courtId, initial=false, refreshFriendly=false){
     BB.defaultsReady=true;
   }catch(e){if(request===BB.defaultsRequest)toast('⚠️ {% translate "Unable to load Billboard. Refresh and try again." %}');}
 }
-function updateManualHereAvailability(){
-  const button = document.getElementById('btn-im-here');
-  if(!button) return;
-  const available = Boolean(BB.manualHereAvailable);
-  button.disabled = !available || BB.manualHereBusy || BB.manualHereSucceeded;
-  button.style.opacity = BB.manualHereBusy && !BB.manualHereSucceeded ? '.75' : (available ? '1' : '.45');
-  const label=document.getElementById('here-label');
-  if(label)label.textContent=BB.manualHereSucceeded?button.dataset.successLabel:(BB.manualHereBusy?button.dataset.busyLabel:button.dataset.readyLabel);
-  button.setAttribute('aria-busy',String(BB.manualHereBusy && !BB.manualHereSucceeded));
-  button.style.cursor = BB.manualHereBusy ? 'wait' : (available && !BB.manualHereSucceeded ? 'pointer' : 'default');
-  button.title = available ? '' : '{% translate "Manual check-in is unavailable because this Court Complex has no location configured." %}';
-}
 function onCourtChange(){
   // The selector controls browsing and planned arrivals, not GPS check-in.
   const cid=document.getElementById('sel-court')?.value||'';
   fetchDefaults(cid);
 }
-function escapeStatusText(value){return String(value||'').replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
 function renderGoingStatus(){
   const root=document.getElementById('going-status');
   if(!root) return;
@@ -479,129 +443,13 @@ function getPayload(){
   const msg=document.getElementById('expand-message')?.value||'';
   return{court_id:courtId,scheduled_date:date,scheduled_time:customTime,arrival_mode:arrivalMode,message:msg};
 }
-const MANUAL_HERE_INITIAL_TIMEOUT_MS=15000;
-const MANUAL_HERE_RETRY_TIMEOUT_MS=20000;
-function requestManualHereLocation(timeoutMs){
-  return new Promise((resolve, reject) => {
-    if(!navigator.geolocation){ reject({code:'unsupported'}); return; }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy:true,
-      timeout:timeoutMs,
-      maximumAge:0,
-    });
-  });
-}
-function locationFailure(error, initialError){
-  return {
-    pfcLocationFailure:true,
-    code:error&&typeof error.code==='number'?error.code:null,
-    message:String((error&&error.message)||''),
-    initialCode:initialError&&typeof initialError.code==='number'?initialError.code:null,
-    initialMessage:String((initialError&&initialError.message)||''),
-  };
-}
-async function requestManualHereLocationWithRetry(){
-  try{return await requestManualHereLocation(MANUAL_HERE_INITIAL_TIMEOUT_MS);}
-  catch(firstError){
-    const firstCode=firstError&&firstError.code;
-    if(firstCode!==2&&firstCode!==3) throw firstError;
-    try{return await requestManualHereLocation(MANUAL_HERE_RETRY_TIMEOUT_MS);}
-    catch(retryError){throw locationFailure(retryError,firstError);}
-  }
-}
-function locationDiagnostic(error){
-  const code=error&&error.code!==null&&typeof error.code!=='undefined'?String(error.code):'{% translate "unknown" %}';
-  const message=String((error&&error.message)||'')||'{% translate "No browser error message was provided." %}';
-  let diagnostic='{% translate "Diagnostic" %}: {% translate "browser error.code" %}='+code+'; {% translate "browser error.message" %}='+message;
-  if(error&&error.initialCode!==null&&typeof error.initialCode!=='undefined'){
-    diagnostic+='; {% translate "initial attempt" %}: {% translate "browser error.code" %}='+error.initialCode+'; {% translate "browser error.message" %}='+(error.initialMessage||'{% translate "No browser error message was provided." %}');
-  }
-  return diagnostic;
-}
-function clearVenueConfirmation(){
-  const panel=document.getElementById('bb-venue-confirmation');
-  if(panel){panel.innerHTML='';panel.style.display='none';}
-}
-function showVenueConfirmation(verification, retry){
-  const panel=document.getElementById('bb-venue-confirmation');
-  const venues=(verification&&verification.venues)||[];
-  if(!panel||!venues.length)return;
-  const accuracy=Math.round(Number(verification.reported_accuracy_metres)||0);
-  panel.innerHTML='<strong>{% translate "Confirm your Court Complex" %}</strong><span>{% translate "Your device location is not precise enough to distinguish between nearby PFC venues. Please confirm which Court Complex you are currently at." %} '+(accuracy?'(±'+accuracy+' m)':'')+'</span><div style="display:grid;gap:6px">'+venues.map(v=>'<button type="button" class="bb-cancel-going" style="text-align:left" data-confirm-venue="'+Number(v.id)+'">'+escapeStatusText(v.name)+'</button>').join('')+'</div>';
-  panel.style.display='flex';
-  panel.querySelectorAll('[data-confirm-venue]').forEach(button=>button.addEventListener('click',()=>{
-    clearVenueConfirmation();
-    retry(Number(button.dataset.confirmVenue));
-  }));
-}
-async function submitManualHere(position, confirmedCourtId, manualDetails){
-  // No court or future date from the Going/browsing controls on initial GPS check-in.
-  const payload={...manualDetails};
-  if(confirmedCourtId)payload.court_id=confirmedCourtId;
-  payload.latitude=position.coords.latitude;
-  payload.longitude=position.coords.longitude;
-  payload.accuracy=position.coords.accuracy;
-  payload.position_timestamp=position.timestamp;
-  if(confirmedCourtId)payload.confirm_ambiguous_venue=true;
-  // A due arrival reminder carries one specific Going declaration.  Pass it
-  // through only to the established manual check-in success path so that the
-  // server can complete exactly that declaration after GPS verification.
-  const goingEntryId = Number(new URLSearchParams(window.location.search).get('going_entry_id'));
-  if (Number.isInteger(goingEntryId) && goingEntryId > 0)payload.going_entry_id = goingEntryId;
-  let r;
-  try{
-    r=await fetch('/billboard/api/im-here/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
-  }catch(error){
-    throw {pfcRequestFailure:true,message:String((error&&error.message)||''),stage:'fetch'};
-  }
-  const d=await r.json().catch(()=>null);
-  if(!d){
-    throw {pfcRequestFailure:true,message:'HTTP '+r.status+' '+r.statusText,stage:'response'};
-  }
-  if(d.ok){
-    BB.manualHereSucceeded=true;updateManualHereAvailability();
+{% include "partials/manual_here_script.html" %}
+function manualHereSuccess(d){
     const clean = new URL(window.location.href);
     clean.searchParams.delete('action');
     clean.searchParams.delete('going_entry_id');
     if(d.court_id)clean.searchParams.set('court_id',String(d.court_id));
-    toast('✅ You\'re at '+d.court+'!');
-    if(d.accuracy_notice)setTimeout(()=>toast('ℹ️ '+d.accuracy_notice),350);
     setTimeout(()=>window.location.replace(clean.href),d.accuracy_notice?3300:1200);
-    return;
-  }
-  if(d.requires_venue_confirmation){showVenueConfirmation(d.verification,(courtId)=>runManualHere(position,courtId,manualDetails));return;}
-  toast('⚠️ '+(d.error||'Error'));
-}
-async function oneTapHere(){
-  if(BB.manualHereBusy||BB.manualHereSucceeded)return;
-  if(!BB.manualHereAvailable){
-    toast('⚠️ {% translate "Manual check-in is unavailable because this Court Complex has no location configured." %}');
-    return;
-  }
-  setGoingOpen(false);
-  const manualDetails={is_anonymous:!(document.getElementById('anon-toggle')?.checked ?? true)};
-  clearVenueConfirmation();
-  await runManualHere(null,null,manualDetails);
-}
-async function runManualHere(position,confirmedCourtId,manualDetails){
-  if(BB.manualHereBusy||BB.manualHereSucceeded)return;
-  BB.manualHereBusy=true;updateManualHereAvailability();
-  try{const currentPosition=position||await requestManualHereLocationWithRetry();await submitManualHere(currentPosition,confirmedCourtId,manualDetails);}
-  catch(e){
-    if(e&&e.pfcRequestFailure){
-      toast('⚠️ {% translate "PFC obtained your location, but the check-in request could not be completed. Check your connection and try again." %} {% translate "Diagnostic" %}: '+(e.message||'{% translate "No request error message was provided." %}'));
-    }else if(e&&e.code===1){
-      toast('⚠️ {% translate "PFC does not currently have location permission. Allow location access in your browser settings, then try again." %} '+locationDiagnostic(e));
-    }else if(e&&e.code==='unsupported'){
-      toast('⚠️ {% translate "Location is not supported on this device." %}');
-    }else if(e&&e.code===2){
-      toast('⚠️ {% translate "Your device or browser could not currently provide a location after one retry. Check location services and try again." %} '+locationDiagnostic(e));
-    }else if(e&&e.code===3){
-      toast('⚠️ {% translate "PFC could not obtain your location before the timeout, even after one retry. Try again with a clearer signal." %} '+locationDiagnostic(e));
-    }else{
-      toast('⚠️ {% translate "PFC encountered an unexpected location error. Please try again." %} '+locationDiagnostic(e));
-    }
-  }finally{BB.manualHereBusy=false;updateManualHereAvailability();}
 }
 function oneTapGoingOpen(){setGoingOpen(true);}
 async function oneTapGoing(){
@@ -646,7 +494,6 @@ function line(id,labels,data){
   if(BB.charts[id])BB.charts[id].destroy();
   BB.charts[id]=new Chart(ctx,{type:'line',data:{labels,datasets:[{data,borderColor:'#6366f1',backgroundColor:'#6366f120',borderWidth:2,pointRadius:3,fill:true,tension:0.3}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:8}},y:{beginAtZero:true,ticks:{stepSize:1,font:{size:11}},grid:{color:'#f1f5f9'}}}}});
 }
-function csrf(){return document.cookie.split(';').map(c=>c.trim()).find(c=>c.startsWith('csrftoken='))?.split('=')[1]||'';}
 function toast(msg){const t=document.getElementById('bb-toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
 function saveAnonPref(){/* preference is persisted server-side when the user next checks in */}
 async function saveFriendlyAvailability(){

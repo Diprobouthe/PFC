@@ -11,6 +11,9 @@ class ManualHereLocationRetryTemplateTests(SimpleTestCase):
         super().setUpClass()
         template_path = Path(__file__).parent / "templates" / "billboard" / "billboard_list.html"
         cls.template = template_path.read_text(encoding="utf-8")
+        shared_path = Path(__file__).resolve().parents[1] / "templates" / "partials" / "manual_here_script.html"
+        cls.shared = shared_path.read_text(encoding="utf-8")
+        cls.template = cls.template.replace('{% include "partials/manual_here_script.html" %}', cls.shared)
 
     def test_position_unavailable_and_timeout_retry_once_with_longer_timeout(self):
         self.assertIn("const MANUAL_HERE_INITIAL_TIMEOUT_MS=15000;", self.template)
@@ -43,7 +46,8 @@ class ManualHereLocationRetryTemplateTests(SimpleTestCase):
         handler = self.template[start:end]
         self.assertNotIn("getPayload()", handler)
         self.assertIn("if(confirmedCourtId)payload.court_id=confirmedCourtId;", handler)
-        self.assertIn("clean.searchParams.set('court_id',String(d.court_id))", handler)
+        self.assertIn("manualHereSuccess(d);", handler)
+        self.assertIn("clean.searchParams.set('court_id',String(d.court_id))", self.template)
 
     def test_arrival_planner_only_opens_on_going_intent(self):
         self.assertNotIn('id="expand-chip"', self.template)
@@ -59,5 +63,5 @@ class ManualHereLocationRetryTemplateTests(SimpleTestCase):
         self.assertNotIn("sel-court", self.template[start:end])
 
     def test_successful_checkin_prevents_duplicate_taps_before_navigation(self):
-        self.assertIn("BB.manualHereSucceeded=true;updateManualHereAvailability();", self.template)
-        self.assertIn("button.disabled = !available || BB.manualHereBusy || BB.manualHereSucceeded;", self.template)
+        self.assertIn("manualHereState.succeeded=true;updateManualHereAvailability();", self.template)
+        self.assertIn("button.disabled = !available || manualHereState.busy || manualHereState.succeeded;", self.template)

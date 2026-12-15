@@ -146,11 +146,15 @@ class HomeWeatherTests(TestCase):
             self.assertIn(f'href="{reverse("billboard:list")}" class="home-court-summary"', card)
             summary = card.split('class="home-court-summary"', 1)[1].split("</a>", 1)[0]
             self.assertIn('id="homeWeather"', summary)
-            self.assertIn(f'href="{here_url}" class="home-coming-btn"', card)
+            if signed_in:
+                self.assertIn('id="btn-im-here" onclick="oneTapHere()"', card)
+                self.assertNotIn('?action=here', card)
+            else:
+                self.assertIn(f'href="{here_url}" class="home-coming-btn"', card)
             self.assertIn(f'href="{reverse("nearby_courts")}?locate=1" class="home-nearby-btn"', card)
             self.assertIn("fas fa-map-marker-alt", card)
             self.assertNotIn("?action=going", card)
-            self.assertEqual('id="homeHereShortcut"' in card, signed_in)
+            self.assertEqual('id="btn-im-here"' in card, signed_in)
             self.assertContains(response, reverse("nearby_courts") + "?locate=1", count=1)
             self.assertFalse(BillboardEntry.objects.exists())
 
@@ -161,7 +165,18 @@ class HomeWeatherTests(TestCase):
         session["player_codename"] = code.codename
         session["session_active"] = True
         session.save()
-        check_card(self.client.get(reverse("home")), reverse("billboard:list") + "?action=here", True)
+        from courts.models import CourtComplex
+        from billboard.presence_prefs import UserPresencePrefs
+        CourtComplex.objects.create(name="GPS fixture", latitude=37.99, longitude=23.73)
+        UserPresencePrefs.objects.update_or_create(codename=code.codename, defaults={"last_anonymous_choice": True})
+        home = self.client.get(reverse("home"))
+        check_card(home, None, True)
+        self.assertFalse(home.context["home_here_show_name"])
+        self.assertTrue(home.context["home_here_available"])
+        self.assertContains(home, "function oneTapHere()", count=1)
+        billboard = self.client.get(reverse("billboard:list"))
+        self.assertContains(billboard, 'id="btn-im-here" onclick="oneTapHere()"')
+        self.assertContains(billboard, "function oneTapHere()", count=1)
         # Merely opening the check-in URL never creates server-side presence.
         self.assertEqual(self.client.get(reverse("billboard:list") + "?action=here").status_code, 200)
         self.assertFalse(BillboardEntry.objects.exists())
