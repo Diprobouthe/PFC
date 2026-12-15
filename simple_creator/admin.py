@@ -4,6 +4,7 @@ from .models import (
     TournamentScenario,
     TournamentScenarioTranslation,
     VoucherCode,
+    VenueVoucher,
     SimpleTournament,
     ScenarioStage,
 )
@@ -56,7 +57,7 @@ class TournamentScenarioAdmin(admin.ModelAdmin):
         }),
         ('Court Configuration', {
             'fields': ('default_court_complex', 'max_courts', 'recommended_courts'),
-            'description': 'Court complex is REQUIRED for all tournaments using this scenario.'
+            'description': 'Max and Recommended Courts still control the Scenario. The default complex is retained for legacy compatibility only; the live Simple Creator selects its own venue.'
         }),
         ('Scenario Mode', {
             'fields': ('scenario_mode', 'vs_default_num_matches'),
@@ -95,6 +96,14 @@ class TournamentScenarioAdmin(admin.ModelAdmin):
         })
     )
     
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        from .venue_policy import resolve_venue
+        virtual = resolve_venue(None)
+        if virtual is not None:
+            initial.setdefault('default_court_complex', virtual.pk)
+        return initial
+
     inlines = [ScenarioDisplayTranslationInline, ScenarioStageInline]
 
 
@@ -135,6 +144,18 @@ class VoucherCodeAdmin(admin.ModelAdmin):
         # This could be enhanced to bulk generate vouchers
         pass
     generate_vouchers.short_description = "Generate vouchers for selected scenarios"
+
+
+@admin.register(VenueVoucher)
+class VenueVoucherAdmin(admin.ModelAdmin):
+    list_display = ['code', 'court_complex', 'is_used', 'used_at', 'used_for_tournament']
+    list_filter = ['court_complex', 'is_used']
+    search_fields = ['code']
+    readonly_fields = ['is_used', 'used_at', 'used_for_tournament', 'created_at']
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return [*fields, 'code', 'court_complex'] if obj and obj.is_used else fields
 
 
 @admin.register(SimpleTournament)

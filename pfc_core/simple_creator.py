@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 # Import Simple Creator models for dynamic scenario loading
 try:
-    from simple_creator.models import TournamentScenario, VoucherCode
+    from simple_creator.models import TournamentScenario, VoucherCode, VenueVoucher
     USE_DYNAMIC_SCENARIOS = True
 except ImportError:
     USE_DYNAMIC_SCENARIOS = False
@@ -156,22 +156,30 @@ def get_available_scenarios():
 def simple_creator_home(request):
     """Simple tournament creator home page"""
     from community.prize_creator import context as prize_context
+    from simple_creator.venue_policy import selectable_venues, is_virtual_venue
+    venues = [
+        {"id": v.pk, "name": v.name, "is_virtual": is_virtual_venue(v),
+         "available_count": v.available_count}
+        for v in selectable_venues()
+    ]
     return render(request, 'simple_creator.html', {
         'scenarios': get_available_scenarios(),
         **prize_context(request),
-        # No longer need court_complexes for virtual courts
+        'venues': venues,
     })
 
 
 def create_simple_tournament(request):
-    """Keep the original free path; funded creation is an atomic opt-in."""
-    if request.method != "POST" or (request.POST.get("prize_funding", "free") == "free"
-            and request.POST.get("entry_fee", "0") in ("", "0", "0.0", "0.00", "0.000")):
+    """Create and consume both voucher types atomically, even for free entry."""
+    if request.method != "POST":
         return _create_simple_tournament(request)
     from community.prize_creator import parse
     from community.services import EconomyError
     try:
-        funding = parse(request)
+        funding = None
+        if not (request.POST.get("prize_funding", "free") == "free"
+                and request.POST.get("entry_fee", "0") in ("", "0", "0.0", "0.00", "0.000")):
+            funding = parse(request)
         with transaction.atomic():
             response = _create_simple_tournament(request, funding=funding)
             if getattr(response, "url", None) != reverse("simple_creator_success"):
@@ -183,7 +191,7 @@ def create_simple_tournament(request):
 
 
 def _create_simple_tournament(request, funding=None):
-    """Create a simple tournament using virtual courts"""
+    """Create a simple tournament at the authorized selected Court Complex."""
     if request.method != 'POST':
         return redirect('simple_creator_home')
     
@@ -237,42 +245,42 @@ def _create_simple_tournament(request, funding=None):
                 )
                 return redirect('simple_creator_home')
         
-        # Validate voucher for paid scenarios
-        if not scenario['is_free']:
-            if USE_DYNAMIC_SCENARIOS:
-                # Use VoucherCode model
-                try:
-                    print(f"DEBUG: Looking for voucher code: {voucher_code}")
-                    print(f"DEBUG: Scenario key: {scenario_key}")
-                    voucher = VoucherCode.objects.get(code=voucher_code, is_used=False)
-                    print(f"DEBUG: Found voucher: {voucher.code}, scenario: {voucher.scenario.name}")
-                    if voucher.scenario.name != scenario_key:
-                        print(f"DEBUG: Scenario mismatch: {voucher.scenario.name} != {scenario_key}")
-                        messages.error(request, 'Voucher code is not valid for this scenario')
-                        return redirect('simple_creator_home')
-                except VoucherCode.DoesNotExist:
-                    print(f"DEBUG: Voucher not found or already used")
-                    messages.error(request, 'Invalid or already used voucher code')
-                    return redirect('simple_creator_home')
-            else:
-                # Fallback to hardcoded vouchers
-                if not voucher_code or voucher_code not in VOUCHER_CODES:
-                    messages.error(request, 'Valid voucher code required for this scenario')
-                    return redirect('simple_creator_home')
-                
-                voucher = VOUCHER_CODES[voucher_code]
-                if voucher['used'] or voucher['scenario'] != scenario_key:
-                    messages.error(request, 'Invalid or already used voucher code')
-                    return redirect('simple_creator_home')
-        
-        # Resolve the Scenario's venue timezone, not the server timezone.
+        # Resolve the selected facility independently of the Scenario.
+        from simple_creator.venue_policy import resolve_venue, is_virtual_venue
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         from django.utils.dateparse import parse_datetime
 
         if scenario_obj is None:
             messages.error(request, 'A configured Scenario is required to schedule a tournament.')
             return redirect('simple_creator_home')
-        venue = scenario_obj.default_court_complex
+        venue = resolve_venue(request.POST.get('court_complex_id'))
+        if venue is None:
+            messages.error(request, 'Select an eligible Court Complex.')
+            return redirect('simple_creator_home')
+        if num_courts > venue.available_count:
+            messages.error(request, 'Not enough available courts in the selected Court Complex.')
+            return redirect('simple_creator_home')
+
+        # Separate, single-use authorizations; both are locked until commit.
+        voucher = None
+        venue_voucher = None
+        if not scenario['is_free']:
+            voucher = VoucherCode.objects.select_for_update().filter(
+                code=voucher_code, scenario=scenario_obj, is_used=False
+            ).first()
+            if voucher is None:
+                messages.error(request, 'Invalid or already used Scenario Voucher.')
+                return redirect('simple_creator_home')
+
+        if not is_virtual_venue(venue):
+            venue_voucher = VenueVoucher.objects.select_for_update().filter(
+                code=request.POST.get('venue_voucher_code', '').strip(),
+                court_complex=venue, is_used=False
+            ).first()
+            if venue_voucher is None:
+                messages.error(request, 'Invalid or already used Venue Voucher for this Court Complex.')
+                return redirect('simple_creator_home')
+
         try:
             venue_tz = ZoneInfo(venue.timezone_name)
         except (ZoneInfoNotFoundError, TypeError, ValueError):
@@ -302,7 +310,7 @@ def _create_simple_tournament(request, funding=None):
         end_datetime = start_datetime + timedelta(hours=3)
         event_date = timezone.localtime(start_datetime, venue_tz).date()
         
-        # Create tournament using virtual courts
+        # Create tournament using the existing scenario engine
         # 'singles' maps to max_singles; 'doubles' to max_doubles; 'triples' to max_triples
         max_players = scenario.get(f'max_{format_type}', 24)
         # A title must identify one Scenario-created Tournament unambiguously.
@@ -421,36 +429,16 @@ def _create_simple_tournament(request, funding=None):
 
         tournament = Tournament.objects.create(**tournament_kwargs)
         
-        # Assign real courts from scenario's default court complex
+        # Preserve the existing assignment algorithm, using the chosen venue.
         from tournaments.models import TournamentCourt
-        try:
-            if scenario_obj is None:
-                scenario_obj = TournamentScenario.objects.get(name=scenario_key)
-            if not scenario_obj.default_court_complex:
-                raise ValueError(f"Scenario '{scenario['name']}' does not have a default court complex assigned")
-            
-            # Get available courts from the scenario's court complex
-            available_courts = Court.objects.filter(
-                courtcomplex=scenario_obj.default_court_complex,
-                is_available=True
-            ).order_by('name')[:num_courts]
-            
-            if available_courts.count() < num_courts:
-                raise ValueError(f"Not enough courts available in {scenario_obj.default_court_complex.name}. Requested: {num_courts}, Available: {available_courts.count()}")
-            
-            # Assign courts to tournament
-            for court in available_courts:
-                TournamentCourt.objects.create(
-                    tournament=tournament,
-                    court=court
-                )
-            
-            print(f"DEBUG: Assigned {available_courts.count()} courts from {scenario_obj.default_court_complex.name}")
-        except Exception as e:
-            print(f"ERROR: Failed to assign courts: {str(e)}")
-            tournament.delete()
-            raise
-        
+        available_courts = list(Court.objects.filter(
+            courtcomplex=venue, is_available=True
+        ).order_by('name')[:num_courts])
+        if len(available_courts) < num_courts:
+            raise ValueError('Not enough available courts in the selected Court Complex.')
+        for court in available_courts:
+            TournamentCourt.objects.create(tournament=tournament, court=court)
+
         # VS is not a staged tournament.  Its N independent pending Matches
         # are created only when the second team registers, so it must never
         # receive a generic Stage, Round, or bracket-generation configuration.
@@ -507,21 +495,15 @@ def _create_simple_tournament(request, funding=None):
                 create_entry_plan(tournament=tournament, actor_id=funding["actor_id"],
                                   fee_units=fee_units, treasury_funded=funding["funding"] == "treasury")
 
-        # No real court assignment needed for virtual courts
-        
-        # Use voucher if provided
-        if not scenario['is_free'] and voucher_code:
-            if USE_DYNAMIC_SCENARIOS:
-                # Mark database voucher as used
-                voucher.is_used = True
-                voucher.used_at = timezone.now()
-                voucher.used_for_tournament = tournament
-                voucher.save()
-                print(f"DEBUG: Marked voucher {voucher_code} as used for tournament {tournament.id}")
-            else:
-                # Mark hardcoded voucher as used
-                VOUCHER_CODES[voucher_code]['used'] = True
-        
+        # Consume only after successful creation; the outer transaction
+        # rolls back both codes and all tournament/funding writes on failure.
+        for redeemed in (voucher, venue_voucher):
+            if redeemed is not None:
+                redeemed.is_used = True
+                redeemed.used_at = timezone.now()
+                redeemed.used_for_tournament = tournament
+                redeemed.save(update_fields=['is_used', 'used_at', 'used_for_tournament'])
+
         # Store creation info for success page
         real_courts = [{'name': court.name, 'number': idx+1} for idx, court in enumerate(available_courts)]
         
@@ -531,7 +513,7 @@ def _create_simple_tournament(request, funding=None):
             'scenario': scenario['name'],
             'scenario_mode': scenario_mode,
             'format': f'VS Mode ({num_vs_matches} matches — format chosen at start)' if is_vs_mode else format_type.title(),
-            'court_complex': scenario_obj.default_court_complex.name,
+            'court_complex': venue.name,
             'selected_courts': real_courts,
             'num_courts': num_courts,
             'start_date': start_datetime.strftime('%Y-%m-%d %H:%M'),
@@ -543,7 +525,7 @@ def _create_simple_tournament(request, funding=None):
         
         from community.helper_rewards import capture_super_melee_creator
         capture_super_melee_creator(request, tournament)
-        messages.success(request, f'Tournament "{tournament_name}" created successfully with {num_courts} courts from {scenario_obj.default_court_complex.name}!')
+        messages.success(request, f'Tournament "{tournament_name}" created successfully with {num_courts} courts from {venue.name}!')
         return redirect('simple_creator_success')
         
     except Exception as e:
@@ -862,17 +844,8 @@ def validate_voucher(request):
     
     if not voucher_code:
         return JsonResponse({'error': 'Voucher code required'}, status=400)
-    
-    if voucher_code not in VOUCHER_CODES:
-        return JsonResponse({'error': 'Invalid voucher code'}, status=400)
-    
-    voucher = VOUCHER_CODES[voucher_code]
-    if voucher['used']:
-        return JsonResponse({'error': 'Voucher code already used'}, status=400)
-    
-    if voucher['scenario'] != scenario:
-        return JsonResponse({'error': 'Voucher not valid for this scenario'}, status=400)
-    
+    if not VoucherCode.objects.filter(code=voucher_code, scenario__name=scenario, is_used=False).exists():
+        return JsonResponse({'error': 'Invalid or already used Scenario Voucher'}, status=400)
     return JsonResponse({'success': True, 'message': 'Valid voucher code'})
 
 

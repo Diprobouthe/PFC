@@ -6,12 +6,12 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from friendly_games.models import FriendlyGame, FriendlyGamePlayer, FriendlyGameResult, PlayerCodename
-from courts.models import CourtComplex
+from courts.models import Court, CourtComplex
 from .integration import process_friendly
 from matches.models import LiveScoreboard, ScoreUpdate
 from practice.models import PracticeSession, Shot
 from practice import pointing_scenarios
-from tournaments.models import Tournament
+from tournaments.models import Tournament, TournamentCourt
 
 from .helper_rewards import (capture_score_helper, capture_practice_helper,
     capture_super_melee_creator, reward_training_helpers, reward_super_melee, reward_score_helper)
@@ -110,7 +110,17 @@ class HelperRewardTests(TestCase):
         t = Tournament.objects.create(name="Helper Super Melee", play_format="doublets",
             start_date=timezone.now(), end_date=timezone.now()+timedelta(hours=2),
             is_melee=True, shuffle_players_after_round=True)
+        virtual = CourtComplex.objects.create(name="PFC Virtual Courts")
+        court = Court.objects.create(number=99191, is_available=True)
+        virtual.courts.add(court)
+        TournamentCourt.objects.create(tournament=t, court=court)
         capture_super_melee_creator(SimpleNamespace(session={"player_codename": self.ca}), t)
+        with patch("tournaments.player_history._is_finalized_for_history", return_value=True):
+            reward_super_melee(t.pk)
+        self.assertFalse(Wallet.objects.exists())
+        venue = CourtComplex.objects.create(name="Physical reward venue", latitude=37.99, longitude=23.73)
+        virtual.courts.remove(court)
+        venue.courts.add(court)
         reward_super_melee(t.pk)
         self.assertFalse(Wallet.objects.exists())
         with patch("tournaments.player_history._is_finalized_for_history", return_value=True):

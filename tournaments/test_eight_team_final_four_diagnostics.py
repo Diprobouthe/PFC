@@ -31,7 +31,7 @@ from tournaments.models import (
 class EightTeamTournamentDiagnosticTests(TestCase):
     def setUp(self):
         self.complex = CourtComplex.objects.create(
-            name="8-team isolated final four", description="Temporary test only"
+            name="PFC Virtual Courts", description="Temporary test only"
         )
         courts = [
             Court.objects.create(number=99100 + i, is_available=True)

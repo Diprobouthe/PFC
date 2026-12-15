@@ -187,7 +187,7 @@ class EntryCreatorTests(MarketFixture, TestCase):
         self.setup_market()
         from courts.models import Court, CourtComplex
         from simple_creator.models import TournamentScenario
-        venue = CourtComplex.objects.create(name="Paid creation complex", description="Test")
+        venue = CourtComplex.objects.create(name="PFC Virtual Courts", description="Test")
         venue.courts.add(Court.objects.create(number=89202, is_available=True))
         self.scenario = TournamentScenario.objects.create(
             name="paid-sm-test", display_name="Paid test Mêlée", description="Test",
