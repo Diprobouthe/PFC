@@ -44,6 +44,11 @@ function setup() {
     assert.equal(s.calls.filter(x=>x==="/invites/inbox/").length,1);
     s.sockets[0].onclose({code:1006});
     assert.equal(s.intervals.size,1,"degraded fallback only on disconnect");
+    const fallbackId=[...s.intervals.keys()][0];
+    const retry=[...s.timeouts.values()].find(x=>x.delay===2000);
+    retry.fn();assert.equal(s.sockets.length,2);
+    s.sockets[1].onclose({code:1006});
+    assert.equal([...s.intervals.keys()][0],fallbackId,"reconnect failures must not reset fallback interval");
     s.doc.visibilityState="hidden";
     s.listeners.visibilitychange[0]();
     assert.equal(s.intervals.size,0);
@@ -51,6 +56,10 @@ function setup() {
     s.listeners.visibilitychange[0]();await tick();
     assert.equal(s.intervals.size,1);
     assert.equal(s.calls.filter(x=>x==="/invites/inbox/").length,2);
+    const retry2=[...s.timeouts.values()].find(x=>x.delay===4000);
+    retry2.fn();s.sockets[2].onopen();await tick();
+    assert.equal(s.intervals.size,0,"recovery stops fallback");
+    assert.equal(s.calls.filter(x=>x==="/invites/inbox/").length,3);
     assert.ok(!hub.includes("new WebSocket"));
     assert.ok(!hub.includes("pollSession"));
     assert.ok(hub.includes("pfc:invite.session"));

@@ -730,6 +730,7 @@
         var retryTimer  = null;
         var fallbackTimer = null;
         var socketConnected = false;
+        var socketRejected = false;
         var synchronizedOnce = false;
         var syncInFlight = false;
         var syncAgain = false;
@@ -795,7 +796,7 @@
             showToast(item.name || 'PFC', "Confirm your tournament attendance · I'm here", {icon:'fa-map-marker-alt', url:item.url});
         }
         function syncNotifications() {
-            if (document.visibilityState === 'hidden') return;
+            if (socketRejected || document.visibilityState === 'hidden') return;
             if (syncInFlight) { syncAgain = true; return; }
             syncInFlight = true;
             synchronizedOnce = true;
@@ -826,9 +827,11 @@
         });
 
         function startFallback() {
-            clearInterval(fallbackTimer);
-            fallbackTimer = null;
-            if (!socketConnected && document.visibilityState !== 'hidden') {
+            if (socketConnected || socketRejected || document.visibilityState === 'hidden') {
+                clearInterval(fallbackTimer);
+                fallbackTimer = null;
+            } else if (fallbackTimer === null) {
+                // A failed reconnect must not postpone the outage fallback forever.
                 fallbackTimer = setInterval(syncNotifications, FALLBACK_MS);
             }
         }
@@ -877,6 +880,7 @@
                 startFallback();
             } else {
                 clearInterval(fallbackTimer);
+                fallbackTimer = null;
                 clearTimeout(arrivalReminderTimer);
             }
         });
@@ -923,7 +927,7 @@
             ws.onclose = function (ev) {
                 socketConnected = false;
                 // 4003 = auth rejected — do not reconnect or keep polling.
-                if (ev.code === 4003) { clearInterval(fallbackTimer); fallbackTimer = null; return; }
+                if (ev.code === 4003) { socketRejected = true; clearInterval(fallbackTimer); fallbackTimer = null; return; }
                 if (!synchronizedOnce) syncNotifications();
                 startFallback();
                 retryTimer = setTimeout(connectWS, retryDelay);
