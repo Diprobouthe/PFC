@@ -11,7 +11,9 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
 function setup() {
     const calls=[], intervals=new Map(), timeouts=new Map(), sockets=[], events=[], listeners={}, winListeners={};
     let id=0;
-    const doc={visibilityState:"visible",getElementById:()=>null,
+    const topBadge=new Set(), bottomBadge=new Set();
+    const badgeNode=s=>({classList:{add:x=>s.add(x),remove:x=>s.delete(x)}});
+    const doc={visibilityState:"visible",getElementById:id=>id==="pfc-invite-badge"?badgeNode(topBadge):id==="pfc-bottom-invite-badge"?badgeNode(bottomBadge):null,
         addEventListener:(name,fn)=>(listeners[name] ||= []).push(fn),
         dispatchEvent:event=>{events.push(event);for(const fn of listeners[event.type]||[])fn(event);}};
     class Socket {constructor(){sockets.push(this);} close(){this.onclose?.({code:1006});}}
@@ -27,7 +29,7 @@ function setup() {
         clearTimeout:i=>timeouts.delete(i),
         fetch:async url=>{calls.push(url);return {ok:true,json:async()=>url.includes("arrival-reminder")?{due:null,next_arrival_at:future}:{invites:[],pending:[]}};}};
     vm.runInNewContext(script,context);
-    return {calls,intervals,timeouts,sockets,events,doc,listeners,winListeners};
+    return {calls,intervals,timeouts,sockets,events,doc,listeners,winListeners,topBadge,bottomBadge};
 }
 (async()=>{
     const slow=setup();
@@ -45,6 +47,7 @@ function setup() {
     s.sockets[0].onmessage({data:JSON.stringify({type:"invite.received",sender_name:"A"})});
     s.sockets[0].onmessage({data:JSON.stringify({type:"session.update",session_id:1})});
     assert.ok(s.events.some(e=>e.type==="pfc:invite.received"));
+    assert.ok(s.topBadge.has("has-invites") && s.bottomBadge.has("has-invites"),"same event updates both indicators");
     assert.ok(s.events.some(e=>e.type==="pfc:invite.session"));
     assert.equal(s.calls.filter(x=>x==="/invites/inbox/").length,1);
     s.sockets[0].onclose({code:1006});

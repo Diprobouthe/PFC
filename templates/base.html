@@ -261,8 +261,8 @@
             <div class="pfc-actions">
                 <!-- Invitations -->
                 <span class="pfc-invite-wrap">
-                    <a href="{% url 'invites:hub' %}" class="pfc-action-btn" title="{% translate 'Invitations' %}" id="pfc-invite-btn">
-                        <i class="fas fa-user-plus"></i>
+                    <a href="{% url 'invites:hub' %}" class="pfc-action-btn" title="{% translate 'Messages' %}" id="pfc-invite-btn">
+                        <i class="fas fa-comment"></i>
                     </a>
                     <span class="pfc-invite-badge" id="pfc-invite-badge"></span>
                 </span>
@@ -726,6 +726,7 @@
         var arrivalPromptedEntryId = null;
         var promptedCheckins = new Set();
         var badge       = document.getElementById('pfc-invite-badge');
+        var bottomBadge = document.getElementById('pfc-bottom-invite-badge');
         var toast       = document.getElementById('pfc-notify-toast');
         var toastTimer  = null;
         var retryDelay  = 2000;     // WS reconnect — starts at 2 s, caps at 30 s
@@ -741,12 +742,11 @@
 
         // ── Badge helper ─────────────────────────────────────────────
         function setBadge(hasInvites) {
-            if (!badge) return;
-            if (hasInvites) {
-                badge.classList.add('has-invites');
-            } else {
-                badge.classList.remove('has-invites');
-            }
+            [badge, bottomBadge].forEach(function(indicator) {
+                if (!indicator) return;
+                if (hasInvites) indicator.classList.add('has-invites');
+                else indicator.classList.remove('has-invites');
+            });
         }
 
         // ── Toast helper ─────────────────────────────────────────────

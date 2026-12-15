@@ -47,6 +47,21 @@
             document.head.appendChild(script);
         });
     }
+    // The hub and the bar share one decoder and modal, but the explicit
+    // initiating action determines which endpoint may consume the scan.
+    window.pfcOpenTeamQrScanner = async function() {
+        if (loading || resolving) return false;
+        loading = true;
+        setDisabled(true);
+        try {
+            await loadDecoder();
+            if (typeof window.openQrScanner !== "function") return false;
+            window.pfcPlayerScanFlow = "team";
+            window.openQrScanner();
+            return true;
+        } catch (_) { return false; }
+        finally { loading = false; setDisabled(false); }
+    };
     buttons.forEach(function(button) {
         button.addEventListener('click', async function() {
             if (loading || resolving) return;
@@ -57,6 +72,7 @@
             try {
                 await loadDecoder();
                 if (typeof window.openQrScanner !== 'function') throw new Error('QR scanner unavailable');
+                window.pfcPlayerScanFlow = "smart";
                 window.openQrScanner();
             } catch (_) {
                 showFeedback(labels.scannerUnavailable, false);
@@ -67,7 +83,8 @@
         });
     });
     document.addEventListener('qrPlayerResolved', function(event) {
-        if (!feedback || resolving || !event.detail) return;
+        if (window.pfcPlayerScanFlow !== "smart" || !feedback || resolving || !event.detail) return;
+        window.pfcPlayerScanFlow = null;
         resolving = true;
         setDisabled(true);
         showFeedback(labels.finding + ' ' + event.detail.player_name + ' ' + labels.nextAction, true);
@@ -90,6 +107,7 @@
     window.addEventListener('pageshow', function(event) {
         if (!event.persisted) return;
         loading = resolving = false;
+        window.pfcPlayerScanFlow = null;
         setDisabled(false);
         if (feedback) feedback.textContent = '';
     });

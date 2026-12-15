@@ -16,16 +16,23 @@ class PWANavigationPolicyTests(SimpleTestCase):
         return navigation_context(request, player)
 
     def test_browsing_routes_and_action_routes_are_separate(self):
-        for name in ("home", "billboard:list", "my_matches_list", "community:wallet", "live_scores_list"):
+        for name in ("home", "billboard:list", "my_matches_list", "community:wallet", "live_scores_list", "practice:practice_home", "practice:session_history", "invites:hub"):
             self.assertTrue(self.context(name)["pwa_nav_section"])
         for name, args in (
             ("match_activate", [1, 1]), ("match_submit_result", [1, 1]),
             ("match_validate_result", [1, 1]), ("scoreboard_detail", [1]),
             ("friendly_games:create_game", None), ("friendly_games:join_game", None),
             ("friendly_games:game_detail", [1]), ("tournament_register_melee", [1]),
-            ("invites:hub", None), ("vs_sub_game_detail", [1]),
+            ("practice:shooting_practice", None), ("practice:pointing_practice", None),
+            ("vs_sub_game_detail", [1]),
         ):
             self.assertEqual(self.context(name, args), {}, name)
+
+    def test_special_builders_have_no_bottom_bar(self):
+        for param in ("task", "purchase"):
+            request = RequestFactory().get(reverse("invites:hub"), {param: "1"})
+            request.resolver_match = resolve(request.path)
+            self.assertEqual(navigation_context(request, None), {})
 
     @patch("community.integration.pilot_config")
     def test_wallet_uses_existing_eligibility(self, pilot):
@@ -43,9 +50,13 @@ class PWANavigationPolicyTests(SimpleTestCase):
 class PWANavigationRenderingTests(TestCase):
     def test_guest_navigation_and_footer(self):
         response = self.client.get(reverse("home"))
-        self.assertContains(response, 'class="pfc-bottom-nav"')
+        self.assertContains(response, 'class="pfc-bottom-nav pfc-bottom-nav-no-wallet"')
         self.assertContains(response, 'class="footer pfc-site-footer"')
-        self.assertContains(response, 'href="' + reverse("team_list") + '"')
+        nav = response.content.decode().split('class="pfc-bottom-nav', 1)[1].split('</nav>', 1)[0]
+        self.assertIn(reverse("practice:practice_home"), nav)
+        self.assertIn(reverse("invites:hub"), nav)
+        self.assertNotIn(reverse("community:wallet"), nav)
+        self.assertNotIn(reverse("team_list"), nav)
         self.assertNotContains(response, 'id="qrScanModal"')
         self.assertNotContains(response, 'data-pfc-player-scan data-feedback="pfc-nav-scan-feedback"')
 
@@ -61,9 +72,17 @@ class PWANavigationRenderingTests(TestCase):
         session["session_active"] = True
         session.save()
         pilot.return_value = ({player.pk}, timezone.now() - timedelta(days=1), timezone.get_current_timezone())
-        for name in ("home", "billboard:list", "my_matches_list"):
+        for name in ("home", "billboard:list", "my_matches_list", "practice:practice_home", "invites:hub"):
             response = self.client.get(reverse(name))
             self.assertContains(response, 'class="pfc-bottom-nav"')
+            nav = response.content.decode().split('class="pfc-bottom-nav"', 1)[1].split('</nav>', 1)[0]
+            self.assertLess(nav.index(reverse("practice:practice_home")), nav.index("data-pfc-player-scan"))
+            self.assertLess(nav.index("data-pfc-player-scan"), nav.index(reverse("invites:hub")))
+            self.assertLess(nav.index(reverse("invites:hub")), nav.index(reverse("community:wallet")))
+            self.assertNotIn(reverse("my_matches_list"), nav)
+            self.assertNotIn(reverse("billboard:list"), nav)
+            self.assertContains(response, 'id="pfc-smart-cta"', count=1)
+            self.assertContains(response, 'id="pfc-bottom-invite-badge"', count=1)
             self.assertContains(response, 'id="qrScanModal"', count=1)
             self.assertContains(response, 'window.QR_RESOLVE_URL =', count=1)
             self.assertContains(response, 'href="' + reverse("community:wallet") + '"')
