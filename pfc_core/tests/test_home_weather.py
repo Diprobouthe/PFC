@@ -180,3 +180,62 @@ class HomeWeatherTests(TestCase):
         # Merely opening the check-in URL never creates server-side presence.
         self.assertEqual(self.client.get(reverse("billboard:list") + "?action=here").status_code, 200)
         self.assertFalse(BillboardEntry.objects.exists())
+
+
+class HomeQueryRegressionTests(TestCase):
+    def test_aggregate_preserves_per_court_distinct_counts_in_one_query(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from billboard.analytics_utils import get_current_occupancy, get_total_current_occupancy
+        from billboard.models import BillboardEntry
+        from courts.models import CourtComplex
+
+        a = CourtComplex.objects.create(name="Aggregate A")
+        b = CourtComplex.objects.create(name="Aggregate B")
+        empty = CourtComplex.objects.create(name="Aggregate Empty")
+        BillboardEntry.objects.bulk_create([
+            BillboardEntry(codename="AGG001", action_type="AT_COURTS", court_complex=a),
+            BillboardEntry(codename="AGG001", action_type="AT_COURTS", court_complex=a),
+            BillboardEntry(codename="AGG001", action_type="AT_COURTS", court_complex=b),
+            BillboardEntry(codename="AGG002", action_type="AT_COURTS", court_complex=b),
+            BillboardEntry(codename="AGG003", action_type="AT_COURTS", court_complex=b, is_active=False),
+            BillboardEntry(codename="AGG004", action_type="AT_COURTS", court_complex=a,
+                           expires_at=timezone.now()-timedelta(minutes=1)),
+        ])
+        expected = sum(get_current_occupancy(c) for c in (a, b, empty))
+        self.assertEqual(expected, 3)
+        with self.assertNumQueries(1):
+            actual = get_total_current_occupancy()
+        self.assertEqual(actual, expected)
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.context["currently_at_courts"], expected)
+
+    def test_signed_in_home_reuses_identity_and_presence_preferences(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from billboard.presence_prefs import UserPresencePrefs
+        from courts.models import CourtComplex
+        from friendly_games.models import PlayerCodename
+        from teams.models import Player, Team
+
+        court = CourtComplex.objects.create(name="Preferred GPS court", latitude=37.99, longitude=23.73)
+        player = Player.objects.create(name="Query fixture", team=Team.objects.create(name="Query team"))
+        code = PlayerCodename.objects.create(player=player, codename="QPERF1")
+        session = self.client.session
+        session["player_codename"] = code.codename
+        session["session_active"] = True
+        session.save()
+        UserPresencePrefs.objects.create(codename=code.codename, last_court_complex=court,
+                                         last_anonymous_choice=True)
+        with CaptureQueriesContext(connection) as captured:
+            response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["logged_in_player"].pk, player.pk)
+        self.assertEqual(response.context["home_court_complex"].pk, court.pk)
+        self.assertFalse(response.context["home_here_show_name"])
+        self.assertFalse(response.context["home_presence_prompt"]["show_name"])
+        self.assertTrue(response.context["home_here_available"])
+        sql = [q["sql"] for q in captured.captured_queries]
+        for model in (PlayerCodename, UserPresencePrefs):
+            primary_from = 'FROM "' + model._meta.db_table + '"'
+            self.assertEqual(sum(primary_from in q for q in sql), 1, model.__name__)

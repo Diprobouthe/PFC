@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 from teams.utils import get_team_info_from_session
 from teams.models import PlayerProfile
-from billboard.analytics_utils import get_current_occupancy
+from billboard.analytics_utils import get_current_occupancy, get_total_current_occupancy
 from billboard.presence_prefs import UserPresencePrefs
 from courts.models import CourtComplex
 from friendly_games.court_utils import SESSION_PREF_COMPLEX_KEY
@@ -113,7 +113,7 @@ def home_weather(request):
     return JsonResponse({'weather': weather, 'stale': False})
 
 
-def _resolve_home_court_complex(request):
+def _resolve_home_court_complex(request, prefs):
     """
     Resolve which CourtComplex to show on the home page for the current user.
 
@@ -126,11 +126,8 @@ def _resolve_home_court_complex(request):
     Returns (CourtComplex | None, source_label: str)
     """
     # 1. Billboard prefs (most reliable — updated every time a BillboardEntry is saved)
-    codename = request.session.get('player_codename')
-    if codename:
-        prefs = UserPresencePrefs.get_for_codename(codename)
-        if prefs and prefs.last_court_complex_id:
-            return prefs.last_court_complex, 'prefs'
+    if prefs and prefs.last_court_complex_id:
+        return prefs.last_court_complex, 'prefs'
 
     # 2. Session preference (set by friendly game / court selection)
     pref_complex_id = request.session.get(SESSION_PREF_COMPLEX_KEY)
@@ -163,7 +160,7 @@ def _get_home_live_scoreboards():
     return [scoreboard for scoreboard in scoreboards if scoreboard.is_match_active()]
 
 
-def _home_presence_prompt(request, player):
+def _home_presence_prompt(request, player, prefs):
     """Client-side proximity hint only; never a check-in or GPS request."""
     codename = request.session.get("player_codename")
     if not player or not codename:
@@ -176,7 +173,6 @@ def _home_presence_prompt(request, player):
     ).order_by("pk").values("id", "name", "latitude", "longitude"))
     if not courts:
         return None
-    prefs = UserPresencePrefs.get_for_codename(codename.upper())
     return {
         "player_id": player.pk,
         "radius": float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
@@ -187,51 +183,53 @@ def _home_presence_prompt(request, player):
 
 def home(request):
     """Render the Welcome Screen using existing profile, presence, and live-score data."""
-    # Get team info if a team is logged in.
-    team_info = get_team_info_from_session(request)
+    from pfc_core.session_utils import SessionManager
+
+    # Resolve identity once for Home and the auth context processor.
+    session_context = SessionManager.get_session_context(request)
+    request._pfc_home_session_context = session_context
+    logged_in_player = session_context.get('logged_in_player')
+    # The team-only card is not rendered when a player card is present.
+    team_info = None if logged_in_player else get_team_info_from_session(request)
+    codename = request.session.get("player_codename")
+    here_prefs = UserPresencePrefs.get_for_codename(codename) if codename else None
 
     # ── At-Courts count ──────────────────────────────────────────────────────
     # Use the canonical get_current_occupancy() from analytics_utils so the
     # home page count is always consistent with the Billboard and Analytics
     # views. The source of truth is BillboardEntry lifecycle (is_active),
     # not a date guard.
-    home_court_complex, court_source = _resolve_home_court_complex(request)
+    home_court_complex, court_source = _resolve_home_court_complex(request, here_prefs)
 
     if home_court_complex is not None:
         currently_at_courts = get_current_occupancy(home_court_complex)
         at_courts_court_name = home_court_complex.name
     else:
         # No court context — preserve the existing aggregate fallback.
-        all_complexes = CourtComplex.objects.all()
-        currently_at_courts = sum(
-            get_current_occupancy(cc) for cc in all_complexes
-        )
+        currently_at_courts = get_total_current_occupancy()
         at_courts_court_name = None
 
     # ── Existing player profile data ─────────────────────────────────────────
     # Context processors resolve the logged-in Player from the codename session.
     # The separate profile query avoids an exception when legacy players do not
     # yet have an optional PlayerProfile record.
-    logged_in_player = None
     home_player_profile = None
     home_player_team = None
-    try:
-        from pfc_core.session_utils import SessionManager
-        logged_in_player = SessionManager.get_session_context(request).get('logged_in_player')
-    except (AttributeError, KeyError):
-        logged_in_player = None
 
     if logged_in_player:
         home_player_profile = PlayerProfile.objects.filter(player_id=logged_in_player.pk).first()
         home_player_team = logged_in_player.team
 
     # Same manual check-in defaults as Billboard; no location check on GET.
-    codename = request.session.get("player_codename")
-    here_prefs = UserPresencePrefs.get_for_codename(codename) if codename else None
+    presence_prompt = _home_presence_prompt(request, logged_in_player, here_prefs)
+    # A nonempty prompt already proves that a GPS-capable court exists.
+    here_available = bool(codename and (
+        presence_prompt or CourtComplex.objects.filter(
+            latitude__isnull=False, longitude__isnull=False).exists()
+    ))
     context = {
         'home_here_show_name': not bool(here_prefs and here_prefs.last_anonymous_choice),
-        'home_here_available': bool(codename and CourtComplex.objects.filter(
-            latitude__isnull=False, longitude__isnull=False).exists()),
+        'home_here_available': here_available,
         'team_info': team_info,
         'currently_at_courts': currently_at_courts,
         'at_courts_court_name': at_courts_court_name,
@@ -240,7 +238,7 @@ def home(request):
         'home_player_profile': home_player_profile,
         'home_player_team': home_player_team,
         'home_live_scoreboards': _get_home_live_scoreboards(),
-        'home_presence_prompt': _home_presence_prompt(request, logged_in_player),
+        'home_presence_prompt': presence_prompt,
     }
 
     return render(request, 'home.html', context)

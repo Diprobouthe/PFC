@@ -211,6 +211,21 @@ def get_current_occupancy(court_complex):
     return _source_aware_occupancy(court_complex)
 
 
+def get_total_current_occupancy():
+    """Sum per-complex distinct presences in one SQL query.
+
+    Preserve the existing aggregate semantics: a player present at two
+    complexes counts once at each, and duplicate rows at one count once.
+    The canonical presence predicate remains the sole source of truth.
+    """
+    from billboard.presence_query import current_presence
+
+    counts = current_presence().order_by().values("court_complex_id").annotate(
+        player_count=Count("codename", distinct=True)
+    ).values_list("player_count", flat=True)
+    return sum(counts)
+
+
 def get_peak_hours(court_complex, days=7):
     """
     Get peak hours for a court complex over the last N days.
