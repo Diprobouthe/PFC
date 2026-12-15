@@ -69,8 +69,11 @@
         try { return (await navigator.permissions.query({name:"geolocation"})).state === "granted"; }
         catch (_) { return false; }
     }
+    function directStarted() {
+        return document.getElementById("homeHereAction")?.dataset.directStarted === "true";
+    }
     async function check(force) {
-        if (checking || submitting || done || document.visibilityState !== "visible") return;
+        if (directStarted() || checking || submitting || done || document.visibilityState !== "visible") return;
         const now = Date.now();
         if (!force && (now < Math.max(dismissedUntil, stored("dismissed")) ||
             now - Math.max(lastAttempt, stored("attempt")) < cooldown)) return;
@@ -81,7 +84,7 @@
             // Do not trigger a system permission dialog automatically.
             if (!(await granted())) return;
             const pos = await locate();
-            if (document.visibilityState !== "visible" || done) return;
+            if (directStarted() || document.visibilityState !== "visible" || done) return;
             position = pos;
             feedback.textContent = "";
             renderChoices(nearby(pos));
@@ -98,7 +101,7 @@
         position = null;
     });
     confirm.addEventListener("click", async () => {
-        if (submitting || checking || done || !position) return;
+        if (directStarted() || submitting || checking || done || !position) return;
         const selected = candidates.length === 1 ? candidates[0].id :
             Number(courtsEl.querySelector("input:checked")?.value);
         if (!selected) return;

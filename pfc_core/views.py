@@ -225,7 +225,9 @@ def home(request):
         home_player_profile = PlayerProfile.objects.filter(player_id=logged_in_player.pk).first()
         home_player_team = logged_in_player.team
 
+    here_prefs = UserPresencePrefs.get_for_codename(request.session['player_codename']) if request.session.get('player_codename') else None
     context = {
+        'home_here_anonymous': bool(here_prefs and here_prefs.last_anonymous_choice),
         'team_info': team_info,
         'currently_at_courts': currently_at_courts,
         'at_courts_court_name': at_courts_court_name,

@@ -344,22 +344,6 @@ canvas.bb-chart{width:100%!important;max-height:180px}
 const BB={defaults:{},courts:[],dateMode:'today',timeMode:'plus30',expandOpen:false,charts:{},friendlyPresenceActive:false,manualHereAvailable:false,manualHereBusy:false,manualHereSucceeded:false,defaultsReady:false,defaultsRequest:0,communityCourtId:null,activeGoing:[],recentCanceledGoing:null};
 document.addEventListener('DOMContentLoaded',async()=>{
   const params = new URLSearchParams(window.location.search);
-  // Only an explicit, recent Home button click may start a quick check-in.
-  // Consume the tab-local intent before any asynchronous work. Refreshes,
-  // copied links and ordinary Billboard visits must not trigger check-in.
-  let homeHereRequested = false;
-  if (params.get('action') === 'here') {
-    try {
-      const intent = Number(sessionStorage.getItem('pfc:home-here-intent'));
-      sessionStorage.removeItem('pfc:home-here-intent');
-      const age = Date.now() - intent;
-      homeHereRequested = intent > 0 && age >= 0 && age <= 60000;
-    } catch (_) { /* Fall back to the normal manual Billboard button. */ }
-    const clean = new URL(window.location.href);
-    clean.searchParams.delete('action');
-    clean.searchParams.delete('going_entry_id');
-    history.replaceState(history.state, '', clean.href);
-  }
   const requestedCourt = params.get('court_id');
   const selector=document.getElementById('sel-court');
   if(requestedCourt && selector && Array.from(selector.options).some(o=>o.value===requestedCourt))selector.value=requestedCourt;
@@ -377,8 +361,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // deliberately taps the reminder.
   if (params.get('action') === 'arrival') {
     setTimeout(oneTapHere, 150);
-  } else if (homeHereRequested && BB.defaultsReady) {
-    oneTapHere();
   }
 });
 async function fetchDefaults(courtId, initial=false, refreshFriendly=false){

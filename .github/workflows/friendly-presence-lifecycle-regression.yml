@@ -14,6 +14,7 @@ on:
       - 'templates/home.html'
       - 'templates/partials/home_presence_prompt.html'
       - 'static/js/home_presence_prompt.js'
+      - 'static/js/home_direct_checkin.js'
       - 'locale/el/LC_MESSAGES/django.po'
       - 'locale/el/LC_MESSAGES/django.mo'
       - '.github/workflows/friendly-presence-lifecycle-regression.yml'
@@ -68,5 +69,5 @@ jobs:
       - name: Home proximity script syntax
         run: node --check static/js/home_presence_prompt.js
 
-      - name: Home check-in intent and Billboard entry points
+      - name: Home direct GPS check-in and Billboard entry points
         run: node pfc_core/tests/test_home_here_intent.js
