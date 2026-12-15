@@ -29,6 +29,10 @@ function setup() {
     return {calls,intervals,timeouts,sockets,events,doc,listeners,winListeners};
 }
 (async()=>{
+    const slow=setup();
+    const initial=[...slow.timeouts.values()].find(x=>x.delay===2000);
+    initial.fn();await tick();
+    assert.equal(slow.calls.filter(x=>x==="/invites/inbox/").length,1,"slow handshake recovers inbox once");
     const s=setup();
     await tick();
     assert.equal(s.sockets.length,1);

@@ -732,6 +732,7 @@
         var socketConnected = false;
         var socketRejected = false;
         var synchronizedOnce = false;
+        var initialSyncTimer = null;
         var syncInFlight = false;
         var syncAgain = false;
         var inboxRevision = 0;
@@ -893,6 +894,7 @@
 
             ws.onopen = function () {
                 socketConnected = true;
+                clearTimeout(initialSyncTimer);
                 clearInterval(fallbackTimer);
                 fallbackTimer = null;
                 retryDelay = 2000;  // reset backoff on successful connect
@@ -926,6 +928,7 @@
 
             ws.onclose = function (ev) {
                 socketConnected = false;
+                clearTimeout(initialSyncTimer);
                 // 4003 = auth rejected — do not reconnect or keep polling.
                 if (ev.code === 4003) { socketRejected = true; clearInterval(fallbackTimer); fallbackTimer = null; return; }
                 if (!synchronizedOnce) syncNotifications();
@@ -941,6 +944,11 @@
         window.addEventListener('pageshow', function(event) {
             if (event.persisted) { syncNotifications(); checkArrivalReminder(); }
         });
+        // A slow initial handshake must not leave the inbox stuck loading.
+        // This is a one-shot recovery, not an interval.
+        initialSyncTimer = setTimeout(function() {
+            if (!socketConnected && !synchronizedOnce) syncNotifications();
+        }, 2000);
         connectWS();
         checkArrivalReminder();
         startFallback();
