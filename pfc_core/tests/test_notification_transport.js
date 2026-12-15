@@ -17,8 +17,9 @@ function setup() {
     class Socket {constructor(){sockets.push(this);} close(){this.onclose?.({code:1006});}}
     class Event {constructor(type,opts={}){this.type=type;this.detail=opts.detail;}}
     const future = new Date(Date.now()+3600000).toISOString();
-    const context={document:doc,window:{addEventListener:(n,fn)=>winListeners[n]=fn},
-        location:{protocol:"https:",host:"pfc.test",search:"",pathname:"/"},
+    const location={protocol:"https:",host:"pfc.test",search:"",pathname:"/"};
+    const context={document:doc,window:{location,addEventListener:(n,fn)=>winListeners[n]=fn},
+        location,
         WebSocket:Socket,CustomEvent:Event,URLSearchParams,
         setInterval:(fn,delay)=>{intervals.set(++id,{fn,delay});return id;},
         clearInterval:i=>intervals.delete(i),
