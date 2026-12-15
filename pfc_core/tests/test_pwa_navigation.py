@@ -33,6 +33,7 @@ class PWANavigationPolicyTests(SimpleTestCase):
         now = timezone.now()
         pilot.return_value = ({17}, now - timedelta(days=1), timezone.get_current_timezone())
         self.assertTrue(self.context("home", player=player)["pwa_nav_wallet"])
+        pilot.assert_called_once_with(player_id=17)
         self.assertFalse(self.context("home", player=SimpleNamespace(pk=18))["pwa_nav_wallet"])
         self.assertFalse(self.context("home")["pwa_nav_wallet"])
         pilot.return_value = None
@@ -71,3 +72,26 @@ class PWANavigationRenderingTests(TestCase):
         self.assertContains(self.client.get(reverse("home")), 'id="homeQrActionBtn"')
         self.assertContains(self.client.get(reverse("home")), '<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>', count=1)
         self.assertNotContains(self.client.get(reverse("billboard:list")), '<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>')
+
+
+class ScopedWalletEligibilityTests(TestCase):
+    def test_historical_navigation_checks_only_requested_player(self):
+        from django.test import override_settings
+        from community.integration import pilot_config
+        from teams.models import Player, Team
+
+        team = Team.objects.create(name="Scoped eligibility team")
+        player = Player.objects.create(name="Scoped eligibility player", team=team)
+        other = Player.objects.create(name="Other eligibility player", team=team)
+        policy = SimpleNamespace(effective_at=timezone.now() - timedelta(days=1))
+        with override_settings(COMMUNITY_ECONOMY_ENABLED=True, COMMUNITY_HISTORICAL_LAUNCH=True,
+                               COMMUNITY_PILOT_TIMEZONE="Europe/Athens"):
+            with patch("community.models.RewardPolicy.objects.filter") as policy_filter:
+                policy_filter.return_value.first.return_value = policy
+                config = pilot_config(player_id=player.pk)
+                # The same historical eligibility rules apply, but unrelated
+                # players are not materialized into the navigation roster.
+                from community.historical_launch import eligible_players
+                expected = set(eligible_players(Player).filter(pk=player.pk).values_list("pk", flat=True))
+                self.assertEqual(config[0], expected)
+                self.assertNotIn(other.pk, config[0])

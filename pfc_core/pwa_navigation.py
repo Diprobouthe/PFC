@@ -40,7 +40,7 @@ def navigation_context(request, player):
     eligible = False
     if player:
         from community.integration import pilot_config, _eligible
-        eligible = _eligible(pilot_config(), player.pk, timezone.now())
+        eligible = _eligible(pilot_config(player_id=player.pk), player.pk, timezone.now())
     return {
         "pwa_nav_section": section,
         "pwa_nav_player": bool(player),
