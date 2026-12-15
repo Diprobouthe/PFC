@@ -98,6 +98,7 @@
         position = null;
     });
     confirm.addEventListener("click", async () => {
+        if (typeof manualHereState !== "undefined" && (manualHereState.busy || manualHereState.succeeded)) return;
         if (submitting || checking || done || !position) return;
         const selected = candidates.length === 1 ? candidates[0].id :
             Number(courtsEl.querySelector("input:checked")?.value);

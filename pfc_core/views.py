@@ -225,7 +225,13 @@ def home(request):
         home_player_profile = PlayerProfile.objects.filter(player_id=logged_in_player.pk).first()
         home_player_team = logged_in_player.team
 
+    # Same manual check-in defaults as Billboard; no location check on GET.
+    codename = request.session.get("player_codename")
+    here_prefs = UserPresencePrefs.get_for_codename(codename) if codename else None
     context = {
+        'home_here_show_name': not bool(here_prefs and here_prefs.last_anonymous_choice),
+        'home_here_available': bool(codename and CourtComplex.objects.filter(
+            latitude__isnull=False, longitude__isnull=False).exists()),
         'team_info': team_info,
         'currently_at_courts': currently_at_courts,
         'at_courts_court_name': at_courts_court_name,
