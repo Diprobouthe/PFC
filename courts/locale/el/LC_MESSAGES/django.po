@@ -1,0 +1,44 @@
+msgid ""
+msgstr "Project-Id-Version: PFC courts\nLanguage: el\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Find courts near me"
+msgstr "Βρες γήπεδα κοντά μου"
+
+msgid "Finding your location…"
+msgstr "Εντοπισμός της τοποθεσίας σου…"
+
+msgid "Location access was denied. Allow location access in your browser and try again."
+msgstr "Δεν δόθηκε άδεια τοποθεσίας. Επίτρεψε την πρόσβαση στον browser και δοκίμασε ξανά."
+
+msgid "Location is unavailable. Try again or browse all courts."
+msgstr "Η τοποθεσία δεν είναι διαθέσιμη. Δοκίμασε ξανά ή δες όλα τα γήπεδα."
+
+msgid "No registered courts within this radius."
+msgstr "Δεν υπάρχουν καταχωρισμένα γήπεδα σε αυτή την ακτίνα."
+
+msgid "No public courts are registered yet."
+msgstr "Δεν έχουν καταχωριστεί ακόμη δημόσια διαθέσιμα γήπεδα."
+
+msgid "Nearest registered venue outside your radius"
+msgstr "Κοντινότερη καταχωρισμένη εγκατάσταση εκτός ακτίνας"
+
+msgid "Playing areas"
+msgstr "Γήπεδα"
+
+msgid "Directions"
+msgstr "Οδηγίες Google Maps"
+
+msgid "Discover registered pétanque venues near your current location."
+msgstr "Ανακάλυψε καταχωρισμένα γήπεδα πετάνκ κοντά στην τοποθεσία σου."
+
+msgid "Search radius"
+msgstr "Ακτίνα αναζήτησης"
+
+msgid "Distances are straight-line estimates. Google Maps provides travel directions."
+msgstr "Οι αποστάσεις είναι κατά προσέγγιση σε ευθεία γραμμή. Το Google Maps παρέχει οδηγίες διαδρομής."
+
+msgid "Your location stays on this device."
+msgstr "Η τοποθεσία σου παραμένει στη συσκευή σου."
+
+msgid "Enable JavaScript to search using your location."
+msgstr "Ενεργοποίησε τη JavaScript για αναζήτηση βάσει τοποθεσίας."
