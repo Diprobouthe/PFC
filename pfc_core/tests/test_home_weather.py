@@ -134,3 +134,34 @@ class HomeWeatherTests(TestCase):
         self.assertNotContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')
         BillboardEntry.objects.filter(pk=entry.pk).update(is_active=False)
         self.assertContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')
+
+    def test_home_court_actions_for_guest_and_signed_in_player(self):
+        from billboard.models import BillboardEntry
+        from friendly_games.models import PlayerCodename
+        from teams.models import Player, Team
+
+        def check_card(response, here_url, signed_in):
+            self.assertEqual(response.status_code, 200)
+            card = response.content.decode().split('class="home-card home-card-courts"', 1)[1].split("</section>", 1)[0]
+            self.assertIn(f'href="{reverse("billboard:list")}" class="home-court-summary"', card)
+            summary = card.split('class="home-court-summary"', 1)[1].split("</a>", 1)[0]
+            self.assertIn('id="homeWeather"', summary)
+            self.assertIn(f'href="{here_url}" class="home-coming-btn"', card)
+            self.assertIn(f'href="{reverse("nearby_courts")}?locate=1" class="home-nearby-btn"', card)
+            self.assertIn("fas fa-map-marker-alt", card)
+            self.assertNotIn("?action=going", card)
+            self.assertEqual('id="homeHereShortcut"' in card, signed_in)
+            self.assertContains(response, reverse("nearby_courts") + "?locate=1", count=1)
+            self.assertFalse(BillboardEntry.objects.exists())
+
+        check_card(self.client.get(reverse("home")), reverse("player_auth:login"), False)
+        player = Player.objects.create(name="Quick check-in player", team=Team.objects.create(name="Quick check-in team"))
+        code = PlayerCodename.objects.create(player=player, codename="QHERE1")
+        session = self.client.session
+        session["player_codename"] = code.codename
+        session["session_active"] = True
+        session.save()
+        check_card(self.client.get(reverse("home")), reverse("billboard:list") + "?action=here", True)
+        # Merely opening the check-in URL never creates server-side presence.
+        self.assertEqual(self.client.get(reverse("billboard:list") + "?action=here").status_code, 200)
+        self.assertFalse(BillboardEntry.objects.exists())
