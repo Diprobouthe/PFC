@@ -510,7 +510,7 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
     </button>
     <div id="homeQrFeedback" class="home-qr-feedback pfc-browser-only" aria-live="polite"></div>
     {% else %}
-    <a href="{% url 'player_auth:login' %}" class="home-qr-panel">
+    <a href="{% url 'player_auth:login' %}" class="home-qr-panel pfc-browser-only">
         <i class="fas fa-qrcode" aria-hidden="true"></i>{% translate "Scan Player QR" %}
     </a>
     {% endif %}

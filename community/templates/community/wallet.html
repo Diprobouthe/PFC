@@ -7,6 +7,7 @@
 <a class="cb-back" href="{% url 'player_profile' player.pk %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "My Profile" %}</a>
 {% include "community/partials/wallet_summary.html" %}
 {% include "community/partials/treasury_card.html" %}
+<a class="btn btn-primary btn-sm mb-3 pfc-app-only" href="{% url 'community:market' %}"><i class="fas fa-store" aria-hidden="true"></i> {% translate "Community Market" %}</a>
 <a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
 <a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:prize_plans' %}">{% translate "My funded tournaments" %}</a>
 <a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:entry_plans' %}">{% translate "Tournament entry income" %}</a>

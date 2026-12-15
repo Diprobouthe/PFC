@@ -1,5 +1,7 @@
 /* Normal browser pages retain their original layout. */
 .pfc-bottom-nav, .pfc-nav-scan-feedback, .pfc-pwa-menu { display: none; }
+.pfc-app-only { display: none !important; }
+html.pfc-app-mode .pfc-app-only { display: inline-flex !important; align-items: center; gap: .35rem; }
 html.pfc-app-mode {
     --pfc-bottom-height: calc(76px + env(safe-area-inset-bottom, 0px));
 }

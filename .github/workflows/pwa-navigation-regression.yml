@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'templates/base.html'
+      - 'community/templates/community/wallet.html'
       - 'templates/home.html'
       - 'templates/partials/pwa_*.html'
       - 'templates/partials/player_action_scan.html'
