@@ -17,6 +17,7 @@ urlpatterns = [
     path("send/", views.send_invite, name="send"),
     path("<uuid:token>/accept/", views.accept_invite, name="accept"),
     path("<uuid:token>/reject/", views.reject_invite, name="reject"),
+    path("<uuid:token>/read/", views.read_message, name="read"),
 
     # JSON endpoints
     path("inbox/", views.inbox, name="inbox"),

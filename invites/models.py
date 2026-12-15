@@ -3,7 +3,8 @@ invites/models.py
 =================
 Targeted invitation system for PFC.
 
-Two invitation types:
+Three invitation types:
+  - MESSAGE       : short direct message, read without acceptance
   - PLAY_INVITE   : invite player(s) to play at a time/place (no team created)
   - TEAM_BUILD    : invite players to form a team (normal or tournament)
 
@@ -33,18 +34,22 @@ class Invitation(models.Model):
     For a PLAY_INVITE, session is NULL.
     """
 
+    INVITE_TYPE_MESSAGE = "message"
     INVITE_TYPE_PLAY = "play"
     INVITE_TYPE_TEAM = "team_build"
     INVITE_TYPE_CHOICES = [
+        (INVITE_TYPE_MESSAGE, "Message"),
         (INVITE_TYPE_PLAY, "Play Invite"),
         (INVITE_TYPE_TEAM, "Team Build Invite"),
     ]
 
+    STATUS_READ = "read"
     STATUS_PENDING  = "pending"
     STATUS_ACCEPTED = "accepted"
     STATUS_REJECTED = "rejected"
     STATUS_EXPIRED  = "expired"
     STATUS_CHOICES = [
+        (STATUS_READ, "Read"),
         (STATUS_PENDING,  "Pending"),
         (STATUS_ACCEPTED, "Accepted"),
         (STATUS_REJECTED, "Rejected"),

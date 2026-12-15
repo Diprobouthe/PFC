@@ -5,7 +5,7 @@ HTTP views for the PFC invitation system.
 
 Endpoints:
     GET  /invites/                          — invite hub (send + inbox)
-    POST /invites/send/                     — send play or team-build invite
+    POST /invites/send/                     — send message, play or team-build invite
     POST /invites/<token>/accept/           — accept an invite
     POST /invites/<token>/reject/           — reject an invite
     GET  /invites/inbox/                    — JSON: pending invites for current player
@@ -20,7 +20,7 @@ from channels.layers import get_channel_layer
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.views.decorators.http import require_POST, require_GET
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
 from django.utils import timezone
 from django.db.models import Q
 
@@ -83,6 +83,7 @@ def _push(group, event_type, payload):
 
 # ── Hub page ──────────────────────────────────────────────────────────────────
 
+@ensure_csrf_cookie
 def invite_hub(request):
     """
     Main invite page — shows send form and inbox.
@@ -116,7 +117,7 @@ def send_invite(request):
     """
     POST /invites/send/
     Body (JSON):
-        invite_type      : "play" | "team_build"
+        invite_type      : "message" | "play" | "team_build"
         recipient_ids    : [int, ...]          — Player PKs
         message          : str (max 200 chars, optional)
 
@@ -142,6 +143,8 @@ def send_invite(request):
 
     invite_type   = data.get("invite_type", "play")
     recipient_ids = data.get("recipient_ids", [])
+    if invite_type == Invitation.INVITE_TYPE_MESSAGE:
+        return _send_message(request, sender, data)
     message       = str(data.get("message", ""))[:200]
 
     if not recipient_ids:
@@ -169,40 +172,8 @@ def send_invite(request):
 
         play_notes = str(data.get("play_notes", ""))[:200]
 
-        created_invites = []
-        for recipient in recipients:
-            if recipient.pk == sender.pk:
-                continue
-            inv = Invitation.objects.create(
-                invite_type=Invitation.INVITE_TYPE_PLAY,
-                sender=sender,
-                recipient=recipient,
-                message=message,
-                play_time=play_time,
-                play_court=court,
-                play_notes=play_notes,
-            )
-            created_invites.append(inv)
-            # Push realtime event to recipient
-            _push(
-                f"player_{recipient.pk}",
-                "invite.received",
-                {
-                    "invite_id":   inv.pk,
-                    "token":       str(inv.token),
-                    "invite_type": inv.invite_type,
-                    "sender_name": sender.name,
-                    "message":     message,
-                    "play_time":   play_time.isoformat() if play_time else None,
-                    "play_court":  court.name if court else None,
-                },
-            )
-
-        return JsonResponse({
-            "ok": True,
-            "invite_type": "play",
-            "count": len(created_invites),
-        })
+        return _send_direct(sender, recipients, invite_type, message,
+                            play_time=play_time, court=court, play_notes=play_notes)
 
     # ── TEAM BUILD INVITE ─────────────────────────────────────────────────────
     elif invite_type == Invitation.INVITE_TYPE_TEAM:
@@ -271,6 +242,58 @@ def send_invite(request):
     return JsonResponse({"error": "Unknown invite_type"}, status=400)
 
 
+def _send_direct(sender, recipients, invite_type, message, *,
+                 play_time=None, court=None, play_notes=""):
+    """Same persisted row and existing notification for play and messages."""
+    count = 0
+    for recipient in recipients:
+        if recipient.pk == sender.pk:
+            continue
+        inv = Invitation.objects.create(
+            invite_type=invite_type, sender=sender, recipient=recipient,
+            message=message, play_time=play_time, play_court=court,
+            play_notes=play_notes,
+        )
+        count += 1
+        _push(f"player_{recipient.pk}", "invite.received", {
+            "invite_id": inv.pk, "token": str(inv.token),
+            "invite_type": inv.invite_type, "sender_name": sender.name,
+            "message": message,
+            "play_time": play_time.isoformat() if play_time else None,
+            "play_court": court.name if court else None,
+        })
+    return JsonResponse({"ok": True, "invite_type": invite_type, "count": count})
+
+
+@csrf_protect
+def _send_message(request, sender, data):
+    # The legacy send endpoint is exempt; the new message path is protected.
+    message = data.get("message")
+    ids = data.get("recipient_ids")
+    if not isinstance(message, str) or not message.strip() or len(message.strip()) > 200:
+        return JsonResponse({"error": "Message must contain 1–200 characters"}, status=400)
+    if not isinstance(ids, list) or not ids or any(type(i) is not int or i <= 0 for i in ids):
+        return JsonResponse({"error": "Invalid recipients"}, status=400)
+    recipients = list(Player.objects.filter(pk__in=ids).exclude(pk=sender.pk))
+    if not recipients:
+        return JsonResponse({"error": "No valid recipients found"}, status=400)
+    return _send_direct(sender, recipients, Invitation.INVITE_TYPE_MESSAGE, message.strip())
+
+
+@require_POST
+@csrf_protect
+def read_message(request, token):
+    player = _get_current_player(request)
+    if not player:
+        return JsonResponse({"error": "Not authenticated"}, status=401)
+    # Recipient-only and idempotent. No acceptance, notification, or Team logic.
+    inv = get_object_or_404(Invitation, token=token, recipient=player,
+                            invite_type=Invitation.INVITE_TYPE_MESSAGE)
+    Invitation.objects.filter(pk=inv.pk, status=Invitation.STATUS_PENDING).update(
+        status=Invitation.STATUS_READ, responded_at=timezone.now())
+    return JsonResponse({"ok": True})
+
+
 # ── Accept / Reject ───────────────────────────────────────────────────────────
 
 @csrf_exempt
@@ -285,6 +308,9 @@ def accept_invite(request, token):
 
     if inv.recipient_id != player.pk:
         return JsonResponse({"error": "Not your invite"}, status=403)
+
+    if inv.invite_type == Invitation.INVITE_TYPE_MESSAGE:
+        return JsonResponse({"error": "Messages are read, not accepted or declined"}, status=400)
 
     if not inv.is_pending:
         return JsonResponse({"error": "Invite already responded to"}, status=400)
@@ -376,6 +402,9 @@ def reject_invite(request, token):
     if inv.recipient_id != player.pk:
         return JsonResponse({"error": "Not your invite"}, status=403)
 
+    if inv.invite_type == Invitation.INVITE_TYPE_MESSAGE:
+        return JsonResponse({"error": "Messages are read, not accepted or declined"}, status=400)
+
     if not inv.is_pending:
         return JsonResponse({"error": "Invite already responded to"}, status=400)
 
@@ -424,6 +453,7 @@ def inbox(request):
             "token":       str(inv.token),
             "invite_type": inv.invite_type,
             "sender_name": inv.sender.name,
+            "sender_id": inv.sender_id,
             "message":     inv.message,
             "play_time":   inv.play_time.isoformat() if inv.play_time else None,
             "play_court":  inv.play_court.name if inv.play_court else None,
@@ -439,7 +469,7 @@ def inbox(request):
 
 @require_GET
 def accepted_history(request):
-    """GET /invites/history/ — read-only accepted Invitation history."""
+    """GET /invites/history/ — accepted invitations and read messages."""
     player = _get_current_player(request)
     if not player:
         return JsonResponse({"error": "Not authenticated"}, status=401)
@@ -449,7 +479,10 @@ def accepted_history(request):
     # existing pending Invitation endpoint.
     invitations = (
         Invitation.objects
-        .filter(recipient=player, status=Invitation.STATUS_ACCEPTED)
+        .filter(recipient=player).filter(
+            Q(status=Invitation.STATUS_ACCEPTED) |
+            Q(invite_type=Invitation.INVITE_TYPE_MESSAGE, status=Invitation.STATUS_READ)
+        )
         .select_related("sender", "play_court", "session")
         .order_by("-responded_at", "-created_at")[:50]
     )
@@ -460,6 +493,8 @@ def accepted_history(request):
             "id":           inv.pk,
             "invite_type":  inv.invite_type,
             "sender_name":  inv.sender.name,
+            "sender_id":    inv.sender_id,
+            "status":       inv.status,
             "message":      inv.message,
             "play_notes":   inv.play_notes,
             "play_time":    inv.play_time.isoformat() if inv.play_time else None,
