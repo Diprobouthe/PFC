@@ -23,7 +23,7 @@
     overflow: hidden;
 }
 .home-card-player { border-color: #b3c6f5; background: linear-gradient(160deg, #f7f9ff 0%, #eef3ff 100%); }
-.home-card-courts { border-color: #a8d5b5; background: linear-gradient(160deg, #fbfffc 0%, #edfaf2 100%); }
+.home-card-courts { display: flex; flex-direction: column; border-color: #a8d5b5; background: linear-gradient(160deg, #fbfffc 0%, #edfaf2 100%); }
 .home-player-primary,
 .home-court-summary {
     display: block;
@@ -114,7 +114,22 @@
 }
 .home-qr-shortcut:hover { color: #1754bf; background: #f6f8ff; }
 .home-qr-shortcut:active { transform: scale(.94); }
-.home-court-summary { padding: 15px 14px 8px; }
+.home-court-summary { flex: 1; padding: 15px 14px 8px; }
+.home-court-summary:hover { color: inherit; }
+.home-court-summary:focus-visible { outline: 2px solid #087d32; outline-offset: -3px; }
+.home-card-courts .home-court-meta { margin-left: 0; margin-right: 0; }
+.home-court-chevron { color: #527760; font-size: .75rem; margin-left: auto; margin-top: 5px; }
+.home-court-actions { display: grid; gap: 7px; padding: 0 14px 12px; }
+.home-court-actions .home-coming-btn { width: 100%; margin: 0; }
+.home-nearby-btn {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 46px; padding: 7px 5px;
+    border: 1.5px solid #a8d5b5; border-radius: 11px;
+    background: #fff; color: #1a3a8f; text-decoration: none;
+    font-size: .79rem; font-weight: 800; line-height: 1.2;
+}
+.home-nearby-btn i { font-size: 1.18rem; flex-shrink: 0; }
+.home-nearby-btn:hover { background: #f5f8ff; color: #1a3a8f; }
 .home-court-head {
     display: flex;
     align-items: flex-start;
@@ -396,6 +411,8 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
     .home-player-avatar { width: 66px; height: 66px; }
     .home-qr-shortcut { top: 54px; right: 6px; width: 34px; height: 34px; }
     .home-court-summary { padding: 12px 10px 7px; }
+    .home-court-actions { padding: 0 10px 10px; }
+    .home-court-actions .home-coming-btn { width: 100%; margin: 0; }
     .home-court-meta { margin-left: 10px; margin-right: 10px; }
     .home-coming-btn { width: calc(100% - 20px); margin-left: 10px; margin-right: 10px; }
 }
@@ -456,17 +473,23 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                 <div class="home-court-head">
                     <div class="home-court-icon"><i class="fas fa-map-marker-alt" aria-hidden="true"></i></div>
                     <div class="home-court-name">{% if at_courts_court_name %}{{ at_courts_court_name }}{% else %}{% translate "Courts" context "petanque playing areas home" %}{% endif %}</div>
+                    <i class="fas fa-chevron-right home-court-chevron" aria-hidden="true"></i>
                 </div>
                 <div class="home-court-count"><i class="fas fa-users" aria-hidden="true"></i>{% blocktranslate count counter=currently_at_courts %}{{ counter }} player now{% plural %}{{ counter }} players now{% endblocktranslate %}</div>
+                <div class="home-court-meta">
+                    <span id="homeWeather" class="home-temperature" aria-live="polite"><span class="weather-icon" aria-hidden="true">☁️</span>{% translate "Unavailable" %}</span>
+                </div>
             </a>
-            <div class="home-court-meta">
-                <span id="homeWeather" class="home-temperature" aria-live="polite"><span class="weather-icon" aria-hidden="true">☁️</span>{% translate "Unavailable" %}</span>
+            <div class="home-court-actions">
+                {% if request.session.player_codename %}
+                <a id="homeHereShortcut" href="{% url 'billboard:list' %}?action=here" class="home-coming-btn">{% translate "I'm here" %}</a>
+                {% else %}
+                <a href="{% url 'player_auth:login' %}" class="home-coming-btn">{% translate "I'm here" %}</a>
+                {% endif %}
+                <a href="{% url 'nearby_courts' %}?locate=1" class="home-nearby-btn">
+                    <i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{% translate "Find courts near me" %}</span>
+                </a>
             </div>
-            {% if request.session.player_codename %}
-            <a href="{% url 'billboard:list' %}?action=going" class="home-coming-btn">{% translate "I'm Coming / I'm Here" %}</a>
-            {% else %}
-            <a href="{% url 'player_auth:login' %}" class="home-coming-btn">{% translate "I'm Coming / I'm Here" %}</a>
-            {% endif %}
         </section>
     </div>
 
@@ -485,10 +508,6 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
         <i class="fas fa-qrcode" aria-hidden="true"></i>{% translate "Scan Player QR" %}
     </a>
     {% endif %}
-
-    <a href="{% url 'nearby_courts' %}?locate=1" class="home-qr-panel" style="text-decoration:none">
-        <i class="fas fa-map-marker-alt" aria-hidden="true"></i> {% translate "Find courts near me" %}
-    </a>
 
     <!-- Existing active scoreboards only. The entire section remains absent when no game is live. -->
     {% if home_live_scoreboards %}
@@ -671,6 +690,15 @@ document.addEventListener('DOMContentLoaded', function () {
     var forms = document.querySelectorAll('.pin-form-hidden');
     forms.forEach(function(f){ f.style.display = 'block'; });
     {% endif %}
+
+    var here = document.getElementById('homeHereShortcut');
+    if (here) {
+        here.addEventListener('click', function(event) {
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            try { sessionStorage.setItem('pfc:home-here-intent', String(Date.now())); }
+            catch (_) { /* Billboard remains usable without storage. */ }
+        });
+    }
 
     var weather = document.getElementById('homeWeather');
     if (!weather) return;
