@@ -54,6 +54,7 @@ class PWANavigationRenderingTests(TestCase):
         self.assertContains(response, 'class="footer pfc-site-footer"')
         nav = response.content.decode().split('class="pfc-bottom-nav', 1)[1].split('</nav>', 1)[0]
         self.assertIn(reverse("practice:practice_home"), nav)
+        self.assertIn(reverse("friendly_games:create_game"), nav)
         self.assertIn(reverse("invites:hub"), nav)
         self.assertNotIn(reverse("community:wallet"), nav)
         self.assertNotIn(reverse("team_list"), nav)
@@ -76,7 +77,9 @@ class PWANavigationRenderingTests(TestCase):
             response = self.client.get(reverse(name))
             self.assertContains(response, 'class="pfc-bottom-nav"')
             nav = response.content.decode().split('class="pfc-bottom-nav"', 1)[1].split('</nav>', 1)[0]
-            self.assertLess(nav.index(reverse("practice:practice_home")), nav.index("data-pfc-player-scan"))
+            self.assertLess(nav.index(reverse("practice:practice_home")), nav.index(reverse("friendly_games:create_game")))
+            self.assertLess(nav.index(reverse("friendly_games:create_game")), nav.index("data-pfc-player-scan"))
+            self.assertEqual(nav.count(reverse("friendly_games:create_game")), 1)
             self.assertLess(nav.index("data-pfc-player-scan"), nav.index(reverse("invites:hub")))
             self.assertLess(nav.index(reverse("invites:hub")), nav.index(reverse("community:wallet")))
             self.assertNotIn(reverse("my_matches_list"), nav)

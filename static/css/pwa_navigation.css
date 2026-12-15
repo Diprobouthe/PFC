@@ -22,13 +22,14 @@ html.pfc-app-mode .pfc-bottom-nav {
         calc(6px + env(safe-area-inset-bottom, 0px))
         max(4px, env(safe-area-inset-left, 0px));
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
     background: #fff;
     border-top: 1px solid #dce5ef;
     box-shadow: 0 -3px 14px rgba(13, 71, 161, .10);
 }
-html.pfc-app-mode .pfc-bottom-nav-no-wallet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.pfc-app-mode .pfc-bottom-nav-no-wallet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pfc-bottom-friendly > i { color: #168252; }
 .pfc-bottom-messages { position: relative; }
 .pfc-bottom-messages .pfc-invite-badge { top: 4px; right: calc(50% - 19px); }
 /* On browsing pages the bottom Messages shortcut replaces the header shortcut.

@@ -3,6 +3,9 @@
     <a class="pfc-bottom-link" href="{% url 'practice:practice_home' %}"{% if pwa_nav_section == "practice" %} aria-current="page"{% endif %}>
         <i class="fas fa-bullseye" aria-hidden="true"></i><span>{% translate "Practice" %}</span>
     </a>
+    <a class="pfc-bottom-link pfc-bottom-friendly" href="{% url 'friendly_games:create_game' %}" aria-label="{% translate 'Create Friendly' %}">
+        <i class="fas fa-plus-circle" aria-hidden="true"></i><span>{% translate "Friendly" %}</span>
+    </a>
     {% if pwa_nav_player %}
     <button type="button" class="pfc-bottom-link pfc-bottom-scan" data-pfc-player-scan data-feedback="pfc-nav-scan-feedback" aria-label="{% translate 'Scan Player QR' %}">
         <span class="pfc-bottom-scan-icon"><i class="fas fa-qrcode" aria-hidden="true"></i></span><span>QR</span>
