@@ -20,7 +20,7 @@ from .services import UNITS_PER_CREDIT, award_reward
 logger = logging.getLogger(__name__)
 
 
-def pilot_config():
+def pilot_config(*, player_id=None):
     if not getattr(settings, "COMMUNITY_ECONOMY_ENABLED", False):
         return None
     try:
@@ -31,7 +31,10 @@ def pilot_config():
             policy = RewardPolicy.objects.filter(pk=2, initial_units=0).first()
             if not policy:
                 return None
-            roster = frozenset(eligible_players(Player).values_list("pk", flat=True))
+            roster_qs = eligible_players(Player)
+            if player_id is not None:
+                roster_qs = roster_qs.filter(pk=player_id)
+            roster = frozenset(roster_qs.values_list("pk", flat=True))
             return roster, policy.effective_at, ZoneInfo(settings.COMMUNITY_PILOT_TIMEZONE)
         roster = frozenset(int(x.strip()) for x in
                            settings.COMMUNITY_PILOT_PLAYER_IDS.split(",") if x.strip())

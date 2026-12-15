@@ -33,6 +33,7 @@ class PWANavigationPolicyTests(SimpleTestCase):
         now = timezone.now()
         pilot.return_value = ({17}, now - timedelta(days=1), timezone.get_current_timezone())
         self.assertTrue(self.context("home", player=player)["pwa_nav_wallet"])
+        pilot.assert_called_once_with(player_id=17)
         self.assertFalse(self.context("home", player=SimpleNamespace(pk=18))["pwa_nav_wallet"])
         self.assertFalse(self.context("home")["pwa_nav_wallet"])
         pilot.return_value = None

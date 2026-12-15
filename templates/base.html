@@ -684,7 +684,7 @@
     <!-- Global per-player invite notification listener.
          Opens ws/invites/<player_id>/ when a player is logged in.
          Primary path: WebSocket push updates the badge and shows a toast.
-         Fallback path: slow HTTP poll every 3 minutes, paused when tab is hidden.
+         Recovery: sync on connection/resume; slow HTTP fallback ONLY while disconnected.
          The hub page's own loadInbox() is triggered via a custom DOM event
          so the two scripts stay decoupled.
     -->
@@ -729,6 +729,11 @@
         var retryDelay  = 2000;     // WS reconnect — starts at 2 s, caps at 30 s
         var retryTimer  = null;
         var fallbackTimer = null;
+        var socketConnected = false;
+        var synchronizedOnce = false;
+        var syncInFlight = false;
+        var syncAgain = false;
+        var inboxRevision = 0;
 
         // ── Badge helper ─────────────────────────────────────────────
         function setBadge(hasInvites) {
@@ -782,32 +787,50 @@
                 .replace(/"/g, '&quot;');
         }
 
-        // ── Fallback HTTP poll ───────────────────────────────────────
-        // Only runs when the tab is visible and only as a safety net.
+        // ── Durable reconciliation (connect/resume or degraded transport) ──
         function promptTournamentCheckin(item, force) {
             if (!item || !item.id || !item.url || (!force && promptedCheckins.has(String(item.id)))) return;
             if (location.pathname === item.url) return;
             promptedCheckins.add(String(item.id));
             showToast(item.name || 'PFC', "Confirm your tournament attendance · I'm here", {icon:'fa-map-marker-alt', url:item.url});
         }
-        function pollInbox() {
+        function syncNotifications() {
             if (document.visibilityState === 'hidden') return;
-            fetch('{% url "tournament_checkin_pending" %}')
-                .then(function(r){return r.ok?r.json():null;})
-                .then(function(data){if(data && data.pending) data.pending.forEach(function(item){promptTournamentCheckin(item,false);});})
-                .catch(function(){});
-            fetch('/invites/inbox/')
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (data) {
-                    if (!data) return;
-                    setBadge(data.invites && data.invites.length > 0);
-                })
-                .catch(function () {});
+            if (syncInFlight) { syncAgain = true; return; }
+            syncInFlight = true;
+            synchronizedOnce = true;
+            var revision = inboxRevision;
+            document.dispatchEvent(new CustomEvent('pfc:notifications.sync'));
+            Promise.all([
+                fetch('{% url "tournament_checkin_pending" %}')
+                    .then(function(r){return r.ok?r.json():null;})
+                    .then(function(data){if(data && data.pending) data.pending.forEach(function(item){promptTournamentCheckin(item,false);});})
+                    .catch(function(){}),
+                fetch('/invites/inbox/')
+                    .then(function(r){return r.ok?r.json():null;})
+                    .then(function(data){
+                        if (!data || revision !== inboxRevision) return;
+                        setBadge(data.invites && data.invites.length > 0);
+                        document.dispatchEvent(new CustomEvent('pfc:inbox.snapshot', {detail:data}));
+                    }).catch(function(){})
+            ]).finally(function(){
+                syncInFlight = false;
+                if (syncAgain) { syncAgain = false; syncNotifications(); }
+            });
         }
+        // The hub publishes the inbox it already fetched after user actions.
+        document.addEventListener('pfc:inbox.loaded', function(event) {
+            inboxRevision++;
+            var data = event.detail;
+            if (data) setBadge(data.invites && data.invites.length > 0);
+        });
 
         function startFallback() {
             clearInterval(fallbackTimer);
-            fallbackTimer = setInterval(pollInbox, FALLBACK_MS);
+            fallbackTimer = null;
+            if (!socketConnected && document.visibilityState !== 'hidden') {
+                fallbackTimer = setInterval(syncNotifications, FALLBACK_MS);
+            }
         }
 
         // Zero-infrastructure arrival reminder. It runs only while PFC is open
@@ -819,7 +842,7 @@
             if (!nextArrivalAt || document.visibilityState === 'hidden') return;
             var wait = new Date(nextArrivalAt).getTime() - Date.now() + 300;
             if (!Number.isFinite(wait) || wait < 500) wait = ARRIVAL_REMINDER_FALLBACK_MS;
-            arrivalReminderTimer = setTimeout(checkArrivalReminder, Math.min(wait, ARRIVAL_REMINDER_FALLBACK_MS));
+            arrivalReminderTimer = setTimeout(checkArrivalReminder, Math.min(wait, 2147483647));
         }
 
         function checkArrivalReminder() {
@@ -849,7 +872,7 @@
         // Pause fallback when tab is hidden, resume on visibility
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') {
-                pollInbox();        // immediate check on tab focus
+                syncNotifications();
                 checkArrivalReminder();
                 startFallback();
             } else {
@@ -865,7 +888,11 @@
             var ws = new WebSocket(proto + '://' + location.host + '/ws/invites/' + PLAYER_ID + '/');
 
             ws.onopen = function () {
+                socketConnected = true;
+                clearInterval(fallbackTimer);
+                fallbackTimer = null;
                 retryDelay = 2000;  // reset backoff on successful connect
+                syncNotifications(); // recover events missed while disconnected
             };
 
             ws.onmessage = function (e) {
@@ -873,6 +900,7 @@
                 try { msg = JSON.parse(e.data); } catch (ex) { return; }
 
                 if (msg.type === 'invite.received') {
+                    inboxRevision++;
                     setBadge(true);
                     showToast(
                         INVITE_FROM_LABEL + ' ' + (msg.sender_name || INVITE_SOMEONE_LABEL),
@@ -887,14 +915,17 @@
                 } else if (msg.type === 'match.action_required') {
                     showToast('PFC', matchActionBody(msg.event_kind), { icon: 'fa-bell' });
                 }
-                // invite.accepted / invite.rejected / session.ready / session.update
-                // are handled by the hub page's own WS block (see invite_hub.html).
-                // The global listener does not need to act on them.
+                if (['invite.accepted', 'invite.rejected', 'session.ready', 'session.update'].indexOf(msg.type) !== -1) {
+                    document.dispatchEvent(new CustomEvent('pfc:invite.session', {detail:msg}));
+                }
             };
 
             ws.onclose = function (ev) {
-                // 4003 = auth rejected — do not reconnect.
-                if (ev.code === 4003) return;
+                socketConnected = false;
+                // 4003 = auth rejected — do not reconnect or keep polling.
+                if (ev.code === 4003) { clearInterval(fallbackTimer); fallbackTimer = null; return; }
+                if (!synchronizedOnce) syncNotifications();
+                startFallback();
                 retryTimer = setTimeout(connectWS, retryDelay);
                 retryDelay = Math.min(retryDelay * 2, 30000);
             };
@@ -903,8 +934,10 @@
         }
 
         // ── Boot ─────────────────────────────────────────────────────
+        window.addEventListener('pageshow', function(event) {
+            if (event.persisted) { syncNotifications(); checkArrivalReminder(); }
+        });
         connectWS();
-        pollInbox();
         checkArrivalReminder();
         startFallback();
     })();
