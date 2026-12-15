@@ -486,6 +486,10 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
     </a>
     {% endif %}
 
+    <a href="{% url 'nearby_courts' %}?locate=1" class="home-qr-panel" style="text-decoration:none">
+        <i class="fas fa-map-marker-alt" aria-hidden="true"></i> {% translate "Find courts near me" %}
+    </a>
+
     <!-- Existing active scoreboards only. The entire section remains absent when no game is live. -->
     {% if home_live_scoreboards %}
     <section class="home-live-card" aria-label="{% translate 'Live Now' %}">

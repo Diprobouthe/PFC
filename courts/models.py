@@ -73,6 +73,10 @@ class CourtComplex(models.Model):
         blank=True,
         help_text="Longitude of this physical court complex (decimal degrees, e.g. 23.727539)",
     )
+    discoverable = models.BooleanField(
+        default=False,
+        help_text="Show this real venue in public nearby-court search (requires valid coordinates).",
+    )
     public_hours = models.TextField(
         blank=True, 
         help_text="Public access hours (e.g., 'Mon-Fri: 09:00-22:00')"

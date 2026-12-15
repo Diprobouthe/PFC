@@ -118,8 +118,8 @@ class CourtAdmin(admin.ModelAdmin):
 
 @admin.register(CourtComplex)
 class CourtComplexAdmin(admin.ModelAdmin):
-    list_display = ("name", "timezone_name", "get_court_count", "get_court_numbers", "public_accessibility", "average_rating")
-    list_filter = ("public_accessibility", "has_shadow_daytime", "has_night_lighting", "timezone_name")
+    list_display = ("name", "timezone_name", "discoverable", "get_court_count", "get_court_numbers", "public_accessibility", "average_rating")
+    list_filter = ("discoverable", "public_accessibility", "has_shadow_daytime", "has_night_lighting", "timezone_name")
     search_fields = ("name", "description")
     filter_horizontal = ("courts",)
 
@@ -150,8 +150,8 @@ class CourtComplexAdmin(admin.ModelAdmin):
         (
             "Location & Contact",
             {
-                "fields": ("google_maps_url", "latitude", "longitude", "public_hours"),
-                "description": "Set latitude and longitude for the optional Friendly nearby-player proximity check. Google Maps links remain unchanged.",
+                "fields": ("google_maps_url", "latitude", "longitude", "discoverable", "public_hours"),
+                "description": "Set valid coordinates and enable discovery for real public-facing venues only. Existing GPS presence and Google Maps links remain unchanged.",
             },
         ),
     )

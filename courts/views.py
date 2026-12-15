@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 
@@ -103,6 +103,25 @@ def court_complex_list(request):
     return render(request, 'courts/court_complex_list.html', {
         'complexes': complexes,
     })
+
+def nearby_courts(request):
+    """Public venue catalogue; the visitor's location stays in the browser."""
+    from django.urls import reverse
+
+    venues = CourtComplex.objects.filter(
+        discoverable=True, latitude__range=(-90, 90), longitude__range=(-180, 180),
+    ).annotate(court_count=Count("courts", distinct=True)).order_by("name", "pk")
+    data = [{
+        "id": venue.pk, "name": venue.name,
+        "latitude": float(venue.latitude), "longitude": float(venue.longitude),
+        "courts": venue.court_count,
+        "detail_url": reverse("court_complex_detail", args=[venue.pk]),
+    } for venue in venues]
+    return render(request, "courts/nearby_courts.html", {
+        "nearby_venues": data,
+        "auto_locate": request.GET.get("locate") == "1",
+    })
+
 
 def _current_billboard_presence_for_complex(court_complex):
     """Return the current, deduplicated Billboard presence for one venue.
