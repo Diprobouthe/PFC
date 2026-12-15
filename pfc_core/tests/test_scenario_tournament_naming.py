@@ -13,7 +13,7 @@ from tournaments.models import Tournament
 class ScenarioTournamentNamingTests(TestCase):
     def setUp(self):
         complex_ = CourtComplex.objects.create(
-            name='Scenario naming test complex',
+            name='PFC Virtual Courts',
             description='Synthetic fixture only.',
         )
         self.scenario = TournamentScenario.objects.create(
@@ -126,7 +126,7 @@ class ScenarioTournamentNamingTests(TestCase):
 class ScenarioTimerTransferTests(TestCase):
     def setUp(self):
         self.complex = CourtComplex.objects.create(
-            name='Scenario timer transfer complex',
+            name='PFC Virtual Courts',
             description='Synthetic fixture only.',
         )
         self.court = Court.objects.create(number=94002, is_available=True)

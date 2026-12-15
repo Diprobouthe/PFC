@@ -15,7 +15,7 @@ from tournaments.models import Tournament
 class SimpleCreatorScheduleTests(TestCase):
     def setUp(self):
         self.venue = CourtComplex.objects.create(
-            name="Schedule test venue", description="Isolated test venue",
+            name="PFC Virtual Courts", description="Isolated test venue",
             timezone_name="Europe/Athens",
         )
         court = Court.objects.create(number=95071, is_available=True)

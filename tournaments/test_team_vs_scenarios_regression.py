@@ -29,7 +29,7 @@ from leaderboards.models import Leaderboard
 class TeamScenarioRegressionTests(TestCase):
     def setUp(self):
         self.complex = CourtComplex.objects.create(
-            name="Team regression complex", description="Isolated test complex"
+            name="PFC Virtual Courts", description="Isolated test complex"
         )
         courts = [
             Court.objects.create(number=88101 + n, is_available=True)
@@ -895,7 +895,7 @@ class TeamTournamentEndToEndBaselineTests(TestCase):
     def setUp(self):
         from courts.models import Court, CourtComplex
         self.complex = CourtComplex.objects.create(
-            name="E2E team baseline courts", description="Disposable test"
+            name="PFC Virtual Courts", description="Disposable test"
         )
         courts = [Court.objects.create(number=88901 + n, is_available=True)
                   for n in range(2)]

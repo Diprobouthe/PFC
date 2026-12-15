@@ -4,6 +4,7 @@ from .models import (
     TournamentScenario,
     TournamentScenarioTranslation,
     VoucherCode,
+    VenueVoucher,
     SimpleTournament,
     ScenarioStage,
 )
@@ -135,6 +136,18 @@ class VoucherCodeAdmin(admin.ModelAdmin):
         # This could be enhanced to bulk generate vouchers
         pass
     generate_vouchers.short_description = "Generate vouchers for selected scenarios"
+
+
+@admin.register(VenueVoucher)
+class VenueVoucherAdmin(admin.ModelAdmin):
+    list_display = ['code', 'court_complex', 'is_used', 'used_at', 'used_for_tournament']
+    list_filter = ['court_complex', 'is_used']
+    search_fields = ['code']
+    readonly_fields = ['is_used', 'used_at', 'used_for_tournament', 'created_at']
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return [*fields, 'code', 'court_complex'] if obj and obj.is_used else fields
 
 
 @admin.register(SimpleTournament)

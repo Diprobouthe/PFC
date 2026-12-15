@@ -312,6 +312,19 @@ class VoucherCode(models.Model):
         self.save()
 
 
+class VenueVoucher(models.Model):
+    """Single-use authorization for one tournament at a physical venue."""
+    code = models.CharField(max_length=20, unique=True)
+    court_complex = models.ForeignKey(CourtComplex, on_delete=models.PROTECT)
+    is_used = models.BooleanField(default=False)
+    used_at = models.DateTimeField(null=True, blank=True)
+    used_for_tournament = models.ForeignKey(Tournament, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.court_complex} ({'Used' if self.is_used else 'Available'})"
+
+
 class SimpleTournament(models.Model):
     """Simple tournament created through the user interface"""
     tournament = models.OneToOneField(Tournament, on_delete=models.CASCADE)
