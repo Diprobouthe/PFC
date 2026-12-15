@@ -1,10 +1,7 @@
 {% load i18n %}
-<nav class="pfc-bottom-nav" aria-label="PFC">
-    <a class="pfc-bottom-link" href="{% url 'home' %}"{% if pwa_nav_section == "home" %} aria-current="page"{% endif %}>
-        <i class="fas fa-home" aria-hidden="true"></i><span>{% translate "Home" %}</span>
-    </a>
-    <a class="pfc-bottom-link" href="{% url 'billboard:list' %}"{% if pwa_nav_section == "courts" %} aria-current="true"{% endif %}>
-        <i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{% translate "Courts" %}</span>
+<nav class="pfc-bottom-nav{% if not pwa_nav_wallet %} pfc-bottom-nav-no-wallet{% endif %}" aria-label="PFC">
+    <a class="pfc-bottom-link" href="{% url 'practice:practice_home' %}"{% if pwa_nav_section == "practice" %} aria-current="page"{% endif %}>
+        <i class="fas fa-bullseye" aria-hidden="true"></i><span>{% translate "Practice" %}</span>
     </a>
     {% if pwa_nav_player %}
     <button type="button" class="pfc-bottom-link pfc-bottom-scan" data-pfc-player-scan data-feedback="pfc-nav-scan-feedback" aria-label="{% translate 'Scan Player QR' %}">
@@ -15,16 +12,13 @@
         <span class="pfc-bottom-scan-icon"><i class="fas fa-qrcode" aria-hidden="true"></i></span><span>QR</span>
     </a>
     {% endif %}
-    <a class="pfc-bottom-link" href="{% if pwa_nav_player %}{% url 'my_matches_list' %}{% else %}{% url 'match_list' %}{% endif %}"{% if pwa_nav_section == "matches" %} aria-current="true"{% endif %}>
-        <i class="fas fa-trophy" aria-hidden="true"></i><span>{% translate "Matches" %}</span>
+    <a class="pfc-bottom-link pfc-bottom-messages" href="{% url 'invites:hub' %}"{% if pwa_nav_section == "messages" %} aria-current="page"{% endif %}>
+        <i class="fas fa-comment" aria-hidden="true"></i><span>{% translate "Messages" %}</span>
+        <span class="pfc-invite-badge" id="pfc-bottom-invite-badge" aria-hidden="true"></span>
     </a>
     {% if pwa_nav_wallet %}
     <a class="pfc-bottom-link" href="{% url 'community:wallet' %}" aria-label="{% translate 'My Wallet' %}"{% if pwa_nav_section == "wallet" %} aria-current="true"{% endif %}>
         <i class="fas fa-wallet" aria-hidden="true"></i><span>Wallet</span>
-    </a>
-    {% else %}
-    <a class="pfc-bottom-link" href="{% url 'team_list' %}"{% if pwa_nav_section == "teams" %} aria-current="true"{% endif %}>
-        <i class="fas fa-users" aria-hidden="true"></i><span>{% translate "Teams" %}</span>
     </a>
     {% endif %}
 </nav>

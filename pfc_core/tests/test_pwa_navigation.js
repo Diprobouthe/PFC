@@ -22,7 +22,10 @@ assert.ok(mode(false,true).classes.has("pfc-app-mode"));
 assert.ok(css.includes(".pfc-bottom-nav, .pfc-nav-scan-feedback, .pfc-pwa-menu { display: none; }"));
 assert.ok(css.includes("env(safe-area-inset-bottom"));
 assert.ok(css.includes("body.pfc-has-bottom-nav > main"));
-assert.ok(nav.includes("my_matches_list"));
+assert.ok(!nav.includes("my_matches_list"));
+assert.ok(nav.includes("practice:practice_home"));
+assert.ok(nav.includes("invites:hub"));
+assert.ok(css.includes("repeat(4, minmax(0, 1fr))"));
 const playerScan=fs.readFileSync("templates/partials/player_action_scan.html","utf8");
 const start=playerScan.indexOf("// Same player-card Smart action");
 const end=playerScan.indexOf("</script>",start);
@@ -43,7 +46,7 @@ function setup(lazy=false) {
     vm.runInNewContext(script,{window,document:doc,fetch:async(url,opts)=>{
         calls.push({url,opts});return {json:async()=>({ok:true,next_url:"/matches/detail/7/"})};
     }});
-    return {buttons,calls,events,nav,counts:()=>({opens,scripts})};
+    return {buttons,calls,events,nav,window,counts:()=>({opens,scripts})};
 }
 (async()=>{
     for(const lazy of [false,true]){
@@ -60,6 +63,12 @@ function setup(lazy=false) {
         assert.equal(x.calls[0].url,"/my-matches/qr-next-action/");
         assert.equal(x.calls[0].opts.headers["X-CSRFToken"],"test");
         assert.deepEqual(x.nav,["/matches/detail/7/"]);
+        const team=setup(lazy);
+        assert.equal(await team.window.pfcOpenTeamQrScanner(),true);
+        team.events.qrPlayerResolved({detail:{player_name:"Team player"}});
+        await new Promise(resolve=>setImmediate(resolve));
+        assert.equal(team.calls.length,0,"team scan must not call Smart endpoint");
+        assert.equal(team.window.pfcPlayerScanFlow,"team");
     }
     console.log("PWA mode, navigation and shared player QR passed");
 })().catch(err=>{console.error(err);process.exitCode=1;});

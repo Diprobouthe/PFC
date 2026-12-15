@@ -212,6 +212,7 @@
   {% endif %}{# /if player #}
 </div><!-- /ih-wrap -->
 
+{% if player and not pwa_nav_player %}
 <!-- ── QR scanner modal (shared partial) ──────────────────────────── -->
 <script>
   // Point the QR scanner at the existing match QR-resolve endpoint.
@@ -220,6 +221,7 @@
   window.QR_RESOLVE_URL = "/matches/api/qr-resolve/";
 </script>
 {% include "partials/qr_scanner_modal.html" %}
+{% endif %}
 
 
 <!-- ── Styles ─────────────────────────────────────────────────────── -->
@@ -1026,12 +1028,18 @@
   let   qrScannedCount   = 0;    // visible scanned-player chips only
 
   if (qrScanBtn) {
-    qrScanBtn.addEventListener("click", () => {
-      if (typeof openQrScanner === "function") openQrScanner();
+    qrScanBtn.addEventListener("click", async () => {
+      if (typeof window.pfcOpenTeamQrScanner === "function") {
+        if (!await window.pfcOpenTeamQrScanner()) showQrFeedback("err", "QR scanner unavailable.");
+      } else if (typeof openQrScanner === "function") openQrScanner();
     });
   }
 
   document.addEventListener("qrPlayerResolved", function () {
+    if (typeof window.pfcOpenTeamQrScanner === "function") {
+      if (window.pfcPlayerScanFlow !== "team") return;
+      window.pfcPlayerScanFlow = null;
+    }
     // First scan: create a TeamBuildSession on the server so we have a token
     const targetSize     = parseInt(document.getElementById("ih-qr-target-size").value) || 3;
     const proposedName   = (document.getElementById("ih-qr-team-name").value || "").trim();

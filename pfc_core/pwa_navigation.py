@@ -1,10 +1,13 @@
 """Navigation-only PWA policy; never changes an action or grants access."""
 from django.utils import timezone
 
-# Fail closed on new routes: dedicated game, registration, QR, practice and
+# Fail closed on new routes: dedicated game, registration, QR, live practice and
 # checkout screens keep their own controls. Only audited browsing pages opt in.
 PWA_NAV_SECTIONS = {
     "home": "home",
+    "practice:practice_home": "practice",
+    "practice:session_history": "practice",
+    "invites:hub": "messages",
     "billboard:list": "courts",
     "nearby_courts": "courts",
     "court_list": "courts",
@@ -35,6 +38,9 @@ def navigation_context(request, player):
     match = getattr(request, "resolver_match", None)
     section = PWA_NAV_SECTIONS.get(match.view_name if match else None)
     if not section:
+        return {}
+    # Task and purchase builders are dedicated actions, not the Messages hub.
+    if section == "messages" and (request.GET.get("task") or request.GET.get("purchase")):
         return {}
     # Reuse the wallet endpoint's eligibility policy, not balance/ledger reads.
     eligible = False
