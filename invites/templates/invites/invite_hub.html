@@ -20,28 +20,6 @@
 
   {% if player %}
 
-  <!-- ── Inbox ────────────────────────────────────────────────────── -->
-  <section class="ih-section" id="ih-inbox-section">
-    <div class="ih-section-head">
-      <span class="ih-section-title">Inbox</span>
-      <span class="ih-badge" id="ih-inbox-count">…</span>
-    </div>
-    <div id="ih-inbox-list" class="ih-inbox-list">
-      <div class="ih-empty">Loading…</div>
-    </div>
-  </section>
-
-  <!-- ── Accepted Invitation history (read-only) ───────────────────── -->
-  <section class="ih-section" id="ih-history-section">
-    <div class="ih-section-head ih-history-head">
-      <span class="ih-section-title">{% translate "History" %}</span>
-      <button type="button" id="ih-history-toggle" class="ih-history-toggle" hidden aria-expanded="false"></button>
-    </div>
-    <div id="ih-history-list" class="ih-inbox-list">
-      <div class="ih-empty">{% translate "Loading…" %}</div>
-    </div>
-  </section>
-
   <!-- ── Send invite ───────────────────────────────────────────────── -->
   <section class="ih-section">
     <div class="ih-section-head">
@@ -58,7 +36,7 @@
     <a href="{% url 'community:market' %}">{% translate "Back to Market" %}</a></div>
     {% endif %}
     <!-- Type toggle -->
-    <div class="ih-type-row" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
+    <div class="ih-type-row ih-main-types" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
       <button type="button" class="ih-type-btn ih-type-active" data-type="message" id="btn-type-message"><i class="fas fa-comment"></i> {% translate "Message" %}</button>
       <button class="ih-type-btn" data-type="play" id="btn-type-play">
         <i class="fas fa-play-circle"></i> Play
@@ -67,6 +45,8 @@
         <i class="fas fa-users"></i> Team Build
       </button>
     </div>
+
+    {% if not task_build and not purchase_offer %}<div id="ih-unread-contacts" class="ih-field" hidden><div class="ih-label">{% translate "New messages" %}</div><div id="ih-unread-list" class="ih-selected-list"></div></div>{% endif %}
 
     <div id="ih-recent-contacts" class="ih-field" hidden><div class="ih-label">{% translate "Recent contacts" %}</div><div id="ih-recent-list" class="ih-selected-list"></div></div>
 
@@ -83,10 +63,17 @@
       <div id="ih-selected-list" class="ih-selected-list"></div>
     </div>
 
+    <div id="ih-conversation" class="ih-conversation" hidden>
+      <div class="ih-conversation-head"><strong id="ih-conversation-name"></strong>
+        <button type="button" class="ih-history-toggle" id="ih-older-messages" hidden>{% translate "Older messages" %}</button>
+      </div>
+      <div id="ih-conversation-list" class="ih-conversation-list" role="log" aria-live="polite"></div>
+    </div>
+
     <!-- Optional message -->
     <div class="ih-field">
       <label class="ih-label" for="ih-message">Message <span class="ih-optional" id="ih-message-optional">(max 200 chars)</span></label>
-      <input type="text" id="ih-message" class="ih-input" maxlength="200" placeholder="e.g. Let's play at 7pm">
+      <textarea id="ih-message" class="ih-input ih-message-input" rows="3" maxlength="200" placeholder="{% translate 'Write your message…' %}"></textarea>
       <div class="ih-char-count"><span id="ih-msg-count">0</span>/200</div>
     </div>
 
@@ -145,6 +132,28 @@
       <i class="fas fa-paper-plane"></i> <span id="ih-send-label">{% translate "Send" %}</span>
     </button>
     <div id="ih-send-result" class="ih-send-result" style="display:none;"></div>
+  </section>
+
+  <!-- ── Inbox ────────────────────────────────────────────────────── -->
+  <section class="ih-section" id="ih-inbox-section">
+    <div class="ih-section-head">
+      <span class="ih-section-title">Inbox</span>
+      <span class="ih-badge" id="ih-inbox-count">…</span>
+    </div>
+    <div id="ih-inbox-list" class="ih-inbox-list">
+      <div class="ih-empty">Loading…</div>
+    </div>
+  </section>
+
+  <!-- ── Accepted Invitation history (read-only) ───────────────────── -->
+  <section class="ih-section" id="ih-history-section">
+    <div class="ih-section-head ih-history-head">
+      <span class="ih-section-title">{% translate "History" %}</span>
+      <button type="button" id="ih-history-toggle" class="ih-history-toggle" hidden aria-expanded="false"></button>
+    </div>
+    <div id="ih-history-list" class="ih-inbox-list">
+      <div class="ih-empty">{% translate "Loading…" %}</div>
+    </div>
   </section>
 
   <!-- ── QR Direct Build section (visible when Team Build tab is active) ────────── -->
@@ -279,6 +288,19 @@
   gap: 8px;
   margin-bottom: 14px;
 }
+.ih-main-types { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ih-main-types .ih-type-btn { min-width: 0; min-height: 44px; padding: 8px 3px; font-size: .79rem; line-height: 1.2; }
+.ih-input.ih-message-input { width: 100%; min-height: 100px; resize: vertical; font-size: 16px; line-height: 1.45; }
+button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: pointer; }
+.ih-unread-chip { border-color: #17488e !important; }
+.ih-conversation { margin: 8px 0 14px; border: 1px solid #e0e8f4; border-radius: 12px; background: #f7f9fc; overflow: hidden; }
+.ih-conversation[hidden], #ih-unread-contacts[hidden] { display: none; }
+.ih-conversation-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e0e8f4; color: #1a2a4a; }
+.ih-conversation-head strong { overflow-wrap: anywhere; min-width: 0; }
+.ih-conversation-list { max-height: 42vh; min-height: 84px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ih-message-bubble { align-self: flex-start; background: #e7edf5; border-radius: 12px 12px 12px 3px; padding: 8px 11px; max-width: 88%; min-width: 0; color: #1a2a4a; font-size: .92rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ih-message-bubble.outgoing { align-self: flex-end; background: #17488e; color: #fff; border-radius: 12px 12px 3px 12px; }
+.ih-message-time { display: block; font-size: .68rem; opacity: .8; text-align: right; margin-top: 3px; }
 .ih-type-btn {
   padding: 9px 0;
   border: 1.5px solid #c8d4e6;
@@ -530,13 +552,40 @@
   let acceptedHistoryExpanded = false;
   const sessionSection = document.getElementById("ih-session-section");
   const sessionInfo   = document.getElementById("ih-session-info");
+  const conversationWrap = document.getElementById("ih-conversation");
+  const conversationList = document.getElementById("ih-conversation-list");
+  const olderButton = document.getElementById("ih-older-messages");
+  const unreadWrap = document.getElementById("ih-unread-contacts");
+  const unreadList = document.getElementById("ih-unread-list");
+  let threadPeer = null, threadRows = [], threadRevision = 0, threadHasMore = false, threadInitialized = false;
+  let threadBusy = false, threadAgain = false, sending = false;
+  const messageDrafts = new Map();
+  {% translate "Loading…" as thread_loading %}
+  {% translate "No messages yet." as thread_empty %}
+  {% translate "Could not load messages." as thread_error %}
+  const THREAD_LOADING = "{{ thread_loading|escapejs }}";
+  const THREAD_EMPTY = "{{ thread_empty|escapejs }}";
+  const THREAD_ERROR = "{{ thread_error|escapejs }}";
 
   // ── Type toggle ────────────────────────────────────────────────────
   document.querySelectorAll(".ih-type-btn[data-type]").forEach(btn => {
     btn.addEventListener("click", () => {
+      if (sending) return;
+      const previousType = currentType;
       document.querySelectorAll(".ih-type-btn[data-type]").forEach(b => b.classList.remove("ih-type-active"));
       btn.classList.add("ih-type-active");
       currentType = btn.dataset.type;
+      if (currentType !== previousType) {
+        if (previousType === "message") { saveDraft(); clearConversation(); msgInput.value = ""; }
+        if (currentType === "message") {
+          selectedPlayers = selectedPlayers.slice(0,1);
+          if (selectedPlayers.length) openConversation(selectedPlayers[0]);
+          else msgInput.value = "";
+        }
+        msgCount.textContent = msgInput.value.length;
+        resizeComposer();
+        renderSelected();
+      }
       document.getElementById("ih-play-extras").style.display = currentType === "play" ? "" : "none";
       document.getElementById("ih-team-extras").style.display = currentType === "team_build" ? "" : "none";
       document.getElementById("ih-qr-section").style.display  = currentType === "team_build" ? "" : "none";
@@ -557,6 +606,7 @@
   // ── Message char counter ───────────────────────────────────────────
   msgInput.addEventListener("input", () => {
     msgCount.textContent = msgInput.value.length;
+    resizeComposer();
     updateSendBtn();
   });
 
@@ -631,7 +681,9 @@
   }
 
   function addPlayer(p) {
-    if (selectedPlayers.find(x => x.id === p.id)) return;
+    if (sending || selectedPlayers.find(x => x.id === p.id)) return;
+    const initialDraft = currentType === "message" && !threadPeer ? msgInput.value : "";
+    if (currentType === "message") { saveDraft(); selectedPlayers = []; }
     if (purchaseOffer && selectedPlayers.length >= 5) {
       showResult("err", "A collective purchase can include at most six players.");
       return;
@@ -641,17 +693,23 @@
     renderSelected();
     searchInput.value = "";
     searchResults.style.display = "none";
+    if (currentType === "message") {
+      if (initialDraft && !messageDrafts.has(p.id)) messageDrafts.set(p.id, initialDraft);
+      openConversation(p);
+    }
     updateSendBtn();
   }
 
   function removePlayer(id) {
+    if (sending) return;
     selectedPlayers = selectedPlayers.filter(p => p.id !== id);
+    if (currentType === "message") { saveDraft(); clearConversation(); }
     renderSelected();
     updateSendBtn();
   }
 
   function renderSelected() {
-    if (selectedPlayers.length === 0) {
+    if (selectedPlayers.length === 0 || currentType === "message") {
       selectedWrap.style.display = "none";
       return;
     }
@@ -669,7 +727,7 @@
 
   function updateSendBtn() {
     document.getElementById("ih-message-optional").textContent = currentType === "message" ? "(max 200 chars)" : "(optional, max 200 chars)";
-    sendBtn.disabled = purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim());
+    sendBtn.disabled = sending || (purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim()));
   }
   if (taskInclude) {
     taskInclude.addEventListener("change", updateSendBtn);
@@ -678,7 +736,7 @@
 
   // ── Send invite ────────────────────────────────────────────────────
   sendBtn.addEventListener("click", () => {
-    if (selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim())) return;
+    if (sending || selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim())) return;
 
     const body = {
       invite_type:   currentType,
@@ -708,6 +766,8 @@
       if (tid) body.tournament_id = parseInt(tid);
     }
 
+    sending = true;
+    msgInput.readOnly = true;
     sendBtn.disabled = true;
     fetch("/invites/send/", {
       method: "POST",
@@ -719,10 +779,17 @@
         if (data.ok) {
           if (data.purchase_url) { window.location.assign(data.purchase_url); return; }
           showResult("ok", `${currentType === "message" ? "Message" : "Invite"} sent to ${data.count ?? selectedPlayers.length} player(s).`);
-          selectedPlayers = [];
-          renderSelected();
+          if (body.invite_type === "message") {
+            mergeThreadRows(data.messages || []);
+            renderConversation(true);
+            if (threadPeer) messageDrafts.delete(threadPeer.id);
+          } else {
+            selectedPlayers = [];
+            renderSelected();
+          }
           msgInput.value = "";
           msgCount.textContent = "0";
+          resizeComposer();
           if (data.session_token) {
             activeSessionToken = data.session_token;
             refreshSession();
@@ -732,8 +799,121 @@
         }
       })
       .catch(() => showResult("err", "Network error."))
-      .finally(() => updateSendBtn());
+      .finally(() => { sending = false; msgInput.readOnly = false; updateSendBtn(); });
   });
+
+  function resizeComposer() {
+    msgInput.style.height = "auto";
+    msgInput.style.height = Math.min(220, Math.max(100, msgInput.scrollHeight + 2)) + "px";
+  }
+  function saveDraft() {
+    if (threadPeer) messageDrafts.set(threadPeer.id, msgInput.value);
+  }
+  function clearConversation() {
+    ++threadRevision;
+    threadPeer = null;
+    threadRows = [];
+    threadHasMore = false;
+    threadInitialized = false;
+    threadAgain = false;
+    conversationWrap.hidden = true;
+    conversationList.replaceChildren();
+    olderButton.hidden = true;
+  }
+  function openConversation(peer) {
+    clearConversation();
+    threadPeer = peer;
+    msgInput.value = messageDrafts.get(peer.id) || "";
+    msgCount.textContent = msgInput.value.length;
+    resizeComposer();
+    document.getElementById("ih-conversation-name").textContent = peer.name;
+    conversationWrap.hidden = false;
+    conversationList.textContent = THREAD_LOADING;
+    refreshConversation();
+  }
+  function mergeThreadRows(rows) {
+    if (!threadPeer) return;
+    const byId = new Map(threadRows.map(row => [row.id, row]));
+    for (const row of rows) {
+      if ((row.outgoing ? row.recipient_id : row.sender_id) === threadPeer.id) byId.set(row.id, row);
+    }
+    threadRows = Array.from(byId.values()).sort((a,b) =>
+      Date.parse(a.created_at) - Date.parse(b.created_at) || a.id-b.id);
+  }
+  function renderConversation(scrollBottom) {
+    if (!threadPeer) return;
+    const oldHeight = conversationList.scrollHeight;
+    const oldTop = conversationList.scrollTop;
+    conversationList.replaceChildren();
+    if (!threadRows.length) conversationList.textContent = THREAD_EMPTY;
+    for (const row of threadRows) {
+      const bubble = document.createElement("div");
+      bubble.className = "ih-message-bubble" + (row.outgoing ? " outgoing" : "");
+      bubble.textContent = row.message;
+      const stamp = document.createElement("span");
+      stamp.className = "ih-message-time";
+      stamp.textContent = fmtTime(row.created_at);
+      bubble.appendChild(stamp);
+      conversationList.appendChild(bubble);
+    }
+    olderButton.hidden = !threadHasMore;
+    conversationList.scrollTop = scrollBottom ? conversationList.scrollHeight :
+      oldTop + Math.max(0, conversationList.scrollHeight-oldHeight);
+  }
+  function refreshConversation(older = false) {
+    if (currentType !== "message" || !threadPeer || document.hidden) return;
+    if (threadBusy) { if (!older) threadAgain = true; return; }
+    threadBusy = true;
+    olderButton.disabled = true;
+    const revision = threadRevision;
+    const peer = threadPeer.id;
+    const before = older && threadRows.length ? "?before=" + threadRows[0].id : "";
+    fetch(`/invites/conversation/${peer}/${before}`, {
+      method: "POST", headers: {"X-CSRFToken": getCsrf()}
+    }).then(r => r.json()).then(data => {
+      if (!data.ok) throw Error("Conversation unavailable");
+      if (data.read_count) { loadInbox(); loadAcceptedHistory(); }
+      if (revision !== threadRevision) return;
+      if (older || !threadInitialized) threadHasMore = data.has_more;
+      threadInitialized = true;
+      mergeThreadRows(data.messages || []);
+      renderConversation(!older);
+    }).catch(() => {
+      if (revision === threadRevision && !threadRows.length)
+        conversationList.textContent = THREAD_ERROR;
+    }).finally(() => {
+      threadBusy = false;
+      olderButton.disabled = false;
+      if (threadAgain) { threadAgain = false; refreshConversation(); }
+    });
+  }
+  olderButton.addEventListener("click", () => refreshConversation(true));
+
+  function renderUnreadContacts(invites) {
+    if (!unreadWrap) return;
+    const peers = new Map();
+    for (const inv of invites) {
+      if (inv.invite_type !== "message") continue;
+      const p = peers.get(inv.sender_id) || {id:inv.sender_id,name:inv.sender_name,count:0};
+      p.count++;
+      peers.set(p.id,p);
+    }
+    unreadWrap.hidden = peers.size === 0;
+    unreadList.replaceChildren();
+    for (const p of peers.values()) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ih-player-chip ih-unread-chip";
+      btn.textContent = p.name + " (" + p.count + ")";
+      btn.addEventListener("click", () => {
+        if (sending) return;
+        if (currentType !== "message") document.getElementById("btn-type-message").click();
+        if (threadPeer && threadPeer.id === p.id) refreshConversation();
+        else addPlayer(p);
+      });
+      unreadList.appendChild(btn);
+    }
+  }
 
   function showResult(cls, msg) {
     sendResult.className = `ih-send-result ${cls}`;
@@ -824,7 +1004,9 @@
   let inboxRequest = 0;
   function renderInbox(data) {
     if (data.error) { inboxList.innerHTML = '<div class="ih-empty">Log in to see invites.</div>'; return; }
-    const invites = data.invites || [];
+    const allInvites = data.invites || [];
+    renderUnreadContacts(allInvites);
+    const invites = unreadWrap ? allInvites.filter(inv => inv.invite_type !== "message") : allInvites;
     inboxCount.textContent = invites.length;
     if (invites.length === 0) {
       inboxList.innerHTML = '<div class="ih-empty">No pending invites.</div>';
@@ -896,12 +1078,12 @@
         const inv=messages.find(x=>x.id===Number(btn.dataset.id));
         if (!inv || inv.invite_type!=="message") return;
         if (btn.classList.contains("ih-reply-message")) {
-          document.getElementById("btn-type-message").click();
-          selectedPlayers=[];
-          addPlayer({id:inv.sender_id,name:inv.sender_name,team_name:""});
+          if (sending) return;
+          if (currentType !== "message") document.getElementById("btn-type-message").click();
+          if (threadPeer && threadPeer.id === inv.sender_id) refreshConversation();
+          else addPlayer({id:inv.sender_id,name:inv.sender_name,team_name:""});
           msgInput.focus();
-        }
-        if (inv.token) markRead(inv,btn);
+        } else if (inv.token) markRead(inv,btn);
       });
     });
   }
@@ -979,7 +1161,12 @@
 
   // One authenticated player socket, owned by base.html.
   {% if player %}
-  document.addEventListener('pfc:invite.received', loadInbox);
+  document.addEventListener('pfc:invite.received', function(event) {
+    loadInbox();
+    const msg = event.detail;
+    if (msg && msg.invite_type === "message" && threadPeer &&
+        (msg.sender_id === threadPeer.id || !msg.sender_id)) refreshConversation();
+  });
   document.addEventListener('pfc:inbox.snapshot', function(event) {
     // An explicit hub fetch (for example after Accept) wins over snapshots.
     ++inboxRequest;
@@ -987,6 +1174,7 @@
   });
   document.addEventListener('pfc:notifications.sync', function() {
     queueSessionRefresh();
+    refreshConversation();
   });
   document.addEventListener('pfc:invite.session', function(event) {
     const msg = event.detail;
@@ -1151,6 +1339,7 @@
   {% if not notify_player_id %}loadInbox();{% endif %}
   loadAcceptedHistory();
   renderRecent();
+  resizeComposer();
   updateSendBtn();
 })();
 </script>
