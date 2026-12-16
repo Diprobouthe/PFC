@@ -12,6 +12,7 @@ from django.db import transaction
 from .inventory_services import move_offer_stock
 from django.utils import timezone
 from invites.models import Invitation, TeamBuildSession
+from invites.limits import MAX_GROUP_SIZE
 from teams.models import Player
 
 from .models import CollectivePurchase, CollectiveContribution, MarketOffer, MarketOrder, LedgerTransaction
@@ -49,8 +50,8 @@ def _escrow(purchase):
 def start_purchase(*, actor_id, purchase_id, offer_id, revision, recipients):
     config = require_pilot(actor_id)
     ids = set(recipients)
-    if not 1 <= len(ids) <= 5 or len(ids) != len(recipients) or actor_id in ids or not ids <= config[0]:
-        raise EconomyError("Choose one to five eligible teammates")
+    if not 1 <= len(ids) < MAX_GROUP_SIZE or len(ids) != len(recipients) or actor_id in ids or not ids <= config[0]:
+        raise EconomyError(f"Choose 1–{MAX_GROUP_SIZE - 1} eligible teammates")
     if set(Player.objects.filter(pk__in=ids).values_list("pk", flat=True)) != ids:
         raise EconomyError("Unknown teammate")
     offer = MarketOffer.objects.select_for_update().filter(pk=offer_id).first()

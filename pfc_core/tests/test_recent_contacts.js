@@ -82,3 +82,36 @@ pending.shift()({json:async()=>({ok:true,messages:[row(5,2,1,false)],read_count:
   assert.equal(older.hidden,true);
   console.log("Conversation: chronological, safe text, peer isolation, cursor and event-only loading passed");
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// Multi mode never shares a draft or transcript with an individual contact.
+const ms=hub.indexOf("  function isPrivateMessage()");
+const me=hub.indexOf("  if (multiToggle) multiToggle.addEventListener",ms);
+const mc={currentType:"message",multiMessage:false,multiDraft:"",sending:false,
+  MAX_GROUP_SIZE:20,MAX_RECIPIENTS:20,purchaseOffer:"",taskId:"",taskSize:0,
+  teamSizeInput:{value:"8"},taskInclude:{checked:true},
+  selectedPlayers:[{id:2}],msgInput:{value:"private draft"},msgCount:{},
+  multiToggle:{},multiHint:{},resizeComposer(){},renderSelected(){},updateSendBtn(){},
+  saveDraft(){this.privateSaved=true;},clearConversation(){this.threadCleared=true;},
+  openConversation(){this.msgInput.value="private draft";}};
+vm.createContext(mc);
+vm.runInContext(hub.slice(ms,me),mc);
+assert.equal(mc.recipientLimit(),1);
+mc.setMultiMessage(true);
+assert.equal(mc.multiMessage,true);
+assert.equal(mc.msgInput.value,"");
+assert.equal(mc.recipientLimit(),20);
+mc.msgInput.value="bulk draft";
+mc.selectedPlayers=[{id:2},{id:3}];
+mc.setMultiMessage(false);
+assert.equal(mc.selectedPlayers.length,0);
+assert.equal(mc.msgInput.value,"");
+assert.equal(mc.multiDraft,"bulk draft");
+mc.setMultiMessage(true);
+assert.equal(mc.msgInput.value,"bulk draft");
+mc.currentType="team_build";
+assert.equal(mc.recipientLimit(),7);
+mc.teamSizeInput.value="21";
+assert.equal(mc.recipientLimit(),0);
+mc.purchaseOffer="offer";
+assert.equal(mc.recipientLimit(),19);
+console.log("Multi-recipient mode: private draft isolation and group limits passed");

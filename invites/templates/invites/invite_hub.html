@@ -32,7 +32,7 @@
     {% endif %}
     {% if purchase_offer %}
     <div class="alert alert-info"><strong>{{ purchase_offer.title }}</strong> · {{ purchase_price|floatformat:"-3" }} CB<br>
-    {% translate "Invite 1–5 players. You are included. Each member must separately confirm their contribution; accepting an invitation does not spend CB." %}<br>
+    {% blocktranslate with maximum=max_group_size|add:"-1" %}Invite 1–{{ maximum }} players. You are included. Each member must separately confirm their contribution; accepting an invitation does not spend CB.{% endblocktranslate %}<br>
     <a href="{% url 'community:market' %}">{% translate "Back to Market" %}</a></div>
     {% endif %}
     <!-- Type toggle -->
@@ -46,6 +46,10 @@
       </button>
     </div>
 
+    {% if not task_build and not purchase_offer %}
+    <label class="ih-field ih-multi-toggle" id="ih-multi-wrap"><input type="checkbox" id="ih-multi-message"> {% translate "Multiple recipients" %}</label>
+    <div id="ih-multi-hint" class="ih-label" hidden>{% translate "Each recipient receives a private message." %}</div>
+    {% endif %}
     {% if not task_build and not purchase_offer %}<div id="ih-unread-contacts" class="ih-field" hidden><div class="ih-label">{% translate "New messages" %}</div><div id="ih-unread-list" class="ih-selected-list"></div></div>{% endif %}
 
     <div id="ih-recent-contacts" class="ih-field" hidden><div class="ih-label">{% translate "Recent contacts" %}</div><div id="ih-recent-list" class="ih-selected-list"></div></div>
@@ -59,7 +63,7 @@
 
     <!-- Selected players -->
     <div id="ih-selected-players" class="ih-selected-players" style="display:none;">
-      <div class="ih-label">Selected</div>
+      <div class="ih-label">{% translate "Selected" %} <span id="ih-selected-count" aria-live="polite"></span></div>
       <div id="ih-selected-list" class="ih-selected-list"></div>
     </div>
 
@@ -98,12 +102,7 @@
     <div id="ih-team-extras" style="display:none;">
       <div class="ih-field">
         <label class="ih-label">Team size (including you)</label>
-        <select id="ih-target-size" class="ih-select">
-          <option value="2">2 players</option>
-          <option value="3" selected>3 players</option>
-          <option value="4">4 players</option>
-          <option value="6">6 players</option>
-        </select>
+        <input type="number" id="ih-target-size" class="ih-input" min="2" max="{{ max_group_size }}" step="1" value="3" required inputmode="numeric">
       </div>
       <div class="ih-field">
         <label class="ih-label">Build type</label>
@@ -172,12 +171,7 @@
     </div>
     <div class="ih-field">
       <label class="ih-label">Team size</label>
-      <select id="ih-qr-target-size" class="ih-select">
-        <option value="2">2 players</option>
-        <option value="3" selected>3 players</option>
-        <option value="4">4 players</option>
-        <option value="6">6 players</option>
-      </select>
+      <input type="number" id="ih-qr-target-size" class="ih-input" min="2" max="{{ max_group_size }}" step="1" value="3" required inputmode="numeric">
     </div>
     <label class="ih-field" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
       <input type="checkbox" id="ih-qr-include-creator" checked style="width:18px;height:18px;accent-color:#0d6efd;">
@@ -288,6 +282,9 @@
   gap: 8px;
   margin-bottom: 14px;
 }
+.ih-multi-toggle { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: .85rem; cursor: pointer; }
+.ih-multi-toggle input { width: 18px; height: 18px; accent-color: #17488e; }
+.ih-multi-toggle[hidden], #ih-multi-hint[hidden] { display: none; }
 .ih-main-types { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .ih-main-types .ih-type-btn { min-width: 0; min-height: 44px; padding: 8px 3px; font-size: .79rem; line-height: 1.2; }
 .ih-input.ih-message-input { width: 100%; min-height: 100px; resize: vertical; font-size: 16px; line-height: 1.45; }
@@ -522,6 +519,19 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
 
   // ── State ──────────────────────────────────────────────────────────
   let selectedPlayers = [];   // [{id, name, team_name}]
+  const MAX_GROUP_SIZE = {{ max_group_size }};
+  const MAX_RECIPIENTS = {{ max_recipients }};
+  let multiMessage = false, multiDraft = "";
+  const multiToggle = document.getElementById("ih-multi-message");
+  const multiWrap = document.getElementById("ih-multi-wrap");
+  const multiHint = document.getElementById("ih-multi-hint");
+  const teamSizeInput = document.getElementById("ih-target-size");
+  const selectedCount = document.getElementById("ih-selected-count");
+  const sendLabel = document.getElementById("ih-send-label");
+  {% translate "Send" as send_label %}
+  {% translate "Send to" as send_to_label %}
+  const SEND_LABEL = "{{ send_label|escapejs }}";
+  const SEND_TO_LABEL = "{{ send_to_label|escapejs }}";
   const taskId = "{% if task_build %}{{ task_build.pk }}{% endif %}";
   const taskSize = {% if task_build %}{{ task_build.team_size }}{% else %}0{% endif %};
   const taskInclude = document.getElementById("ih-task-include");
@@ -577,7 +587,13 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       btn.classList.add("ih-type-active");
       currentType = btn.dataset.type;
       if (currentType !== previousType) {
-        if (previousType === "message") { saveDraft(); clearConversation(); msgInput.value = ""; }
+        if (previousType === "message") {
+          if (multiMessage) { multiDraft = msgInput.value; selectedPlayers = []; }
+          else saveDraft();
+          multiMessage = false;
+          if (multiToggle) multiToggle.checked = false;
+          clearConversation(); msgInput.value = "";
+        }
         if (currentType === "message") {
           selectedPlayers = selectedPlayers.slice(0,1);
           if (selectedPlayers.length) openConversation(selectedPlayers[0]);
@@ -587,6 +603,8 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
         resizeComposer();
         renderSelected();
       }
+      if (multiWrap) multiWrap.hidden = currentType !== "message";
+      if (multiHint) multiHint.hidden = !multiMessage;
       document.getElementById("ih-play-extras").style.display = currentType === "play" ? "" : "none";
       document.getElementById("ih-team-extras").style.display = currentType === "team_build" ? "" : "none";
       document.getElementById("ih-qr-section").style.display  = currentType === "team_build" ? "" : "none";
@@ -601,8 +619,48 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       btn.classList.add("ih-type-active");
       currentBuild = btn.dataset.build;
       document.getElementById("ih-tourn-field").style.display = currentBuild === "tournament" ? "" : "none";
+      renderSelected();
+      updateSendBtn();
     });
   });
+
+  function isPrivateMessage() { return currentType === "message" && !multiMessage; }
+  function recipientLimit() {
+    if (purchaseOffer) return MAX_GROUP_SIZE - 1;
+    if (taskId) return taskSize - Number(taskInclude.checked);
+    if (currentType === "team_build") {
+      const n = Number(teamSizeInput.value);
+      return Number.isInteger(n) && n >= 2 && n <= MAX_GROUP_SIZE ? n - 1 : 0;
+    }
+    return isPrivateMessage() ? 1 : MAX_RECIPIENTS;
+  }
+  function setMultiMessage(enabled) {
+    if (sending || currentType !== "message" || multiMessage === enabled) return;
+    if (enabled) {
+      saveDraft();
+      clearConversation();
+      msgInput.value = multiDraft;
+    } else {
+      multiDraft = msgInput.value;
+      const peer = selectedPlayers.length === 1 ? selectedPlayers[0] : null;
+      selectedPlayers = peer ? [peer] : [];
+      clearConversation();
+      msgInput.value = "";
+      if (peer) openConversation(peer);
+    }
+    multiMessage = enabled;
+    if (multiToggle) multiToggle.checked = enabled;
+    if (multiHint) multiHint.hidden = !enabled;
+    msgCount.textContent = msgInput.value.length;
+    resizeComposer();
+    renderSelected();
+    updateSendBtn();
+  }
+  if (multiToggle) multiToggle.addEventListener("change", () => {
+    if (sending) { multiToggle.checked = multiMessage; return; }
+    setMultiMessage(multiToggle.checked);
+  });
+  teamSizeInput.addEventListener("input", () => { renderSelected(); updateSendBtn(); });
 
   // ── Message char counter ───────────────────────────────────────────
   msgInput.addEventListener("input", () => {
@@ -684,13 +742,14 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   function addPlayer(p) {
     if (sending) return;
     if (selectedPlayers.find(x => x.id === p.id)) {
-      if (currentType === "message") refreshConversation();
+      if (isPrivateMessage()) refreshConversation();
+      else removePlayer(p.id);
       return;
     }
-    const initialDraft = currentType === "message" && !threadPeer ? msgInput.value : "";
-    if (currentType === "message") { saveDraft(); selectedPlayers = []; }
-    if (purchaseOffer && selectedPlayers.length >= 5) {
-      showResult("err", "A collective purchase can include at most six players.");
+    const initialDraft = isPrivateMessage() && !threadPeer ? msgInput.value : "";
+    if (isPrivateMessage()) { saveDraft(); selectedPlayers = []; }
+    if (selectedPlayers.length >= recipientLimit()) {
+      showResult("err", `Maximum ${recipientLimit()} recipients.`);
       return;
     }
     selectedPlayers.push(p);
@@ -698,7 +757,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
     renderSelected();
     searchInput.value = "";
     searchResults.style.display = "none";
-    if (currentType === "message") {
+    if (isPrivateMessage()) {
       if (initialDraft && !messageDrafts.has(p.id)) messageDrafts.set(p.id, initialDraft);
       openConversation(p);
     }
@@ -708,13 +767,14 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   function removePlayer(id) {
     if (sending) return;
     selectedPlayers = selectedPlayers.filter(p => p.id !== id);
-    if (currentType === "message") { saveDraft(); clearConversation(); }
+    if (isPrivateMessage()) { saveDraft(); clearConversation(); }
     renderSelected();
     updateSendBtn();
   }
 
   function renderSelected() {
-    if (selectedPlayers.length === 0 || currentType === "message") {
+    selectedCount.textContent = `${selectedPlayers.length} / ${recipientLimit()}`;
+    if (selectedPlayers.length === 0 || isPrivateMessage()) {
       selectedWrap.style.display = "none";
       return;
     }
@@ -733,16 +793,23 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   function updateSendBtn() {
     document.getElementById("ih-message-optional").textContent = currentType === "message" ? "(max 200 chars)" : "(optional, max 200 chars)";
     msgInput.disabled = currentType === "message" && selectedPlayers.length === 0;
-    sendBtn.disabled = sending || (purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim()));
+    const limit = recipientLimit();
+    const exact = currentType === "team_build" && !purchaseOffer;
+    sendBtn.disabled = sending || !limit || selectedPlayers.length === 0 ||
+      selectedPlayers.length > limit || (exact && selectedPlayers.length !== limit) ||
+      (currentType === "message" && !msgInput.value.trim());
+    if (multiToggle) multiToggle.disabled = sending;
+    sendLabel.textContent = currentType === "message" && multiMessage ? SEND_TO_LABEL + " " + selectedPlayers.length : SEND_LABEL;
   }
   if (taskInclude) {
-    taskInclude.addEventListener("change", updateSendBtn);
+    taskInclude.addEventListener("change", () => { renderSelected(); updateSendBtn(); });
     updateSendBtn();
   }
 
   // ── Send invite ────────────────────────────────────────────────────
   sendBtn.addEventListener("click", () => {
-    if (sending || selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim())) return;
+    updateSendBtn();
+    if (sendBtn.disabled) return;
 
     const body = {
       invite_type:   currentType,
@@ -774,7 +841,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
 
     sending = true;
     msgInput.readOnly = true;
-    sendBtn.disabled = true;
+    updateSendBtn();
     fetch("/invites/send/", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
@@ -785,7 +852,11 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
         if (data.ok) {
           if (data.purchase_url) { window.location.assign(data.purchase_url); return; }
           showResult("ok", `${currentType === "message" ? "Message" : "Invite"} sent to ${data.count ?? selectedPlayers.length} player(s).`);
-          if (body.invite_type === "message") {
+          if (body.invite_type === "message" && multiMessage) {
+            multiDraft = "";
+            selectedPlayers = [];
+            renderSelected();
+          } else if (body.invite_type === "message") {
             mergeThreadRows(data.messages || []);
             renderConversation(true);
             if (threadPeer) messageDrafts.delete(threadPeer.id);
@@ -923,6 +994,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       btn.addEventListener("click", () => {
         if (sending) return;
         if (currentType !== "message") document.getElementById("btn-type-message").click();
+        if (multiMessage) setMultiMessage(false);
         if (threadPeer && threadPeer.id === p.id) refreshConversation();
         else addPlayer(p);
       });
@@ -1096,6 +1168,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
         if (btn.classList.contains("ih-reply-message")) {
           if (sending) return;
           if (currentType !== "message") document.getElementById("btn-type-message").click();
+          if (multiMessage) setMultiMessage(false);
           if (threadPeer && threadPeer.id === inv.sender_id) refreshConversation();
           else addPlayer({id:inv.sender_id,name:inv.sender_name,team_name:""});
           msgInput.focus();
@@ -1233,6 +1306,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
 
   if (qrScanBtn) {
     qrScanBtn.addEventListener("click", async () => {
+      if (!qrSessionToken && !document.getElementById("ih-qr-target-size").reportValidity()) return;
       if (typeof window.pfcOpenTeamQrScanner === "function") {
         if (!await window.pfcOpenTeamQrScanner()) showQrFeedback("err", "QR scanner unavailable.");
       } else if (typeof openQrScanner === "function") openQrScanner();
@@ -1245,7 +1319,11 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       window.pfcPlayerScanFlow = null;
     }
     // First scan: create a TeamBuildSession on the server so we have a token
-    const targetSize     = parseInt(document.getElementById("ih-qr-target-size").value) || 3;
+    const targetSize     = Number(document.getElementById("ih-qr-target-size").value);
+    if (!Number.isInteger(targetSize) || targetSize < 2 || targetSize > MAX_GROUP_SIZE) {
+      showQrFeedback("err", `Team size must be 2–${MAX_GROUP_SIZE}.`);
+      return;
+    }
     const proposedName   = (document.getElementById("ih-qr-team-name").value || "").trim();
     const includeCreator = !qrIncludeCreator || qrIncludeCreator.checked;
 
@@ -1356,6 +1434,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   loadAcceptedHistory();
   renderRecent();
   resizeComposer();
+  renderSelected();
   updateSendBtn();
 })();
 </script>

@@ -152,3 +152,45 @@ class LightweightMessageTests(TestCase):
         self.assertContains(response, 'id="btn-type-team"')
         self.assertContains(response, 'id="ih-qr-scan-btn"')
         self.assertContains(response, 'id="pfc-invite-btn"')
+
+    @patch("invites.views._push")
+    def test_bulk_message_cap_and_private_delivery(self, push):
+        from invites.limits import MAX_RECIPIENTS
+        self.sign_in(self.sender)
+        peers = [self.recipient, self.other] + [
+            Player.objects.create(name=f"Bulk {i}", team=self.sender.team)
+            for i in range(MAX_RECIPIENTS - 1)]
+        ids = [p.pk for p in peers]
+        self.assertEqual(self.send(recipient_ids=ids).status_code, 400)
+        self.assertEqual(self.send(recipient_ids=ids[:MAX_RECIPIENTS], message="Come play").status_code, 200)
+        self.assertEqual(Invitation.objects.filter(invite_type="message",session__isnull=True).count(), MAX_RECIPIENTS)
+        self.assertEqual(push.call_count, MAX_RECIPIENTS)
+        thread = self.client.post(reverse("invites:conversation", args=[self.recipient.pk])).json()
+        self.assertEqual([x["recipient_id"] for x in thread["messages"]], [self.recipient.pk])
+        self.assertEqual(TeamBuildSession.objects.count(), 0)
+        self.assertEqual(self.send(invite_type="play", recipient_ids=ids).status_code, 400)
+
+    @patch("invites.views._push")
+    def test_larger_normal_and_qr_team_size(self, push):
+        from invites.limits import MAX_GROUP_SIZE
+        self.sign_in(self.sender)
+        peers = [self.recipient, self.other] + [
+            Player.objects.create(name=f"Teammate {i}", team=self.sender.team) for i in range(5)]
+        ids = [p.pk for p in peers]
+        self.assertEqual(self.send(invite_type="team_build", build_type="normal", target_size=9,
+                                   recipient_ids=ids).status_code, 400)
+        self.assertEqual(self.send(invite_type="team_build", build_type="normal", target_size=MAX_GROUP_SIZE+1,
+                                   recipient_ids=ids).status_code, 400)
+        result = self.send(invite_type="team_build", build_type="normal", target_size=8, recipient_ids=ids)
+        self.assertEqual(result.status_code, 200)
+        session = TeamBuildSession.objects.get(pk=result.json()["session_id"])
+        self.assertEqual(session.target_size, 8)
+        self.assertEqual(session.invitations.count(), 7)
+        qr = reverse("invites:qr_start_session")
+        self.assertEqual(self.client.post(qr, {"target_size":MAX_GROUP_SIZE+1}, content_type="application/json").status_code, 400)
+        response = self.client.post(qr, {"target_size":MAX_GROUP_SIZE}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["target_size"], MAX_GROUP_SIZE)
+        hub = self.client.get(reverse("invites:hub"))
+        self.assertContains(hub, 'id="ih-multi-message"')
+        self.assertContains(hub, 'type="number" id="ih-target-size"')

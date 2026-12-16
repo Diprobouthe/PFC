@@ -31,6 +31,28 @@ class CollectivePurchaseTests(MarketFixture, TestCase):
     def pay(self, group, player, units):
         return contribute(purchase_id=group.pk, actor_id=player.pk, units=units)
 
+
+    def test_eight_member_purchase_keeps_private_contributions(self):
+        from django.test import override_settings
+        from teams.models import Player
+        extra = [Player.objects.create(name=f"Purchase member {i}", team=self.a.team) for i in range(5)]
+        recipients = [self.b,self.c] + extra
+        ids = ",".join(str(p.pk) for p in [self.a] + recipients)
+        with override_settings(COMMUNITY_PILOT_PLAYER_IDS=ids):
+            group, invites = start_purchase(actor_id=self.a.pk, purchase_id=uuid.uuid4(),
+                offer_id=self.offer.pk, revision=self.offer.updated_at, recipients=[p.pk for p in recipients])
+            self.assertEqual(group.session.target_size, 8)
+            self.assertEqual(len(invites), 7)
+            for inv in invites:
+                respond_invite(token=inv.token, actor_id=inv.recipient_id, accept=True)
+            group.session.refresh_from_db()
+            self.assertEqual(group.session.status, TeamBuildSession.SESSION_COMPLETE)
+            self.assertFalse(group.contributions.exists())
+            self.assertIsNone(group.session.created_team_id)
+            with self.assertRaises(EconomyError):
+                start_purchase(actor_id=self.a.pk, purchase_id=uuid.uuid4(),
+                    offer_id=self.offer.pk, revision=self.offer.updated_at, recipients=list(range(10000,10020)))
+
     def test_existing_team_never_mutated_and_invite_does_not_charge(self):
         original = self.b.team_id
         group, invite = self.create()

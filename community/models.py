@@ -183,7 +183,7 @@ class CommunityTask(models.Model):
     class Meta:
         ordering = ["-created_at"]
         constraints = [
-            models.CheckConstraint(condition=Q(team_size__gte=2, team_size__lte=6),
+            models.CheckConstraint(condition=Q(team_size__gte=2, team_size__lte=20),
                                    name="community_task_team_size"),
             models.CheckConstraint(condition=Q(reward_units__gte=6), name="community_task_budget"),
         ]

@@ -22,6 +22,7 @@ from .services import EconomyError, UNITS_PER_CREDIT
 from .task_services import (create_task, start_build, respond_invite, transition, current_build,
                             member_ids, add_task_invites, revoke_task_invite, create_task_with_team)
 from invites.models import Invitation
+from invites.limits import MAX_GROUP_SIZE, valid_recipient_ids
 from teams.models import Player
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,7 @@ class TaskForm(forms.Form):
     title = forms.CharField(max_length=100)
     description = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 3}))
     deadline = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
-    team_size = forms.TypedChoiceField(choices=[(n, str(n)) for n in range(2, 7)], coerce=int, initial=4)
+    team_size = forms.IntegerField(min_value=2, max_value=MAX_GROUP_SIZE, initial=4)
     credits = forms.DecimalField(label=gettext_lazy("Reward (CB)"), min_value=Decimal("0.01"), max_digits=12, decimal_places=3)
     treasury_funded = forms.BooleanField(required=False, label=gettext_lazy("Use community treasury"))
     include_myself = forms.BooleanField(required=False, initial=True, label=gettext_lazy("Include myself"))
@@ -185,7 +186,7 @@ def send_task_invites(request, sender, data):
     try:
         task_id = uuid.UUID(str(data.get("task_id")))
         raw = data.get("recipient_ids")
-        if not isinstance(raw, list) or not 1 <= len(raw) <= 6 or any(type(x) is not int for x in raw):
+        if not valid_recipient_ids(raw, maximum=MAX_GROUP_SIZE):
             raise EconomyError("Select eligible teammates")
         session, invites = start_build(task_id=task_id, actor_id=sender.pk, recipients=raw,
                                        include_creator=data.get("include_creator", True))

@@ -31,6 +31,7 @@ from tournaments.models import Tournament
 from tournaments.registration_services import TournamentRegistrationEligibilityError
 
 from .models import Invitation, TeamBuildSession
+from .limits import MAX_GROUP_SIZE, MAX_RECIPIENTS, valid_recipient_ids
 
 
 # ── Auth helper ───────────────────────────────────────────────────────────────
@@ -99,6 +100,8 @@ def invite_hub(request):
         "player": player,
         "courts": courts,
         "tournaments": tournaments,
+        "max_group_size": MAX_GROUP_SIZE,
+        "max_recipients": MAX_RECIPIENTS,
     }
     if request.GET.get("task"):
         from community.task_views import task_for_builder
@@ -127,7 +130,7 @@ def send_invite(request):
         play_notes       : str                  (optional)
 
         # team build extras
-        target_size      : int (2–6)
+        target_size      : int (2–MAX_GROUP_SIZE)
         build_type       : "normal" | "tournament"
         tournament_id    : int (optional, for tournament builds)
         proposed_name    : str (optional)
@@ -141,14 +144,16 @@ def send_invite(request):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Invalid JSON object"}, status=400)
     invite_type   = data.get("invite_type", "play")
     recipient_ids = data.get("recipient_ids", [])
     if invite_type == Invitation.INVITE_TYPE_MESSAGE:
         return _send_message(request, sender, data)
     message       = str(data.get("message", ""))[:200]
 
-    if not recipient_ids:
-        return JsonResponse({"error": "No recipients specified"}, status=400)
+    if not valid_recipient_ids(recipient_ids):
+        return JsonResponse({"error": f"Select 1–{MAX_RECIPIENTS} valid recipients"}, status=400)
 
     recipients = Player.objects.filter(pk__in=recipient_ids)
     if not recipients.exists():
@@ -177,7 +182,6 @@ def send_invite(request):
 
     # ── TEAM BUILD INVITE ─────────────────────────────────────────────────────
     elif invite_type == Invitation.INVITE_TYPE_TEAM:
-        target_size   = int(data.get("target_size", 3))
         build_type    = data.get("build_type", TeamBuildSession.BUILD_TYPE_NORMAL)
         if build_type == TeamBuildSession.BUILD_TYPE_TASK:
             from community.task_views import send_task_invites
@@ -187,6 +191,11 @@ def send_invite(request):
             return send_purchase_invites(request, sender, data)
         if build_type not in (TeamBuildSession.BUILD_TYPE_NORMAL, TeamBuildSession.BUILD_TYPE_TOURNAMENT):
             return JsonResponse({"error": "Invalid team build type"}, status=400)
+        target_size = data.get("target_size", 3)
+        if type(target_size) is not int or not 2 <= target_size <= MAX_GROUP_SIZE:
+            return JsonResponse({"error": f"Team size must be 2–{MAX_GROUP_SIZE}"}, status=400)
+        if recipients.exclude(pk=sender.pk).count() != target_size - 1:
+            return JsonResponse({"error": "Select exactly the required number of teammates"}, status=400)
         tournament_id = data.get("tournament_id")
         proposed_name = str(data.get("proposed_name", ""))[:100]
         registration_voucher_code = str(data.get("registration_voucher_code", ""))[:40].strip().upper()
@@ -325,8 +334,8 @@ def _send_message(request, sender, data):
     ids = data.get("recipient_ids")
     if not isinstance(message, str) or not message.strip() or len(message.strip()) > 200:
         return JsonResponse({"error": "Message must contain 1–200 characters"}, status=400)
-    if not isinstance(ids, list) or not ids or any(type(i) is not int or i <= 0 for i in ids):
-        return JsonResponse({"error": "Invalid recipients"}, status=400)
+    if not valid_recipient_ids(ids):
+        return JsonResponse({"error": f"Select 1–{MAX_RECIPIENTS} valid recipients"}, status=400)
     recipients = list(Player.objects.filter(pk__in=ids).exclude(pk=sender.pk))
     if not recipients:
         return JsonResponse({"error": "No valid recipients found"}, status=400)
@@ -623,12 +632,14 @@ def qr_start_session(request):
     except (_json.JSONDecodeError, ValueError):
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
-    target_size     = int(data.get("target_size", 3))
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Invalid JSON object"}, status=400)
+    target_size     = data.get("target_size", 3)
     proposed_name   = str(data.get("proposed_name", ""))[:100]
     include_creator = bool(data.get("include_creator", True))
 
-    if target_size < 2 or target_size > 6:
-        return JsonResponse({"error": "target_size must be between 2 and 6"}, status=400)
+    if type(target_size) is not int or not 2 <= target_size <= MAX_GROUP_SIZE:
+        return JsonResponse({"error": f"Team size must be 2–{MAX_GROUP_SIZE}"}, status=400)
 
     session = TeamBuildSession.objects.create(
         creator=creator,

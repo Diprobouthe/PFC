@@ -55,6 +55,29 @@ class TaskTests(TestCase):
     def balance(self, p):
         return Wallet.objects.get(player=p).balance_units
 
+    def test_eight_person_task_build_and_settlement(self):
+        from teams.models import Player
+        extra = [Player.objects.create(name=f"Task member {i}", team=self.a.team) for i in range(6)]
+        members = [self.b, self.c] + extra
+        ids = ",".join(str(p.pk) for p in [self.a] + members)
+        with override_settings(COMMUNITY_PILOT_PLAYER_IDS=ids):
+            task = self.create(team_size=8)
+            session, invitations = start_build(task_id=task.pk, actor_id=self.b.pk,
+                recipients=[p.pk for p in members if p.pk != self.b.pk])
+            self.assertEqual(len(invitations), 7)
+            for inv in invitations:
+                respond_invite(token=inv.token, actor_id=inv.recipient_id, accept=True)
+            task.refresh_from_db()
+            self.assertEqual(task.status, "assigned")
+            transition(task_id=task.pk, actor_id=self.b.pk, action="submit")
+            transition(task_id=task.pk, actor_id=self.a.pk, action="agree")
+            task.refresh_from_db()
+            self.assertEqual(task.status, "completed")
+            self.assertEqual(Wallet.objects.get(key=f"escrow:{task.pk}").balance_units, 0)
+            self.assertEqual(LedgerTransaction.objects.filter(kind="settle").count(), 1)
+            with self.assertRaises(EconomyError):
+                self.create(team_size=21)
+
     def test_create_reserve_and_duplicate(self):
         pk = uuid.uuid4()
         t = self.create(task_id=pk)
