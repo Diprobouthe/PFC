@@ -10,6 +10,7 @@ from django.db.models import Max
 from django.utils import timezone
 
 from invites.models import Invitation, TeamBuildSession
+from invites.limits import MAX_GROUP_SIZE
 from teams.models import Player
 
 from .integration import pilot_config, _eligible
@@ -65,7 +66,7 @@ def create_task(*, actor_id, task_id, title, description, category, deadline, te
         return prior
     if not title or not description or category not in CommunityTask.Category.values:
         raise EconomyError("Task title, description and category required")
-    if not 2 <= team_size <= 6 or reward_units < max(6, team_size) or deadline <= timezone.now():
+    if not 2 <= team_size <= MAX_GROUP_SIZE or reward_units < max(6, team_size) or deadline <= timezone.now():
         raise EconomyError("Invalid budget, team size or deadline")
     policy = active_policy()
     if not treasury_funded:

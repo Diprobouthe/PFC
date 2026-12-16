@@ -14,6 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from invites.limits import MAX_GROUP_SIZE, valid_recipient_ids
 from .models import CollectivePurchase, MarketOffer
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player, _notify, _notify_task_invites
@@ -44,8 +45,8 @@ def builder_context(request, player):
 def send_purchase_invites(request, sender, data):
     try:
         raw = data.get("recipient_ids")
-        if not isinstance(raw, list) or not 1 <= len(raw) <= 5 or any(type(x) is not int for x in raw):
-            raise EconomyError("Choose one to five teammates")
+        if not valid_recipient_ids(raw, maximum=MAX_GROUP_SIZE - 1):
+            raise EconomyError(f"Choose 1–{MAX_GROUP_SIZE - 1} teammates")
         revision = parse_datetime(str(data.get("revision")))
         if revision is None or timezone.is_naive(revision):
             raise EconomyError("Invalid offer revision")
