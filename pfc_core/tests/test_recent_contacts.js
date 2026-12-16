@@ -29,3 +29,56 @@ assert.equal(buttons[0].textContent,"Updated name");
 assert.ok(!hub.includes("new WebSocket"));
 assert.ok(!hub.includes("setInterval("));
 console.log("Recent contacts: local per-player storage, six unique selections and no polling passed");
+
+// Conversation renderer uses text nodes, sorts both directions, and ignores
+// unrelated rows. Refresh is explicit/event-driven and stale replies cannot
+// overwrite the selected contact.
+const mergeStart = hub.indexOf("  function mergeThreadRows");
+const mergeEnd = hub.indexOf("  function renderUnreadContacts", mergeStart);
+assert.ok(mergeStart >= 0 && mergeEnd > mergeStart);
+let calls = [], pending = [], rendered = [], inboxLoads = 0;
+const log = {scrollHeight:100,scrollTop:0,replaceChildren(){rendered.length=0;},
+  appendChild(x){rendered.push(x);},textContent:""};
+const older = {addEventListener(n,fn){this.click=fn;}};
+const peer = {id:2};
+const tc = {threadPeer:peer,threadRows:[],threadHasMore:false,threadInitialized:false,
+  threadBusy:false,threadAgain:false,threadReconcile:false,threadRevision:1,currentType:"message",
+  conversationList:log,olderButton:older,THREAD_EMPTY:"Empty",THREAD_ERROR:"Error",
+  document:{hidden:false,createElement:()=>({appendChild(x){this.stamp=x;}})},
+  fmtTime:s=>s,getCsrf:()=>"test",loadInbox:()=>inboxLoads++,loadAcceptedHistory:()=>{},
+  fetch:(url,opts)=>{calls.push({url,opts});return new Promise(resolve=>pending.push(resolve));}};
+vm.createContext(tc);
+vm.runInContext(hub.slice(mergeStart,mergeEnd),tc);
+const row=(id, sender, recipient, outgoing)=>({id,sender_id:sender,recipient_id:recipient,outgoing,
+  message:"<b>text "+id+"</b>",created_at:"2026-12-16T10:00:"+String(id).padStart(2,"0")+"Z"});
+tc.mergeThreadRows([row(3,2,1,false),row(1,1,2,true),row(4,3,1,false),row(1,1,2,true)]);
+assert.deepEqual(Array.from(tc.threadRows,x=>x.id),[1,3]);
+tc.renderConversation(true);
+assert.equal(rendered[0].className,"ih-message-bubble outgoing");
+assert.equal(rendered[1].className,"ih-message-bubble");
+assert.equal(rendered[0].textContent,"<b>text 1</b>");
+tc.refreshConversation(false,true);
+assert.equal(calls.length,1);
+assert.equal(calls[0].url,"/invites/conversation/2/");
+assert.equal(calls[0].opts.headers["X-CSRFToken"],"test");
+tc.threadPeer={id:3};tc.threadRows=[];tc.threadRevision++;
+tc.refreshConversation();
+pending.shift()({json:async()=>({ok:true,messages:[row(5,2,1,false)],read_count:1,has_more:false})});
+(async()=>{
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].url,"/invites/conversation/3/");
+  assert.equal(tc.threadRows.length,0);
+  pending.shift()({json:async()=>({ok:true,messages:[row(6,3,1,false)],read_count:0,has_more:true})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(Array.from(tc.threadRows,x=>x.id),[6]);
+  assert.equal(inboxLoads,1);
+  assert.equal(calls.length,2,"no recurring request");
+  assert.equal(older.hidden,false);
+  older.click();
+  assert.equal(calls[2].url,"/invites/conversation/3/?before=6");
+  pending.shift()({json:async()=>({ok:true,messages:[],read_count:0,has_more:false})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(older.hidden,true);
+  console.log("Conversation: chronological, safe text, peer isolation, cursor and event-only loading passed");
+})().catch(err=>{console.error(err);process.exitCode=1;});

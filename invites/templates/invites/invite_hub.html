@@ -146,15 +146,15 @@
   </section>
 
   <!-- ── Accepted Invitation history (read-only) ───────────────────── -->
-  <section class="ih-section" id="ih-history-section">
+  <details class="ih-section" id="ih-history-section" {% if task_build or purchase_offer %}open{% endif %}>
+    <summary class="ih-section-title">{% translate "History" %}</summary>
     <div class="ih-section-head ih-history-head">
-      <span class="ih-section-title">{% translate "History" %}</span>
       <button type="button" id="ih-history-toggle" class="ih-history-toggle" hidden aria-expanded="false"></button>
     </div>
     <div id="ih-history-list" class="ih-inbox-list">
       <div class="ih-empty">{% translate "Loading…" %}</div>
     </div>
-  </section>
+  </details>
 
   <!-- ── QR Direct Build section (visible when Team Build tab is active) ────────── -->
   <section class="ih-section" id="ih-qr-section" style="display:none;">
@@ -547,6 +547,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   const inboxList     = document.getElementById("ih-inbox-list");
   const inboxCount    = document.getElementById("ih-inbox-count");
   const historyList   = document.getElementById("ih-history-list");
+  const historySection = document.getElementById("ih-history-section");
   const historyToggle = document.getElementById("ih-history-toggle");
   let acceptedHistory = [];
   let acceptedHistoryExpanded = false;
@@ -558,7 +559,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   const unreadWrap = document.getElementById("ih-unread-contacts");
   const unreadList = document.getElementById("ih-unread-list");
   let threadPeer = null, threadRows = [], threadRevision = 0, threadHasMore = false, threadInitialized = false;
-  let threadBusy = false, threadAgain = false, sending = false;
+  let threadBusy = false, threadAgain = false, threadReconcile = false, sending = false;
   const messageDrafts = new Map();
   {% translate "Loading…" as thread_loading %}
   {% translate "No messages yet." as thread_empty %}
@@ -681,7 +682,11 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   }
 
   function addPlayer(p) {
-    if (sending || selectedPlayers.find(x => x.id === p.id)) return;
+    if (sending) return;
+    if (selectedPlayers.find(x => x.id === p.id)) {
+      if (currentType === "message") refreshConversation();
+      return;
+    }
     const initialDraft = currentType === "message" && !threadPeer ? msgInput.value : "";
     if (currentType === "message") { saveDraft(); selectedPlayers = []; }
     if (purchaseOffer && selectedPlayers.length >= 5) {
@@ -727,6 +732,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
 
   function updateSendBtn() {
     document.getElementById("ih-message-optional").textContent = currentType === "message" ? "(max 200 chars)" : "(optional, max 200 chars)";
+    msgInput.disabled = currentType === "message" && selectedPlayers.length === 0;
     sendBtn.disabled = sending || (purchaseOffer ? (selectedPlayers.length < 1 || selectedPlayers.length > 5) : taskId ? selectedPlayers.length !== taskSize - Number(taskInclude.checked) : selectedPlayers.length === 0 || (currentType === "message" && !msgInput.value.trim()));
   }
   if (taskInclude) {
@@ -860,10 +866,16 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
     conversationList.scrollTop = scrollBottom ? conversationList.scrollHeight :
       oldTop + Math.max(0, conversationList.scrollHeight-oldHeight);
   }
-  function refreshConversation(older = false) {
-    if (currentType !== "message" || !threadPeer || document.hidden) return;
+  function refreshConversation(older = false, reconcileInbox = false) {
+    if (currentType !== "message" || !threadPeer || document.hidden) {
+      if (reconcileInbox) loadInbox();
+      return;
+    }
+    threadReconcile = threadReconcile || reconcileInbox;
     if (threadBusy) { if (!older) threadAgain = true; return; }
     threadBusy = true;
+    const reconcile = threadReconcile;
+    threadReconcile = false;
     olderButton.disabled = true;
     const revision = threadRevision;
     const peer = threadPeer.id;
@@ -872,19 +884,22 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       method: "POST", headers: {"X-CSRFToken": getCsrf()}
     }).then(r => r.json()).then(data => {
       if (!data.ok) throw Error("Conversation unavailable");
-      if (data.read_count) { loadInbox(); loadAcceptedHistory(); }
+      if (data.read_count || reconcile) loadInbox();
+      if (data.read_count) loadAcceptedHistory();
       if (revision !== threadRevision) return;
       if (older || !threadInitialized) threadHasMore = data.has_more;
       threadInitialized = true;
       mergeThreadRows(data.messages || []);
       renderConversation(!older);
     }).catch(() => {
+      if (reconcile) loadInbox();
       if (revision === threadRevision && !threadRows.length)
         conversationList.textContent = THREAD_ERROR;
     }).finally(() => {
       threadBusy = false;
       olderButton.disabled = false;
-      if (threadAgain) { threadAgain = false; refreshConversation(); }
+      if (threadAgain) { threadAgain = false; refreshConversation(false, threadReconcile); }
+      else if (threadReconcile) { threadReconcile = false; loadInbox(); }
     });
   }
   olderButton.addEventListener("click", () => refreshConversation(true));
@@ -960,7 +975,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   }
 
   function loadAcceptedHistory() {
-    if (!historyList) return;
+    if (!historyList || !historySection.open) return;
     fetch("/invites/history/")
       .then(r => r.json())
       .then(data => {
@@ -971,6 +986,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       .catch(() => { acceptedHistory = []; renderAcceptedHistory(); });
   }
 
+  historySection.addEventListener("toggle", () => { if (historySection.open) loadAcceptedHistory(); });
   if (historyToggle) {
     historyToggle.addEventListener("click", () => {
       acceptedHistoryExpanded = !acceptedHistoryExpanded;
@@ -1162,10 +1178,10 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   // One authenticated player socket, owned by base.html.
   {% if player %}
   document.addEventListener('pfc:invite.received', function(event) {
-    loadInbox();
     const msg = event.detail;
     if (msg && msg.invite_type === "message" && threadPeer &&
-        (msg.sender_id === threadPeer.id || !msg.sender_id)) refreshConversation();
+        (msg.sender_id === threadPeer.id || !msg.sender_id)) refreshConversation(false, true);
+    else loadInbox();
   });
   document.addEventListener('pfc:inbox.snapshot', function(event) {
     // An explicit hub fetch (for example after Accept) wins over snapshots.

@@ -40,6 +40,8 @@ class LightweightMessageTests(TestCase):
         result = self.send(recipient_ids=[self.recipient.pk, self.recipient.pk, self.sender.pk])
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["count"], 1)
+        self.assertEqual(result.json()["messages"][0]["message"], "Hello")
+        self.assertTrue(result.json()["messages"][0]["outgoing"])
         inv = Invitation.objects.get()
         self.assertEqual(inv.invite_type, Invitation.INVITE_TYPE_MESSAGE)
         self.assertIsNone(inv.session_id)
@@ -139,3 +141,14 @@ class LightweightMessageTests(TestCase):
         csrf = client.cookies["csrftoken"].value
         self.assertEqual(client.post(url, HTTP_X_CSRFTOKEN=csrf).status_code,200)
         self.assertEqual(client.get(url).status_code,405)
+
+    def test_mobile_composer_and_legacy_actions_present(self):
+        self.sign_in(self.sender)
+        response = self.client.get(reverse("invites:hub"))
+        self.assertContains(response, '<textarea id="ih-message"')
+        self.assertContains(response, 'ih-type-row ih-main-types')
+        self.assertContains(response, 'id="ih-conversation-list"')
+        self.assertContains(response, 'id="btn-type-play"')
+        self.assertContains(response, 'id="btn-type-team"')
+        self.assertContains(response, 'id="ih-qr-scan-btn"')
+        self.assertContains(response, 'id="pfc-invite-btn"')
