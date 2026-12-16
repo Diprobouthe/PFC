@@ -40,6 +40,8 @@ class LightweightMessageTests(TestCase):
         result = self.send(recipient_ids=[self.recipient.pk, self.recipient.pk, self.sender.pk])
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["count"], 1)
+        self.assertEqual(result.json()["messages"][0]["message"], "Hello")
+        self.assertTrue(result.json()["messages"][0]["outgoing"])
         inv = Invitation.objects.get()
         self.assertEqual(inv.invite_type, Invitation.INVITE_TYPE_MESSAGE)
         self.assertIsNone(inv.session_id)
@@ -96,3 +98,57 @@ class LightweightMessageTests(TestCase):
         read = reverse("invites:read",args=[inv.token])
         self.assertEqual(client.post(read).status_code,403)
         self.assertEqual(client.post(read,HTTP_X_CSRFTOKEN=csrf).status_code,200)
+
+    def test_conversation_is_private_chronological_and_bounded(self):
+        rows = []
+        for i in range(24):
+            rows.append(Invitation.objects.create(
+                sender=self.sender if i % 2 == 0 else self.recipient,
+                recipient=self.recipient if i % 2 == 0 else self.sender,
+                invite_type="message", message=str(i)))
+        private = Invitation.objects.create(sender=self.recipient, recipient=self.other,
+                                            invite_type="message", message="private")
+        play = Invitation.objects.create(sender=self.recipient, recipient=self.sender,
+                                         invite_type="play", message="play")
+        url = reverse("invites:conversation", args=[self.recipient.pk])
+        self.assertEqual(self.client.post(url).status_code, 401)
+        self.sign_in(self.sender)
+        result = self.client.post(url).json()
+        self.assertEqual([x["message"] for x in result["messages"]], [str(i) for i in range(4,24)])
+        self.assertEqual([x["outgoing"] for x in result["messages"]], [i % 2 == 0 for i in range(4,24)])
+        self.assertTrue(result["has_more"])
+        self.assertEqual(result["read_count"], 10)
+        older = self.client.post(url + "?before=" + str(rows[4].pk)).json()
+        self.assertEqual([x["message"] for x in older["messages"]], ["0","1","2","3"])
+        self.assertFalse(older["has_more"])
+        self.assertEqual(older["read_count"], 2)
+        self.assertEqual(self.client.post(url + "?before=" + str(private.pk)).status_code,400)
+        self.assertEqual(self.client.post(url).json()["read_count"], 0)
+        private.refresh_from_db()
+        play.refresh_from_db()
+        self.assertEqual(private.status, "pending")
+        self.assertEqual(play.status, "pending")
+        self.assertEqual(Invitation.objects.filter(sender=self.sender,invite_type="message",status="pending").count(),12)
+        self.sign_in(self.other)
+        result = self.client.post(reverse("invites:conversation", args=[self.sender.pk])).json()
+        self.assertEqual(result["messages"], [])
+
+    def test_conversation_requires_csrf(self):
+        client = self.sign_in(self.sender, Client(enforce_csrf_checks=True))
+        url = reverse("invites:conversation", args=[self.recipient.pk])
+        self.assertEqual(client.post(url).status_code,403)
+        self.assertEqual(client.get(reverse("invites:hub")).status_code,200)
+        csrf = client.cookies["csrftoken"].value
+        self.assertEqual(client.post(url, HTTP_X_CSRFTOKEN=csrf).status_code,200)
+        self.assertEqual(client.get(url).status_code,405)
+
+    def test_mobile_composer_and_legacy_actions_present(self):
+        self.sign_in(self.sender)
+        response = self.client.get(reverse("invites:hub"))
+        self.assertContains(response, '<textarea id="ih-message"')
+        self.assertContains(response, 'ih-type-row ih-main-types')
+        self.assertContains(response, 'id="ih-conversation-list"')
+        self.assertContains(response, 'id="btn-type-play"')
+        self.assertContains(response, 'id="btn-type-team"')
+        self.assertContains(response, 'id="ih-qr-scan-btn"')
+        self.assertContains(response, 'id="pfc-invite-btn"')

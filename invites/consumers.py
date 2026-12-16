@@ -131,6 +131,7 @@ class InviteConsumer(AsyncWebsocketConsumer):
             "token":        event["token"],
             "invite_type":  event["invite_type"],
             "sender_name":  event["sender_name"],
+            "sender_id":    event.get("sender_id"),
             "message":      event.get("message", ""),
             "play_time":    event.get("play_time"),
             "play_court":   event.get("play_court"),
