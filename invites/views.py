@@ -246,6 +246,7 @@ def _send_direct(sender, recipients, invite_type, message, *,
                  play_time=None, court=None, play_notes=""):
     """Same persisted row and existing notification for play and messages."""
     count = 0
+    sent_messages = []
     for recipient in recipients:
         if recipient.pk == sender.pk:
             continue
@@ -255,14 +256,66 @@ def _send_direct(sender, recipients, invite_type, message, *,
             play_notes=play_notes,
         )
         count += 1
+        if invite_type == Invitation.INVITE_TYPE_MESSAGE:
+            sent_messages.append(_conversation_item(inv, sender.pk))
         _push(f"player_{recipient.pk}", "invite.received", {
             "invite_id": inv.pk, "token": str(inv.token),
             "invite_type": inv.invite_type, "sender_name": sender.name,
+            "sender_id": sender.pk,
             "message": message,
             "play_time": play_time.isoformat() if play_time else None,
             "play_court": court.name if court else None,
         })
-    return JsonResponse({"ok": True, "invite_type": invite_type, "count": count})
+    result = {"ok": True, "invite_type": invite_type, "count": count}
+    if invite_type == Invitation.INVITE_TYPE_MESSAGE:
+        result["messages"] = sent_messages
+    return JsonResponse(result)
+
+
+def _conversation_item(inv, player_id):
+    return {"id": inv.pk, "sender_id": inv.sender_id,
+            "recipient_id": inv.recipient_id, "outgoing": inv.sender_id == player_id,
+            "message": inv.message, "created_at": inv.created_at.isoformat()}
+
+
+@require_POST
+@csrf_protect
+def conversation(request, peer_id):
+    """Open one private conversation; read only the displayed incoming rows."""
+    player = _get_current_player(request)
+    if not player:
+        return JsonResponse({"error": "Not authenticated"}, status=401)
+    if peer_id == player.pk:
+        return JsonResponse({"error": "Invalid contact"}, status=400)
+    thread = Invitation.objects.filter(invite_type=Invitation.INVITE_TYPE_MESSAGE).filter(
+        Q(sender_id=player.pk, recipient_id=peer_id) |
+        Q(sender_id=peer_id, recipient_id=player.pk))
+    before = request.GET.get("before")
+    if before:
+        try:
+            cursor = int(before)
+            if cursor <= 0 or cursor > 9223372036854775807:
+                raise ValueError("Invalid cursor")
+            anchor = thread.only("created_at").get(pk=cursor)
+        except (ValueError, OverflowError, Invitation.DoesNotExist):
+            return JsonResponse({"error": "Invalid conversation cursor"}, status=400)
+        thread = thread.filter(Q(created_at__lt=anchor.created_at) |
+                               Q(created_at=anchor.created_at, pk__lt=anchor.pk))
+    rows = list(thread.order_by("-created_at", "-pk")[:21])
+    has_more = len(rows) > 20
+    rows = rows[:20]
+    unread_ids = [inv.pk for inv in rows if inv.recipient_id == player.pk
+                  and inv.status == Invitation.STATUS_PENDING]
+    read_count = 0
+    if unread_ids:
+        read_count = Invitation.objects.filter(pk__in=unread_ids, recipient_id=player.pk,
+            invite_type=Invitation.INVITE_TYPE_MESSAGE, status=Invitation.STATUS_PENDING
+        ).update(status=Invitation.STATUS_READ, responded_at=timezone.now())
+    result = JsonResponse({"ok": True, "messages": [
+        _conversation_item(inv, player.pk) for inv in reversed(rows)],
+        "has_more": has_more, "read_count": read_count})
+    result["Cache-Control"] = "private, no-store"
+    return result
 
 
 @csrf_protect
