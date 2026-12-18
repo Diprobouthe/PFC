@@ -118,7 +118,7 @@ class SponsorForm(forms.ModelForm):
 
     class Meta:
         model = Sponsor
-        fields = ("name", "is_active")
+        fields = ("name", "is_active", "public_address", "latitude", "longitude", "discoverable")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -151,12 +151,13 @@ class SponsorForm(forms.ModelForm):
 class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
-    fields = ("name", "is_active", "wallet_balance", "partner_link", "partner_pin",
+    fields = ("name", "is_active", "public_address", "latitude", "longitude", "discoverable",
+              "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
               "player_sponsorship_enabled", "created_at", "updated_at")
     readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at")
-    list_display = ("name", "is_active", "wallet_balance", "updated_at")
-    list_filter = ("is_active",)
+    list_display = ("name", "is_active", "discoverable", "wallet_balance", "updated_at")
+    list_filter = ("is_active", "discoverable")
     search_fields = ("name",)
     actions = None
 

@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Q, Count
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from .models import Court, CourtComplex
 from .utils import get_court_complex_for_court
@@ -118,6 +119,16 @@ def nearby_courts(request):
         "detail_url": reverse("court_complex_detail", args=[venue.pk]),
     } for venue in venues]
     return render(request, "courts/nearby_courts.html", {
+        "nearby_title": _("Find courts near me"),
+        "nearby_intro": _("Discover registered pétanque venues near your current location."),
+        "nearby_icon": "fa-map-marker-alt",
+        "nearby_unavailable": _("Location is unavailable. Try again or browse all courts."),
+        "nearby_empty": _("No registered courts within this radius."),
+        "nearby_none": _("No public courts are registered yet."),
+        "nearby_nearest": _("Nearest registered venue outside your radius"),
+        "nearby_count_label": _("Playing areas"),
+        "nearby_radii": (5, 10, 25, 50, 100),
+        "nearby_default_radius": 25,
         "nearby_venues": data,
         "auto_locate": request.GET.get("locate") == "1",
     })

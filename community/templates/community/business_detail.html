@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ business.name }} — PFC{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:680px">
+    <a class="btn btn-outline-secondary mb-3" href="{% url 'community:nearby_businesses' %}">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "Find a business near me" %}
+    </a>
+    <h1 class="h3">{{ business.name }}</h1>
+    <p class="text-muted"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ business.public_address }}</p>
+    <a class="btn btn-success" href="{{ directions_url }}" target="_blank" rel="noopener noreferrer">
+        <i class="fas fa-directions" aria-hidden="true"></i> {% translate "Directions" %}
+    </a>
+
+    {% if can_view_offers %}
+    <section class="mt-4" aria-labelledby="business-offers">
+        <h2 class="h5" id="business-offers">{% translate "Active offers" %}</h2>
+        {% for row in rows %}
+        <article class="card mb-2">
+            <div class="card-body">
+                {% if row.offer.image %}<img class="img-fluid rounded mb-2" src="{{ row.offer.image.url }}" alt="" loading="lazy">{% endif %}
+                <h3 class="h6">{{ row.offer.title }}</h3>
+                {% if row.offer.description %}<p>{{ row.offer.description }}</p>{% endif %}
+                {% include "community/partials/discount_prices.html" with offer=row.offer %}
+                {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <p class="text-muted">{% translate "No offers are currently available." %}</p>
+        {% endfor %}
+        {% if rows %}
+        <a class="btn btn-primary mt-2" href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
