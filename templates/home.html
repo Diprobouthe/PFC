@@ -134,6 +134,10 @@
 .home-card-player .home-nearby-btn { border-color: #b3c6f5; }
 .home-nearby-btn i { font-size: 1.18rem; flex-shrink: 0; }
 .home-nearby-btn span { min-width: 0; overflow-wrap: anywhere; }
+.home-nearby-section { margin-bottom: 14px; }
+.home-nearby-label { text-align: center; margin-bottom: 7px; }
+.home-nearby-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.home-nearby-grid .home-nearby-btn { flex-direction: column; border-color: #b3c6f5; min-height: 62px; text-align: center; }
 .home-nearby-btn:hover { background: #f5f8ff; color: #1a3a8f; }
 .home-court-head {
     display: flex;
@@ -473,11 +477,7 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                 <div class="home-player-team">{% translate "Tap to log in" %}</div>
             </a>
             {% endif %}
-            <div class="home-location-actions">
-                <a href="{% url 'community:nearby_businesses' %}?locate=1" class="home-nearby-btn">
-                    <i class="fas fa-store" aria-hidden="true"></i><span>{% translate "Find a business near me" %}</span>
-                </a>
-            </div>
+
         </section>
 
         <section class="home-card home-card-courts">
@@ -503,12 +503,22 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                 {% else %}
                 <a href="{% url 'player_auth:login' %}" class="home-coming-btn">{% translate "I'm here" %}</a>
                 {% endif %}
-                <a href="{% url 'nearby_courts' %}?locate=1" class="home-nearby-btn">
-                    <i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{% translate "Find courts near me" %}</span>
-                </a>
+
             </div>
         </section>
     </div>
+
+    <section class="home-nearby-section" aria-label="{% translate 'Nearby' %}">
+        <div class="home-card-label home-nearby-label">{% translate "Nearby" %}</div>
+        <div class="home-nearby-grid">
+            <a href="{% url 'nearby_courts' %}?locate=1" class="home-nearby-btn" aria-label="{% translate 'Find courts near me' %}">
+                <i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{% translate "Courts" context "petanque playing areas home" %}</span>
+            </a>
+            <a href="{% url 'community:nearby_businesses' %}?locate=1" class="home-nearby-btn" aria-label="{% translate 'Find a business near me' %}">
+                <i class="fas fa-store" aria-hidden="true"></i><span>{% translate "Businesses" %}</span>
+            </a>
+        </div>
+    </section>
 
     {% if home_presence_prompt %}
     {% include 'partials/home_presence_prompt.html' %}

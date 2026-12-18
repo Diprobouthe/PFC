@@ -151,7 +151,13 @@ class HomeWeatherTests(TestCase):
                 self.assertNotIn('?action=here', card)
             else:
                 self.assertIn(f'href="{here_url}" class="home-coming-btn"', card)
-            self.assertIn(f'href="{reverse("nearby_courts")}?locate=1" class="home-nearby-btn"', card)
+            nearby = response.content.decode().split('class="home-nearby-section"', 1)[1].split("</section>", 1)[0]
+            self.assertIn(f'href="{reverse("nearby_courts")}?locate=1" class="home-nearby-btn"', nearby)
+            self.assertIn(f'href="{reverse("community:nearby_businesses")}?locate=1" class="home-nearby-btn"', nearby)
+            self.assertIn("fas fa-map-marker-alt", nearby)
+            self.assertIn("fas fa-store", nearby)
+            self.assertNotIn("home-nearby-btn", card)
+            self.assertContains(response, reverse("community:nearby_businesses") + "?locate=1", count=1)
             self.assertIn("fas fa-map-marker-alt", card)
             self.assertNotIn("?action=going", card)
             self.assertEqual('id="btn-im-here"' in card, signed_in)
