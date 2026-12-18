@@ -3,13 +3,16 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from pfc_core.media_uploads import business_photo_path
 from pfc_core.place_ratings import PLACE_STAR_CHOICES
+
+
+PUBLIC_WEB_URL = URLValidator(schemes=["http", "https"])
 
 
 class Sponsor(models.Model):
@@ -20,6 +23,12 @@ class Sponsor(models.Model):
     public_address = models.CharField(max_length=250, blank=True)
     public_description = models.CharField(max_length=500, blank=True)
     public_photo = models.ImageField(upload_to=business_photo_path, blank=True)
+    google_maps_url = models.URLField(
+        _("Google Maps link"), blank=True, max_length=2048, validators=[PUBLIC_WEB_URL],
+    )
+    website_url = models.URLField(
+        _("Business website URL"), blank=True, max_length=2048, validators=[PUBLIC_WEB_URL],
+    )
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
                                    validators=[MinValueValidator(-90), MaxValueValidator(90)])
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,

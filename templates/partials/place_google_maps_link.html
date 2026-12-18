@@ -1,0 +1,6 @@
+{% load i18n %}
+{% if maps_url %}
+<a class="{{ link_class }}" href="{{ maps_url }}" target="_blank" rel="noopener noreferrer">
+    <i class="fas fa-map-location-dot" aria-hidden="true"></i> {% translate "Open in Google Maps" %}
+</a>
+{% endif %}

@@ -14,9 +14,17 @@
     {% if business.public_description %}
     <div class="text-break">{{ business.public_description|linebreaks }}</div>
     {% endif %}
-    <a class="btn btn-success" href="{{ directions_url }}" target="_blank" rel="noopener noreferrer">
-        <i class="fas fa-directions" aria-hidden="true"></i> {% translate "Directions" %}
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-success" href="{{ directions_url }}" target="_blank" rel="noopener noreferrer">
+            <i class="fas fa-directions" aria-hidden="true"></i> {% translate "Directions" %}
+        </a>
+        {% include "partials/place_google_maps_link.html" with maps_url=business.google_maps_url link_class="btn btn-outline-secondary" only %}
+        {% if business.website_url %}
+        <a class="btn btn-outline-secondary" href="{{ business.website_url }}" target="_blank" rel="noopener noreferrer">
+            <i class="fas fa-globe" aria-hidden="true"></i> {% translate "Official website" %}
+        </a>
+        {% endif %}
+    </div>
 
     {% if can_view_offers %}
     <section class="mt-4" aria-labelledby="business-offers">

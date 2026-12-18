@@ -277,7 +277,7 @@
       <aside>
         <div class="venue-section-card venue-info-card">
           <h2 class="venue-info-title"><i class="fas fa-location-dot" aria-hidden="true"></i>{% translate "Location and access" %}</h2>
-          {% if complex.google_maps_url %}<a class="venue-map-link" href="{{ complex.google_maps_url }}" target="_blank" rel="noopener"><i class="fas fa-map-location-dot" aria-hidden="true"></i>{% translate "Open in Google Maps" %}</a>{% endif %}
+          {% include "partials/place_google_maps_link.html" with maps_url=complex.google_maps_url link_class="venue-map-link" only %}
           {% if complex.public_hours %}<div class="mb-3"><div class="venue-facility-label mb-1"><i class="fas fa-clock" aria-hidden="true"></i>{% translate "Public hours" %}</div><div class="venue-description" style="font-size:13px;">{{ complex.public_hours|linebreaks }}</div></div>{% endif %}
           <div class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-universal-access" aria-hidden="true"></i>{% translate "Public access" %}</span><span class="venue-facility-value"><span class="venue-stars">{% for i in "12345" %}{% if forloop.counter <= complex.public_accessibility %}<i class="fas fa-star"></i>{% else %}<i class="far fa-star"></i>{% endif %}{% endfor %}</span></span></div>
         </div>

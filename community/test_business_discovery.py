@@ -192,3 +192,32 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         session["player_codename"] = self.cc
         session.save()
         self.assertEqual(self.client.post(self.detail_url, rating).status_code, 403)
+
+    def test_public_links_are_optional_and_independent_of_offers(self):
+        default_page = self.client.get(self.detail_url)
+        self.assertContains(default_page, "google.com/maps/dir/")
+        self.assertNotContains(default_page, "Open in Google Maps")
+        self.assertNotContains(default_page, "Official website")
+        form_data = {
+            "name": self.business.name, "is_active": True, "discoverable": True,
+            "public_address": self.business.public_address,
+            "latitude": self.business.latitude, "longitude": self.business.longitude,
+            "google_maps_url": "https://maps.app.goo.gl/example",
+            "website_url": "https://example.com/",
+        }
+        form = SponsorForm(data=form_data, instance=self.business)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+
+        public_page = self.client.get(self.detail_url)
+        self.assertContains(public_page, 'href="https://maps.app.goo.gl/example"')
+        self.assertContains(public_page, 'href="https://example.com/"')
+        self.assertContains(public_page, "google.com/maps/dir/")
+
+        invalid = SponsorForm(data={
+            **form_data, "google_maps_url": "ftp://example.com/maps",
+            "website_url": "ftp://example.com/",
+        }, instance=self.business)
+        self.assertFalse(invalid.is_valid())
+        self.assertIn("google_maps_url", invalid.errors)
+        self.assertIn("website_url", invalid.errors)

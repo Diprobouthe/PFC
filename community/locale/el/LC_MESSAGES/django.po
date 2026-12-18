@@ -1666,3 +1666,15 @@ msgid ""
 msgstr ""
 "Μπορείς να αξιολογήσεις την επιχείρηση αφού επιβεβαιώσει τη χρήση του "
 "κουπονιού σου στο PFC."
+
+msgid "Google Maps link"
+msgstr "Σύνδεσμος Google Maps"
+
+msgid "Business website URL"
+msgstr "Σύνδεσμος ιστοσελίδας επιχείρησης"
+
+msgid "Open in Google Maps"
+msgstr "Άνοιγμα στο Google Maps"
+
+msgid "Official website"
+msgstr "Επίσημη ιστοσελίδα"
