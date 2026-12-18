@@ -2,12 +2,14 @@
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.hashers import check_password
+from django.core.files.uploadedfile import UploadedFile
 from django.urls import reverse
 from urllib.parse import urlencode
 
+from pfc_core.media_uploads import normalize_market_photo
 from teams.models import Player
 from .market_permissions import configured_role, legacy_role_ids, Role
-from .models import MarketPermission, Sponsor, SponsorAccess, Wallet
+from .models import BusinessRating, MarketPermission, Sponsor, SponsorAccess, Wallet
 from .partner_access import configure_access
 from django.utils.html import format_html
 from .services import EconomyError, UNITS_PER_CREDIT, sponsor_wallet
@@ -118,7 +120,17 @@ class SponsorForm(forms.ModelForm):
 
     class Meta:
         model = Sponsor
-        fields = ("name", "is_active", "public_address", "latitude", "longitude", "discoverable")
+        fields = (
+            "name", "is_active", "public_address", "public_description", "public_photo",
+            "latitude", "longitude", "discoverable",
+        )
+        widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_public_photo(self):
+        photo = self.cleaned_data["public_photo"]
+        if isinstance(photo, UploadedFile):
+            return normalize_market_photo(photo, filename="business.jpg")
+        return photo
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -151,7 +163,8 @@ class SponsorForm(forms.ModelForm):
 class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
-    fields = ("name", "is_active", "public_address", "latitude", "longitude", "discoverable",
+    fields = ("name", "is_active", "public_address", "public_description", "public_photo",
+              "latitude", "longitude", "discoverable",
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
               "player_sponsorship_enabled", "created_at", "updated_at")
@@ -212,3 +225,24 @@ class SponsorAdmin(admin.ModelAdmin):
             owner_pin=form.cleaned_data.get("owner_pin", ""),
             revoke_owner=form.cleaned_data.get("revoke_owner_access", False),
             player_sponsorship_enabled=form.cleaned_data.get("player_sponsorship_enabled", False))
+
+
+@admin.register(BusinessRating)
+class BusinessRatingAdmin(admin.ModelAdmin):
+    list_display = ("sponsor", "stars", "updated_at")
+    list_filter = ("stars",)
+    search_fields = ("sponsor__name", "comment")
+    list_select_related = ("sponsor", "player")
+    readonly_fields = ("sponsor", "player", "stars", "comment", "updated_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return False

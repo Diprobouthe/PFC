@@ -4,6 +4,7 @@
 {% block title %}{{ complex.name }} · PFC{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/place_profile.css' %}">
 <style>
 :root {
   --venue-blue: #1457b8;
@@ -20,15 +21,6 @@
 .venue-page { max-width: 1040px; margin: 0 auto; padding: 14px 14px 76px; color: var(--venue-ink); }
 .venue-back { display: inline-flex; align-items: center; gap: 7px; margin: 2px 0 13px; color: var(--venue-blue); font-size: 13px; font-weight: 700; text-decoration: none; }
 .venue-back:hover { color: var(--venue-deep-blue); }
-.venue-hero { overflow: hidden; border-radius: 24px; background: var(--venue-deep-blue); box-shadow: 0 10px 28px rgba(21, 63, 135, .16); }
-.venue-hero-photo { position: relative; height: clamp(190px, 37vw, 330px); background: linear-gradient(135deg, #1055ad, #082a63); }
-.venue-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.venue-photo-fallback { display: flex; align-items: center; justify-content: center; height: 100%; color: rgba(255,255,255,.96); font-size: 58px; background: radial-gradient(circle at 72% 25%, rgba(255,255,255,.24), transparent 28%), linear-gradient(135deg, #2470cd 0%, #0d438f 72%); }
-.venue-photo-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7, 30, 73, .78) 0%, rgba(7, 30, 73, .12) 55%, transparent 100%); }
-.venue-hero-copy { position: absolute; left: 19px; right: 19px; bottom: 18px; color: #fff; }
-.venue-hero-kicker { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: rgba(255,255,255,.84); font-size: 11px; font-weight: 800; letter-spacing: .095em; text-transform: uppercase; }
-.venue-hero-name { margin: 0; font-size: clamp(25px, 6vw, 39px); font-weight: 800; line-height: 1.05; letter-spacing: -.025em; }
-.venue-hero-location { display: flex; align-items: center; gap: 7px; margin-top: 7px; font-size: 14px; color: rgba(255,255,255,.9); }
 .venue-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: rgba(255,255,255,.18); }
 .venue-stat { min-height: 78px; padding: 13px 10px; background: #fff; text-align: center; }
 .venue-stat-num { display: block; color: var(--venue-blue); font-size: 20px; font-weight: 800; line-height: 1.05; }
@@ -99,10 +91,6 @@
 .venue-no { color: var(--venue-muted); }
 .venue-map-link { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 2px 0 13px; padding: 10px 12px; border-radius: 11px; background: var(--venue-sky); color: var(--venue-blue); font-size: 13px; font-weight: 800; text-decoration: none; }
 .venue-map-link:hover { background: #dfecff; color: var(--venue-deep-blue); }
-.venue-rating-summary { display: flex; align-items: center; gap: 16px; }
-.venue-rating-number { min-width: 62px; color: #d18b00; font-size: 29px; font-weight: 850; letter-spacing: -.04em; text-align: center; }
-.venue-stars { color: #e7a500; font-size: 14px; white-space: nowrap; }
-.venue-rating-meta { margin-top: 4px; color: var(--venue-muted); font-size: 12px; }
 .venue-outline-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 15px; padding: 10px 12px; border: 1.5px solid #e7a500; border-radius: 11px; background: #fff; color: #a66b00; font-size: 13px; font-weight: 800; }
 .venue-review { padding: 12px 0; border-bottom: 1px solid #eef2f6; }
 .venue-review:last-child { border-bottom: 0; }
@@ -136,19 +124,9 @@
   <a class="venue-back" href="{% url 'court_complex_list' %}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{% translate "All Court Complexes" %}</a>
 
   <header class="venue-hero">
-    <div class="venue-hero-photo">
-      {% if photos %}
-        <img src="{{ photos.0.image.url }}" alt="{{ photos.0.caption|default:complex.name }}">
-      {% else %}
-        <div class="venue-photo-fallback"><i class="fas fa-bowling-ball" aria-hidden="true"></i></div>
-      {% endif %}
-      <div class="venue-photo-shade"></div>
-      <div class="venue-hero-copy">
-        <div class="venue-hero-kicker"><i class="fas fa-map-marker-alt" aria-hidden="true"></i>{% if live_venue.is_physical %}{% translate "Physical court complex" %}{% else %}{% translate "Court complex" %}{% endif %}</div>
-        <h1 class="venue-hero-name">{{ complex.name }}</h1>
-        {% if complex.location_description %}<div class="venue-hero-location"><i class="fas fa-location-dot" aria-hidden="true"></i>{{ complex.location_description }}</div>{% endif %}
-      </div>
-    </div>
+    {% translate "Physical court complex" as physical_court_label %}
+    {% if not live_venue.is_physical %}{% translate "Court complex" as physical_court_label %}{% endif %}
+    {% include "partials/place_cover.html" with place_name=complex.name place_location=complex.location_description place_image=photos.0.image place_alt=photos.0.caption place_kind=physical_court_label place_icon="fa-bowling-ball" only %}
     <div class="venue-stats">
       <div class="venue-stat"><span class="venue-stat-num">{{ courts|length }}</span><span class="venue-stat-label">{% translate "Courts" %}</span></div>
       {% if live_venue.is_physical %}
@@ -280,21 +258,13 @@
 
         <div class="venue-section-card venue-info-card">
           <h2 class="venue-info-title"><i class="fas fa-star" aria-hidden="true"></i>{% translate "Ratings and reviews" %}</h2>
-          <div class="venue-rating-summary">
-            <div class="venue-rating-number">{% if average_rating > 0 %}{{ average_rating|floatformat:1 }}{% else %}—{% endif %}</div>
-            <div>
-              <div class="venue-stars" aria-label="{% translate 'Average rating' %}">
-                {% if average_rating > 0 %}{% for i in "12345" %}{% if forloop.counter <= average_rating %}<i class="fas fa-star"></i>{% elif forloop.counter <= average_rating|add:0.5 %}<i class="fas fa-star-half-alt"></i>{% else %}<i class="far fa-star"></i>{% endif %}{% endfor %}{% else %}<span class="text-muted">{% translate "No ratings yet" %}</span>{% endif %}
-              </div>
-              <div class="venue-rating-meta">{{ rating_count }} {% if rating_count == 1 %}{% translate "review" %}{% else %}{% translate "reviews" %}{% endif %}</div>
-            </div>
-          </div>
+          {% include "partials/place_rating_summary.html" %}
           <button class="venue-outline-button" type="button" data-bs-toggle="modal" data-bs-target="#ratingModal"><i class="fas fa-star" aria-hidden="true"></i>{% translate "Add your rating" %}</button>
           {% if ratings %}
           <div class="mt-3">
             {% for rating in ratings|slice:":5" %}
             <article class="venue-review">
-              <div class="venue-review-head"><div class="venue-review-name">{{ rating.get_player_name }}</div><div class="venue-stars">{% for i in "12345" %}{% if forloop.counter <= rating.stars %}<i class="fas fa-star"></i>{% elif forloop.counter <= rating.stars|add:0.5 %}<i class="fas fa-star-half-alt"></i>{% else %}<i class="far fa-star"></i>{% endif %}{% endfor %}</div></div>
+              <div class="venue-review-head"><div class="venue-review-name">{{ rating.get_player_name }}</div><div class="venue-stars">{% include "partials/place_rating_stars.html" with stars=rating.stars only %}</div></div>
               {% if rating.comment %}<p class="venue-review-comment">{{ rating.comment }}</p>{% endif %}
               <div class="venue-review-date">{{ rating.created_at|date:"M d, Y" }}</div>
             </article>

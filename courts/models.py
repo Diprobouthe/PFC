@@ -1,4 +1,5 @@
 from pfc_core.media_uploads import court_complex_photo_path
+from pfc_core.place_ratings import PLACE_STAR_CHOICES
 from django.db import models
 import zoneinfo
 
@@ -143,7 +144,7 @@ class CourtComplexRating(models.Model):
         help_text="User's codename for privacy"
     )
     stars = models.FloatField(
-        choices=[(i*0.5, f"{i*0.5} stars") for i in range(1, 11)],  # 0.5 to 5.0 in 0.5 increments
+        choices=PLACE_STAR_CHOICES,
         help_text="Rating from 0.5 to 5.0 stars"
     )
     comment = models.TextField(

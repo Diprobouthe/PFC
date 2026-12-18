@@ -1,17 +1,25 @@
 """Public business discovery and the member-only discount catalogue."""
 from urllib.parse import urlencode
 
+from django import forms
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.db.models import Avg, Count
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_GET, require_http_methods
+
+from invites.views import _get_current_player
+from pfc_core.place_ratings import PLACE_STAR_CHOICES
 
 from . import discount_rollout
 from .discount_services import redeemable_discount_offers
 from .market_views import offer_rows
-from .models import Sponsor
+from .models import BusinessRating, Sponsor
 from .task_views import _pilot_player
 
 
@@ -49,28 +57,69 @@ def nearby_businesses(request):
     })
 
 
+class BusinessRatingForm(forms.ModelForm):
+    stars = forms.TypedChoiceField(
+        label=gettext_lazy("Rating"), coerce=float,
+        choices=[("", "—"), *((value, f"{value:g} / 5") for value, _ in PLACE_STAR_CHOICES)],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    class Meta:
+        model = BusinessRating
+        fields = ("stars", "comment")
+        labels = {"comment": gettext_lazy("Comment (optional)")}
+        widgets = {"comment": forms.Textarea(attrs={"class": "form-control", "rows": 3})}
+
+
 @never_cache
-@require_GET
+@csrf_protect
+@require_http_methods(["GET", "POST"])
 def business_detail(request, business_id):
     business = get_object_or_404(_published_businesses(), pk=business_id)
     try:
-        player = _pilot_player(request)
+        offer_player = _pilot_player(request)
     except Http404:
-        player = None
+        offer_player = None
+
+    player = offer_player or _get_current_player(request)
+    can_rate = player is not None and business.discount_uses.filter(
+        privilege__player=player, redeemed_at__isnull=False,
+    ).exists()
+
+    rating_form = None
+    status = 200
+    if request.method == "POST":
+        if not can_rate:
+            raise PermissionDenied
+        rating_form = BusinessRatingForm(request.POST)
+        if rating_form.is_valid():
+            BusinessRating.objects.update_or_create(
+                sponsor=business, player=player, defaults=rating_form.cleaned_data,
+            )
+            messages.success(request, _("Your rating was saved."))
+            return redirect("community:business_detail", business_id=business.pk)
+        status = 400
+    elif can_rate:
+        own_rating = business.ratings.filter(player=player).first()
+        rating_form = BusinessRatingForm(instance=own_rating)
 
     rows = []
-    if player is not None:
+    if offer_player is not None:
         rollout = discount_rollout.state()
-        if discount_rollout.allowed(rollout, player_id=player.pk, sponsor_id=business.pk):
+        if discount_rollout.allowed(rollout, player_id=offer_player.pk, sponsor_id=business.pk):
             rows = offer_rows(redeemable_discount_offers(rollout=rollout).filter(sponsor=business))
 
     destination = urlencode({
         "api": 1,
         "destination": f"{business.latitude},{business.longitude}",
     })
+    summary = business.ratings.aggregate(average_rating=Avg("stars", default=0), rating_count=Count("pk"))
     return render(request, "community/business_detail.html", {
         "business": business,
         "directions_url": f"https://www.google.com/maps/dir/?{destination}",
         "rows": rows,
-        "can_view_offers": player is not None,
-    })
+        "can_view_offers": offer_player is not None,
+        "rating_form": rating_form,
+        "recent_reviews": business.ratings.exclude(comment="")[:5],
+        **summary,
+    }, status=status)

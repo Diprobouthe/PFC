@@ -1,0 +1,10 @@
+{% load i18n %}
+<div class="venue-rating-summary">
+  <div class="venue-rating-number">{% if average_rating > 0 %}{{ average_rating|floatformat:1 }}{% else %}—{% endif %}</div>
+  <div>
+    <div class="venue-stars" aria-label="{% translate 'Average rating' %}">
+      {% if average_rating > 0 %}{% include "partials/place_rating_stars.html" with stars=average_rating only %}{% else %}<span class="text-muted">{% translate "No ratings yet" %}</span>{% endif %}
+    </div>
+    <div class="venue-rating-meta">{{ rating_count }} {% if rating_count == 1 %}{% translate "review" %}{% else %}{% translate "reviews" %}{% endif %}</div>
+  </div>
+</div>

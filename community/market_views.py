@@ -3,12 +3,10 @@ import uuid
 import json
 from datetime import datetime, time
 from decimal import Decimal
-from io import BytesIO
 
 from django import forms
 from django.utils.translation import gettext as _, gettext_lazy
 from django.contrib import messages
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, JsonResponse
@@ -18,7 +16,8 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
-from PIL import Image, ImageOps
+
+from pfc_core.media_uploads import normalize_market_photo
 
 from .inventory_services import validate_allocation
 from .integration import pilot_config, private_wallet_summary
@@ -135,22 +134,7 @@ class OfferForm(StyledForm):
         image = self.cleaned_data.get("image")
         if not image:
             return None
-        if image.size > 5 * 1024 * 1024:
-            raise forms.ValidationError(_("Photo must be at most 5 MB."))
-        try:
-            image.seek(0)
-            with Image.open(image) as original:
-                if original.format not in {"JPEG", "PNG", "WEBP"}:
-                    raise forms.ValidationError(_("Use a JPEG, PNG or WebP photo."))
-                if original.width * original.height > 20000000:
-                    raise forms.ValidationError(_("Photo is too large."))
-                safe = ImageOps.exif_transpose(original).convert("RGB")
-                safe.thumbnail((1200, 1200))
-                output = BytesIO()
-                safe.save(output, format="JPEG", quality=85, optimize=True)
-            return ContentFile(output.getvalue(), name="offer.jpg")
-        except (OSError, ValueError, Image.DecompressionBombError) as exc:
-            raise forms.ValidationError(_("Invalid photo.")) from exc
+        return normalize_market_photo(image, filename="offer.jpg")
 
 
 class BuyForm(forms.Form):
