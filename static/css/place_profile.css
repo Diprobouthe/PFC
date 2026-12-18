@@ -1,0 +1,13 @@
+.venue-hero { overflow: hidden; border-radius: 24px; background: var(--venue-deep-blue, #0d3d87); box-shadow: 0 10px 28px rgba(21, 63, 135, .16); }
+.venue-hero-photo { position: relative; height: clamp(190px, 37vw, 330px); background: linear-gradient(135deg, #1055ad, #082a63); }
+.venue-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.venue-photo-fallback { display: flex; align-items: center; justify-content: center; height: 100%; color: rgba(255,255,255,.96); font-size: 58px; background: radial-gradient(circle at 72% 25%, rgba(255,255,255,.24), transparent 28%), linear-gradient(135deg, #2470cd 0%, #0d438f 72%); }
+.venue-photo-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7, 30, 73, .78) 0%, rgba(7, 30, 73, .12) 55%, transparent 100%); }
+.venue-hero-copy { position: absolute; left: 19px; right: 19px; bottom: 18px; color: #fff; }
+.venue-hero-kicker { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: rgba(255,255,255,.84); font-size: 11px; font-weight: 800; letter-spacing: .095em; text-transform: uppercase; }
+.venue-hero-name { margin: 0; font-size: clamp(25px, 6vw, 39px); font-weight: 800; line-height: 1.05; letter-spacing: -.025em; }
+.venue-hero-location { display: flex; align-items: center; gap: 7px; margin-top: 7px; font-size: 14px; color: rgba(255,255,255,.9); }
+.venue-rating-summary { display: flex; align-items: center; gap: 16px; }
+.venue-rating-number { min-width: 62px; color: #d18b00; font-size: 29px; font-weight: 850; letter-spacing: -.04em; text-align: center; }
+.venue-stars { color: #e7a500; font-size: 14px; white-space: nowrap; }
+.venue-rating-meta { margin-top: 4px; color: var(--venue-muted, #667085); font-size: 12px; }

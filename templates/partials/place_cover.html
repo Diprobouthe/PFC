@@ -1,0 +1,13 @@
+<div class="venue-hero-photo">
+  {% if place_image %}
+    <img src="{{ place_image.url }}" alt="{{ place_alt|default:place_name }}">
+  {% else %}
+    <div class="venue-photo-fallback"><i class="fas {{ place_icon }}" aria-hidden="true"></i></div>
+  {% endif %}
+  <div class="venue-photo-shade"></div>
+  <div class="venue-hero-copy">
+    <div class="venue-hero-kicker"><i class="fas fa-map-marker-alt" aria-hidden="true"></i>{{ place_kind }}</div>
+    <h1 class="venue-hero-name">{{ place_name }}</h1>
+    {% if place_location %}<div class="venue-hero-location"><i class="fas fa-location-dot" aria-hidden="true"></i>{{ place_location }}</div>{% endif %}
+  </div>
+</div>

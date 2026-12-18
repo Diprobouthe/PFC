@@ -1633,3 +1633,36 @@ msgid "Publishing a business requires a public address and coordinates."
 msgstr ""
 "Για τη δημοσίευση της επιχείρησης χρειάζονται δημόσια διεύθυνση και "
 "συντεταγμένες."
+
+msgid "PFC partner"
+msgstr "Συνεργάτης PFC"
+
+msgid "Ratings and reviews"
+msgstr "Αξιολογήσεις και σχόλια"
+
+msgid "Average rating"
+msgstr "Μέση αξιολόγηση"
+
+msgid "No ratings yet"
+msgstr "Δεν υπάρχουν ακόμη αξιολογήσεις"
+
+msgid "review"
+msgstr "αξιολόγηση"
+
+msgid "reviews"
+msgstr "αξιολογήσεις"
+
+msgid "Comment (optional)"
+msgstr "Σχόλιο (προαιρετικό)"
+
+msgid "Save rating"
+msgstr "Αποθήκευση αξιολόγησης"
+
+msgid "Your rating was saved."
+msgstr "Η αξιολόγησή σου αποθηκεύτηκε."
+
+msgid ""
+"You can rate this business after it confirms the use of your PFC coupon."
+msgstr ""
+"Μπορείς να αξιολογήσεις την επιχείρηση αφού επιβεβαιώσει τη χρήση του "
+"κουπονιού σου στο PFC."

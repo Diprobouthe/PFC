@@ -1,15 +1,24 @@
+import uuid
 from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from PIL import Image
 
 from django.conf import settings
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from .admin import SponsorForm
-from .models import DiscountRollout, Sponsor
+from .discount_redemption import issue_qr, preview, redeem, token_for
+from .discount_services import issue_pass
+from .models import BusinessRating, DiscountPolicy, DiscountRollout, Sponsor
 from .partner_access import configure_access
 from .test_market import MarketFixture
+from .tests import award
 
 
 class BusinessDiscoveryTests(MarketFixture, TestCase):
@@ -101,3 +110,85 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         self.offer.save(update_fields=["expires_at", "available_quantity"])
         self.assertNotContains(self.client.get(self.detail_url), self.offer.title)
         self.assertContains(self.client.get(self.detail_url), self.business.name)
+
+    def test_public_profile_shows_cover_and_description_without_offers(self):
+        with TemporaryDirectory() as media, self.settings(MEDIA_ROOT=media):
+            photo = BytesIO()
+            Image.new("RGB", (1320, 220), "blue").save(photo, format="PNG")
+            form = SponsorForm(
+                data={
+                    "name": self.business.name, "is_active": True, "discoverable": True,
+                    "public_address": self.business.public_address,
+                    "latitude": self.business.latitude, "longitude": self.business.longitude,
+                    "public_description": "Coffee and breakfast by the park.",
+                },
+                files={"public_photo": SimpleUploadedFile("cover.png", photo.getvalue())},
+                instance=self.business,
+            )
+            self.assertTrue(form.is_valid(), form.errors)
+            saved = form.save()
+            with Image.open(saved.public_photo.path) as stored:
+                self.assertEqual(stored.format, "JPEG")
+                self.assertEqual(stored.width, 1200)
+            response = self.client.get(self.detail_url)
+            self.assertContains(response, saved.public_photo.url)
+            self.assertContains(response, "Coffee and breakfast by the park.")
+            self.assertContains(response, "No ratings yet")
+
+    def test_rating_requires_confirmed_use_for_same_player_and_business(self):
+        self.setup_market()
+        configure_access(self.business, pin="74196382")
+        self.offer.sponsor = self.business
+        self.offer.euro_price = Decimal("10")
+        self.offer.bronze_price = Decimal("8")
+        self.offer.save()
+        DiscountRollout.objects.filter(pk=1).update(mode=DiscountRollout.Mode.LIVE)
+        policy = DiscountPolicy.objects.create(
+            tier=DiscountPolicy.Tier.BRONZE, cost_units=5000, duration_days=7,
+            enabled=True, created_by=self.a,
+        )
+        award(self.b)
+        privilege = issue_pass(player_id=self.b.pk, policy_id=policy.pk, pass_id=uuid.uuid4())
+        qr = issue_qr(player_id=self.b.pk, pass_id=privilege.pk)
+        rating = {"stars": "4.5", "comment": "Good coffee", "player": self.a.pk}
+        self.assertEqual(self.client.post(self.detail_url, rating).status_code, 403)
+
+        session = self.client.session
+        session["player_codename"] = self.cb
+        session.save()
+        self.assertNotContains(self.client.get(self.detail_url), "Save rating")
+        self.assertEqual(self.client.post(self.detail_url, rating).status_code, 403)
+        access = self.business.partner_access
+        _, _, _, confirmation = preview(access_id=access.pk, version=access.version, token=token_for(qr))
+        self.assertEqual(self.client.post(self.detail_url, rating).status_code, 403)
+        redeem(access_id=access.pk, version=access.version, confirmation=confirmation)
+
+        other = Sponsor.objects.create(
+            name="Other business", discoverable=True, public_address="Athens",
+            latitude=Decimal("37.98"), longitude=Decimal("23.72"),
+        )
+        other_url = reverse("community:business_detail", args=[other.pk])
+        self.assertEqual(self.client.post(other_url, rating).status_code, 403)
+        self.assertEqual(self.client.post(self.detail_url, {**rating, "stars": "4.1"}).status_code, 400)
+        self.assertFalse(BusinessRating.objects.exists())
+
+        self.assertContains(self.client.get(self.detail_url), "Save rating")
+        self.assertRedirects(self.client.post(self.detail_url, rating), self.detail_url)
+        public_review = Client().get(self.detail_url)
+        self.assertContains(public_review, "Good coffee")
+        self.assertContains(public_review, "fa-star-half-alt")
+        self.assertEqual(public_review.context["rating_count"], 1)
+        self.assertEqual(public_review.context["average_rating"], 4.5)
+        self.assertEqual(BusinessRating.objects.get().player, self.b)
+
+        # A recorded use remains reviewable if offers end or the privilege service pauses.
+        self.offer.is_active = False
+        self.offer.save(update_fields=["is_active"])
+        DiscountRollout.objects.filter(pk=1).update(mode=DiscountRollout.Mode.DISABLED)
+        self.assertRedirects(self.client.post(self.detail_url, {**rating, "stars": "5.0"}), self.detail_url)
+        self.assertEqual(BusinessRating.objects.count(), 1)
+        self.assertEqual(BusinessRating.objects.get().stars, 5)
+        session = self.client.session
+        session["player_codename"] = self.cc
+        session.save()
+        self.assertEqual(self.client.post(self.detail_url, rating).status_code, 403)

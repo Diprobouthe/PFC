@@ -109,6 +109,38 @@ def court_complex_photo_path(instance, filename):
     return f"court_images/{name}"
 
 
+def business_photo_path(instance, filename):
+    """Store a public business cover under the business media prefix."""
+    return f"business_photos/business_{_id_or_uuid(instance)}_{uuid.uuid4().hex[:12]}.jpg"
+
+
+def normalize_market_photo(image, *, filename):
+    """Turn an uploaded Market photo into a bounded JPEG without metadata."""
+    from io import BytesIO
+
+    from django.core.exceptions import ValidationError
+    from django.core.files.base import ContentFile
+    from django.utils.translation import gettext as _
+    from PIL import Image, ImageOps
+
+    if image.size > 5 * 1024 * 1024:
+        raise ValidationError(_("Photo must be at most 5 MB."))
+    try:
+        image.seek(0)
+        with Image.open(image) as original:
+            if original.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValidationError(_("Use a JPEG, PNG or WebP photo."))
+            if original.width * original.height > 20000000:
+                raise ValidationError(_("Photo is too large."))
+            photo = ImageOps.exif_transpose(original).convert("RGB")
+            photo.thumbnail((1200, 1200))
+            output = BytesIO()
+            photo.save(output, format="JPEG", quality=85, optimize=True)
+        return ContentFile(output.getvalue(), name=filename)
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise ValidationError(_("Invalid photo.")) from exc
+
+
 # ---------------------------------------------------------------------------
 # Match photo evidence  →  match_evidence/match_<id>.<ext>
 # ---------------------------------------------------------------------------

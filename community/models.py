@@ -8,6 +8,9 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from pfc_core.media_uploads import business_photo_path
+from pfc_core.place_ratings import PLACE_STAR_CHOICES
+
 
 class Sponsor(models.Model):
     """External community partner; deliberately not a sporting identity."""
@@ -15,6 +18,8 @@ class Sponsor(models.Model):
     name = models.CharField(max_length=200, unique=True)
     is_active = models.BooleanField(default=True)
     public_address = models.CharField(max_length=250, blank=True)
+    public_description = models.CharField(max_length=500, blank=True)
+    public_photo = models.ImageField(upload_to=business_photo_path, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
                                    validators=[MinValueValidator(-90), MaxValueValidator(90)])
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
@@ -38,6 +43,26 @@ class Sponsor(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class BusinessRating(models.Model):
+    """One public review per player and participating business."""
+
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.CASCADE, related_name="ratings")
+    player = models.ForeignKey("teams.Player", on_delete=models.CASCADE, related_name="business_ratings")
+    stars = models.FloatField(choices=PLACE_STAR_CHOICES)
+    comment = models.CharField(max_length=500, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["sponsor", "player"], name="community_business_one_rating"),
+            models.CheckConstraint(
+                condition=Q(stars__in=[value for value, _ in PLACE_STAR_CHOICES]),
+                name="community_business_valid_stars",
+            ),
+        ]
 
 
 class SponsorAccess(models.Model):
