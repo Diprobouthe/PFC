@@ -22,7 +22,7 @@
     box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
     overflow: hidden;
 }
-.home-card-player { border-color: #b3c6f5; background: linear-gradient(160deg, #f7f9ff 0%, #eef3ff 100%); }
+.home-card-player { display: flex; flex-direction: column; border-color: #b3c6f5; background: linear-gradient(160deg, #f7f9ff 0%, #eef3ff 100%); }
 .home-card-courts { display: flex; flex-direction: column; border-color: #a8d5b5; background: linear-gradient(160deg, #fbfffc 0%, #edfaf2 100%); }
 .home-player-primary,
 .home-court-summary {
@@ -119,8 +119,9 @@
 .home-court-summary:focus-visible { outline: 2px solid #087d32; outline-offset: -3px; }
 .home-card-courts .home-court-meta { margin-left: 0; margin-right: 0; }
 .home-court-chevron { color: #527760; font-size: .75rem; margin-left: auto; margin-top: 5px; }
-.home-court-actions { display: grid; gap: 7px; padding: 0 14px 12px; }
-.home-court-actions .home-coming-btn { width: 100%; margin: 0; border: 0; }
+.home-location-actions { display: grid; gap: 7px; padding: 0 14px 12px; }
+.home-card-player .home-location-actions { margin-top: auto; }
+.home-location-actions .home-coming-btn { width: 100%; margin: 0; border: 0; }
 #home-here-feedback, #bb-venue-confirmation { font-size: .85rem; overflow-wrap: anywhere; }
 #bb-venue-confirmation button { border: 1px solid #a8d5b5; border-radius: 8px; padding: 8px; background: #fff; color: #183d29; }
 .home-nearby-btn {
@@ -130,7 +131,9 @@
     background: #fff; color: #1a3a8f; text-decoration: none;
     font-size: .79rem; font-weight: 800; line-height: 1.2;
 }
+.home-card-player .home-nearby-btn { border-color: #b3c6f5; }
 .home-nearby-btn i { font-size: 1.18rem; flex-shrink: 0; }
+.home-nearby-btn span { min-width: 0; overflow-wrap: anywhere; }
 .home-nearby-btn:hover { background: #f5f8ff; color: #1a3a8f; }
 .home-court-head {
     display: flex;
@@ -407,14 +410,17 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
     .home-coming-btn, .sec-btn, .home-qr-shortcut { transition: none; }
     .sec-chevron { transition: none; }
 }
+@media (max-width: 480px) {
+    .home-nearby-btn { min-height: 62px; }
+}
 @media (max-width: 370px) {
     .home-top-grid { gap: 7px; }
     .home-player-primary { padding: 11px 9px; }
     .home-player-avatar { width: 66px; height: 66px; }
     .home-qr-shortcut { top: 54px; right: 6px; width: 34px; height: 34px; }
     .home-court-summary { padding: 12px 10px 7px; }
-    .home-court-actions { padding: 0 10px 10px; }
-    .home-court-actions .home-coming-btn { width: 100%; margin: 0; }
+    .home-location-actions { padding: 0 10px 10px; }
+    .home-location-actions .home-coming-btn { width: 100%; margin: 0; }
     .home-court-meta { margin-left: 10px; margin-right: 10px; }
     .home-coming-btn { width: calc(100% - 20px); margin-left: 10px; margin-right: 10px; }
 }
@@ -467,6 +473,11 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                 <div class="home-player-team">{% translate "Tap to log in" %}</div>
             </a>
             {% endif %}
+            <div class="home-location-actions">
+                <a href="{% url 'community:nearby_businesses' %}?locate=1" class="home-nearby-btn">
+                    <i class="fas fa-store" aria-hidden="true"></i><span>{% translate "Find a business near me" %}</span>
+                </a>
+            </div>
         </section>
 
         <section class="home-card home-card-courts">
@@ -482,7 +493,7 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                     <span id="homeWeather" class="home-temperature" aria-live="polite"><span class="weather-icon" aria-hidden="true">☁️</span>{% translate "Unavailable" %}</span>
                 </div>
             </a>
-            <div class="home-court-actions">
+            <div class="home-location-actions">
                 {% if request.session.player_codename %}
                 {% csrf_token %}
                 {% include "partials/manual_here_button.html" with compact=True %}
@@ -494,9 +505,6 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
                 {% endif %}
                 <a href="{% url 'nearby_courts' %}?locate=1" class="home-nearby-btn">
                     <i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{% translate "Find courts near me" %}</span>
-                </a>
-                <a href="{% url 'community:nearby_businesses' %}?locate=1" class="home-nearby-btn">
-                    <i class="fas fa-store" aria-hidden="true"></i><span>{% translate "Find a business near me" %}</span>
                 </a>
             </div>
         </section>
