@@ -62,7 +62,13 @@
         map.target = "_blank";
         map.rel = "noopener noreferrer";
         links.append(details, map);
-        body.append(heading, el("p", "small text-muted mb-2", labels.courts + ": " + v.courts), links);
+        body.append(heading);
+        if (v.address) {
+            body.append(el("p", "small text-muted mb-2", v.address));
+        } else if (v.courts !== undefined) {
+            body.append(el("p", "small text-muted mb-2", labels.courts + ": " + v.courts));
+        }
+        body.append(links);
         card.append(body);
         return card;
     }

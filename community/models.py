@@ -2,6 +2,8 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -12,11 +14,27 @@ class Sponsor(models.Model):
 
     name = models.CharField(max_length=200, unique=True)
     is_active = models.BooleanField(default=True)
+    public_address = models.CharField(max_length=250, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
+                                   validators=[MinValueValidator(-90), MaxValueValidator(90)])
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
+                                    validators=[MinValueValidator(-180), MaxValueValidator(180)])
+    discoverable = models.BooleanField(
+        default=False,
+        help_text="Publish the business name, address and location in the PFC directory.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name", "pk"]
+
+    def clean(self):
+        super().clean()
+        if self.discoverable and (
+            not (self.public_address or "").strip() or self.latitude is None or self.longitude is None
+        ):
+            raise ValidationError(_("Publishing a business requires a public address and coordinates."))
 
     def __str__(self):
         return self.name

@@ -1603,3 +1603,33 @@ msgstr "επιλεγμένοι"
 
 msgid "πετΑ — Scan discount privilege QR"
 msgstr "πετΑ — Σάρωση QR εκπτωτικού προνομίου"
+
+msgid "Find a business near me"
+msgstr "Βρες επιχείρηση κοντά μου"
+
+msgid "Discover PFC partner businesses near your current location."
+msgstr "Βρες συνεργαζόμενες επιχειρήσεις του PFC γύρω σου."
+
+msgid "Location is unavailable. Try again or browse all businesses."
+msgstr ""
+"Η θέση σου δεν είναι διαθέσιμη. Δοκίμασε ξανά ή δες όλες τις επιχειρήσεις."
+
+msgid "No partner businesses within this radius."
+msgstr "Δεν υπάρχουν συνεργαζόμενες επιχειρήσεις σε αυτή την ακτίνα."
+
+msgid "No partner businesses have been published yet."
+msgstr "Δεν έχουν δημοσιευτεί ακόμη συνεργαζόμενες επιχειρήσεις."
+
+msgid "Nearest partner business outside your radius"
+msgstr "Κοντινότερη συνεργαζόμενη επιχείρηση εκτός ακτίνας"
+
+msgid "All partner businesses"
+msgstr "Όλες οι συνεργαζόμενες επιχειρήσεις"
+
+msgid "Active offers"
+msgstr "Ενεργές προσφορές"
+
+msgid "Publishing a business requires a public address and coordinates."
+msgstr ""
+"Για τη δημοσίευση της επιχείρησης χρειάζονται δημόσια διεύθυνση και "
+"συντεταγμένες."

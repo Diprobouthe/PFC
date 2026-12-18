@@ -28,6 +28,8 @@ PWA_NAV_SECTIONS = {
     "player_profile": "teams",
     "community:wallet": "wallet",
     "community:market": "wallet",
+    "community:nearby_businesses": "wallet",
+    "community:business_detail": "wallet",
     "community:market_orders": "wallet",
     "community:discount_privileges": "wallet",
     "community:collective_list": "wallet",

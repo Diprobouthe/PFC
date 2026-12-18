@@ -1,8 +1,12 @@
 from django.urls import path
 from . import task_views, market_views, admin_grant_views, partner_views, treasury_views, prize_views, entry_views, collective_views, discount_views, inventory_views
 
+from . import business_views
+
 app_name = "community"
 urlpatterns = [
+    path("businesses/nearby/", business_views.nearby_businesses, name="nearby_businesses"),
+    path("businesses/<int:business_id>/", business_views.business_detail, name="business_detail"),
     path("partner/<uuid:link_id>/inventory/", inventory_views.desk, name="partner_inventory"),
     path("partner/<uuid:link_id>/inventory/<uuid:item_id>/photo/", inventory_views.photo, name="partner_inventory_photo"),
     path("market/manage/inventory/", inventory_views.desk, name="inventory"),
