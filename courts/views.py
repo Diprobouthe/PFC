@@ -6,6 +6,10 @@ from django.db.models import Q, Count
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+from pfc_core.nearby_views import discovery_response
 
 from .models import Court, CourtComplex
 from .utils import get_court_complex_for_court
@@ -105,19 +109,27 @@ def court_complex_list(request):
         'complexes': complexes,
     })
 
-def nearby_courts(request):
-    """Public venue catalogue; the visitor's location stays in the browser."""
-    from django.urls import reverse
+COURT_DISCOVERY_RADII = (5, 10, 25, 50, 100)
 
-    venues = CourtComplex.objects.filter(
-        discoverable=True, latitude__range=(-90, 90), longitude__range=(-180, 180),
-    ).annotate(court_count=Count("courts", distinct=True)).order_by("name", "pk")
-    data = [{
-        "id": venue.pk, "name": venue.name,
-        "latitude": float(venue.latitude), "longitude": float(venue.longitude),
-        "courts": venue.court_count,
-        "detail_url": reverse("court_complex_detail", args=[venue.pk]),
-    } for venue in venues]
+
+@never_cache
+@require_POST
+def nearby_courts_search(request):
+    def decorate(rows):
+        counts = dict(CourtComplex.objects.filter(
+            pk__in=[row["id"] for row in rows],
+        ).order_by().annotate(court_count=Count("courts", distinct=True))
+            .values_list("pk", "court_count"))
+        for row in rows:
+            row["courts"] = counts.get(row["id"], 0)
+            row["detail_url"] = reverse("court_complex_detail", args=[row["id"]])
+
+    return discovery_response(request, CourtComplex.objects.filter(discoverable=True),
+                              COURT_DISCOVERY_RADII, decorate)
+
+
+def nearby_courts(request):
+    """Render a lightweight discovery shell; results are requested by area."""
     return render(request, "courts/nearby_courts.html", {
         "nearby_title": _("Find courts near me"),
         "nearby_intro": _("Discover registered pétanque venues near your current location."),
@@ -127,9 +139,9 @@ def nearby_courts(request):
         "nearby_none": _("No public courts are registered yet."),
         "nearby_nearest": _("Nearest registered venue outside your radius"),
         "nearby_count_label": _("Playing areas"),
-        "nearby_radii": (5, 10, 25, 50, 100),
+        "nearby_radii": COURT_DISCOVERY_RADII,
         "nearby_default_radius": 25,
-        "nearby_venues": data,
+        "nearby_search_url": reverse("nearby_courts_search"),
         "auto_locate": request.GET.get("locate") == "1",
     })
 

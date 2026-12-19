@@ -48,3 +48,15 @@ msgstr "Κοντά μου"
 
 msgid "All Court Complexes"
 msgstr "Όλες οι εγκαταστάσεις γηπέδων"
+
+msgid "Searching nearby places…"
+msgstr "Αναζήτηση κοντινών σημείων…"
+
+msgid "Search could not be completed. Try again."
+msgstr "Η αναζήτηση δεν ολοκληρώθηκε. Δοκίμασε ξανά."
+
+msgid "Results are limited to 200 nearby candidates. Reduce the radius to narrow the search."
+msgstr "Εμφανίζονται έως 200 κοντινά σημεία. Μείωσε την ακτίνα για πιο περιορισμένη αναζήτηση."
+
+msgid "Only an approximate search area is sent to PFC. Your exact location stays on this device."
+msgstr "Στο PFC αποστέλλεται μόνο μια κατά προσέγγιση περιοχή αναζήτησης. Η ακριβής θέση σου παραμένει στη συσκευή σου."

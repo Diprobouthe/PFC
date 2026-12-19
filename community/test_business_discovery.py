@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -52,7 +53,13 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
 
         response = self.client.get(self.nearby_url + "?locate=1")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["nearby_venues"], [{
+        self.assertNotContains(response, self.business.name)
+        self.assertNotContains(response, 'id="nearby-venue-data"')
+        data = self.client.post(reverse("community:nearby_businesses_search"),
+            json.dumps({"latitude": 37.98, "longitude": 23.72, "radius": 5}),
+            content_type="application/json")
+        self.assertEqual(data.status_code, 200)
+        self.assertEqual(data.json()["venues"], [{
             "id": self.business.pk, "name": self.business.name,
             "address": self.business.public_address,
             "latitude": 37.98, "longitude": 23.72, "detail_url": self.detail_url,
@@ -64,7 +71,9 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         self.assertNotContains(response, 'for="r5">5 km</label>')
         html = response.content.decode()
         self.assertLess(html.index('id="nearby-results"'), html.index("Distances are straight-line estimates."))
-        self.assertContains(response, self.detail_url)
+        self.assertContains(response, reverse("community:business_directory"))
+        self.assertContains(self.client.get(reverse("community:business_directory")), self.detail_url)
+        self.assertFalse(data.json()["truncated"])
         self.assertContains(self.client.get(self.detail_url), "google.com/maps/dir/")
         self.assertContains(self.client.get(reverse("home")), self.nearby_url + "?locate=1")
 

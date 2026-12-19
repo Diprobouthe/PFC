@@ -35,6 +35,10 @@ class Sponsor(models.Model):
 
     class Meta:
         ordering = ["name", "pk"]
+        indexes = [
+            models.Index(fields=["latitude", "longitude"], name="community_sponsor_geo_idx"),
+            models.Index(fields=["longitude"], name="community_sponsor_lon_idx"),
+        ]
 
     def clean(self):
         super().clean()

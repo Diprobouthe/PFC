@@ -86,6 +86,20 @@ class FriendlyVenuePolicyTests(TestCase):
         )
         self.assertNotIn(self.pedion_areos.pk, {complex.pk for complex in allowed})
 
+    def test_allowed_venues_query_count_does_not_grow_with_remote_catalogue(self):
+        self._manual_gps_presence_at_ioannina()
+        request = self._creator_request()
+        with self.assertNumQueries(2):
+            self.assertEqual([c.pk for c in get_allowed_friendly_complexes(request)],
+                             [self.ioannina.pk, self.virtual.pk])
+        CourtComplex.objects.bulk_create([
+            CourtComplex(name=f"Remote court {i}", latitude=45, longitude=10)
+            for i in range(500)
+        ])
+        with self.assertNumQueries(2):
+            self.assertEqual([c.pk for c in get_allowed_friendly_complexes(request)],
+                             [self.ioannina.pk, self.virtual.pk])
+
     def test_active_friendly_presence_authorizes_physical_venue(self):
         self._manual_gps_presence_at_ioannina(BillboardEntry.PRESENCE_SOURCE_FRIENDLY)
         allowed = get_allowed_friendly_complexes(self._creator_request())

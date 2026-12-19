@@ -4,6 +4,9 @@ from urllib.parse import urlencode
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.views.decorators.http import require_POST
+from pfc_core.nearby_views import discovery_response
 from django.db.models import Avg, Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -32,18 +35,31 @@ def _published_businesses():
     ).exclude(public_address="").order_by("name", "pk")
 
 
+BUSINESS_DISCOVERY_RADII = (1, 3, 5, 10, 25)
+
+
+@never_cache
+@require_POST
+def nearby_businesses_search(request):
+    def decorate(rows):
+        for row in rows:
+            row["address"] = row.pop("public_address")
+            row["detail_url"] = reverse("community:business_detail", args=[row["id"]])
+
+    return discovery_response(request, _published_businesses(), BUSINESS_DISCOVERY_RADII,
+                              decorate, fields=("public_address",))
+
+
+@require_GET
+def business_directory(request):
+    page = Paginator(_published_businesses(), 50).get_page(request.GET.get("page"))
+    return render(request, "community/business_directory.html", {"page_obj": page})
+
+
 @require_GET
 def nearby_businesses(request):
-    businesses = [{
-        "id": business.pk,
-        "name": business.name,
-        "address": business.public_address,
-        "latitude": float(business.latitude),
-        "longitude": float(business.longitude),
-        "detail_url": reverse("community:business_detail", args=[business.pk]),
-    } for business in _published_businesses()]
     return render(request, "community/nearby_businesses.html", {
-        "nearby_venues": businesses,
+        "nearby_search_url": reverse("community:nearby_businesses_search"),
         "auto_locate": request.GET.get("locate") == "1",
         "nearby_title": _("Find a business near me"),
         "nearby_intro": _("Discover PFC partner businesses near your current location."),
@@ -52,7 +68,7 @@ def nearby_businesses(request):
         "nearby_empty": _("No partner businesses within this radius."),
         "nearby_none": _("No partner businesses have been published yet."),
         "nearby_nearest": _("Nearest partner business outside your radius"),
-        "nearby_radii": (1, 3, 5, 10, 25),
+        "nearby_radii": BUSINESS_DISCOVERY_RADII,
         "nearby_default_radius": 5,
     })
 

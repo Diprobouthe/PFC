@@ -1,10 +1,11 @@
 """Shared, server-authoritative helpers for Court Complex GPS proximity checks."""
 
 from dataclasses import dataclass
-from math import asin, cos, isfinite, radians, sin, sqrt
+from math import isfinite
 from typing import Iterable, Optional
 
 from django.conf import settings
+from pfc_core.geography import distance_metres, geographic_candidates, valid_coordinates
 
 
 VERIFICATION_NORMAL_RADIUS = "normal_radius"
@@ -12,18 +13,6 @@ VERIFICATION_ACCURACY_ASSISTED = "accuracy_assisted"
 VERIFICATION_USER_CONFIRMED_AMBIGUOUS = "user_confirmed_ambiguous"
 VERIFICATION_OUT_OF_RANGE = "out_of_range"
 VERIFICATION_AMBIGUOUS = "ambiguous_venue"
-
-
-def distance_metres(latitude_a, longitude_a, latitude_b, longitude_b):
-    """Return the great-circle distance between two coordinates in metres."""
-    earth_radius_metres = 6_371_000
-    lat_delta = radians(latitude_b - latitude_a)
-    lon_delta = radians(longitude_b - longitude_a)
-    haversine = (
-        sin(lat_delta / 2) ** 2
-        + cos(radians(latitude_a)) * cos(radians(latitude_b)) * sin(lon_delta / 2) ** 2
-    )
-    return 2 * earth_radius_metres * asin(sqrt(haversine))
 
 
 def valid_accuracy_metres(value) -> Optional[float]:
@@ -68,16 +57,16 @@ class ProximityAssessment:
         }
 
 
-def _physical_complexes(candidates: Optional[Iterable] = None):
+def _physical_complexes(latitude, longitude, radius, candidates: Optional[Iterable] = None):
     """Return only physical complexes from the provided candidates or database."""
     if candidates is None:
         from courts.models import CourtComplex
 
-        candidates = CourtComplex.objects.filter(
-            latitude__isnull=False,
-            longitude__isnull=False,
+        candidates = geographic_candidates(
+            CourtComplex.objects.all(), latitude, longitude, radius,
         ).order_by("id")
-    return tuple(complex_ for complex_ in candidates if complex_.has_coordinates())
+    return tuple(complex_ for complex_ in candidates if complex_.has_coordinates()
+                 and valid_coordinates(float(complex_.latitude), float(complex_.longitude)))
 
 
 def assess_court_proximity(
@@ -146,7 +135,7 @@ def assess_court_proximity(
     # uncertainty can include the selected Court Complex.  Find every physical
     # venue whose own configured radius has the same overlap.  Virtual venues
     # never enter this calculation.
-    physical_complexes = _physical_complexes(candidate_complexes)
+    physical_complexes = _physical_complexes(latitude, longitude, effective_radius, candidate_complexes)
     overlapping = tuple(
         complex_
         for complex_ in physical_complexes
@@ -201,7 +190,7 @@ def resolve_presence_venue(
     accuracy = valid_accuracy_metres(reported_accuracy)
     effective_radius = radius + (accuracy or 0.0)
     matches = []
-    for complex_ in _physical_complexes(candidate_complexes):
+    for complex_ in _physical_complexes(latitude, longitude, effective_radius, candidate_complexes):
         distance = distance_metres(
             latitude, longitude, float(complex_.latitude), float(complex_.longitude)
         )

@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'courts/**'
+      - 'pfc_core/geography.py'
+      - 'pfc_core/nearby_views.py'
+      - 'community/**'
+      - 'templates/nearby_places.html'
       - 'templates/home.html'
       - 'static/js/nearby_courts.js'
       - '.github/workflows/nearby-courts.yml'
@@ -43,6 +47,6 @@ jobs:
           node-version: '22'
       - run: pip install -r requirements.txt
       - run: python manage.py check
-      - run: python manage.py makemigrations courts --check --dry-run
-      - run: python manage.py test courts.tests.test_nearby_courts courts.tests.test_accuracy_aware_proximity --verbosity 2
+      - run: python manage.py makemigrations courts community --check --dry-run
+      - run: python manage.py test courts.tests.test_nearby_courts courts.tests.test_accuracy_aware_proximity courts.tests.test_geographic_scale community.test_business_discovery --verbosity 2
       - run: node courts/tests/test_nearby_courts.js

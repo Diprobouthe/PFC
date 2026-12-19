@@ -1,4 +1,4 @@
-/* Discovery only: visitor coordinates never leave this browser. */
+/* Discovery: only a rounded search centre is sent; exact ranking stays here. */
 (function () {
     "use strict";
     const rad = n => n * Math.PI / 180;
@@ -22,17 +22,21 @@
         const inside = sorted.filter(v => v.distance <= radius);
         return {inside, nearestOutside: !inside.length && sorted.length ? sorted[0] : null};
     }
+    function searchCentre(latitude, longitude, radius) {
+        if (!valid(latitude, longitude) || !Number.isFinite(radius) || radius <= 0) return null;
+        return {latitude: Number(latitude.toFixed(2)), longitude: Number(longitude.toFixed(2)), radius};
+    }
     function directions(v) {
         return "https://www.google.com/maps/dir/?api=1&destination=" +
             encodeURIComponent(v.latitude + "," + v.longitude);
     }
     if (typeof module !== "undefined" && module.exports) {
-        module.exports = {distanceKm, rank, directions};
+        module.exports = {distanceKm, rank, directions, searchCentre};
     }
     if (typeof document === "undefined") return;
     const root = document.getElementById("nearby-courts");
     if (!root) return;
-    const venues = JSON.parse(document.getElementById("nearby-venue-data").textContent);
+    const csrf = root.querySelector("[name=csrfmiddlewaretoken]").value;
     const button = document.getElementById("nearby-locate");
     const status = document.getElementById("nearby-status");
     const results = document.getElementById("nearby-results");
@@ -40,6 +44,13 @@
     const locale = document.documentElement.lang || "en";
     const number = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
     let position = null;
+    let generation = 0;
+    let controller = null;
+    function invalidateSearch() {
+        generation++;
+        if (controller) controller.abort();
+        controller = null;
+    }
     function el(tag, cls, value) {
         const node = document.createElement(tag);
         if (cls) node.className = cls;
@@ -72,22 +83,44 @@
         card.append(body);
         return card;
     }
-    function render() {
+    async function render() {
         if (!position) return;
+        invalidateSearch();
+        const current = generation;
         const radius = Number(root.querySelector("input[name=nearby-radius]:checked").value);
-        const {inside, nearestOutside} = rank(venues, position.latitude, position.longitude, radius);
+        const centre = searchCentre(position.latitude, position.longitude, radius);
+        if (!centre) return;
+        controller = new AbortController();
         results.replaceChildren();
-        status.textContent = inside.length ? "" : (venues.length ? labels.empty : labels.noVenues);
-        inside.forEach(v => results.append(venueCard(v)));
-        if (nearestOutside) {
-            results.append(el("p", "small fw-semibold mt-3", labels.nearest), venueCard(nearestOutside));
+        status.textContent = labels.searching;
+        try {
+            const response = await fetch(labels.searchUrl, {
+                method: "POST", credentials: "same-origin", cache: "no-store",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+                body: JSON.stringify(centre), signal: controller.signal,
+            });
+            if (!response.ok) throw new Error("Discovery unavailable");
+            const data = await response.json();
+            if (current !== generation || !position) return;
+            if (!data.ok || !Array.isArray(data.venues)) throw new Error("Discovery unavailable");
+            const {inside, nearestOutside} = rank(data.venues, position.latitude, position.longitude, radius);
+            status.textContent = inside.length ? "" : (data.venues.length ? labels.empty : labels.noVenues);
+            if (data.truncated) status.textContent += (status.textContent ? " " : "") + labels.truncated;
+            inside.forEach(v => results.append(venueCard(v)));
+            if (nearestOutside) {
+                results.append(el("p", "small fw-semibold mt-3", labels.nearest), venueCard(nearestOutside));
+            }
+        } catch (_) {
+            if (current === generation) status.textContent = labels.searchError;
+        } finally {
+            if (current === generation) controller = null;
         }
     }
     function locate() {
         if (button.disabled) return;
+        invalidateSearch();
         position = null;
         results.replaceChildren();
-        if (!venues.length) {status.textContent = labels.noVenues; return;}
         if (!navigator.geolocation) {status.textContent = labels.unavailable; return;}
         button.disabled = true;
         status.textContent = labels.locating;

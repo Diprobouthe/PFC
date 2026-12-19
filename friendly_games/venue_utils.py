@@ -7,7 +7,9 @@ The non-geolocated complex remains the virtual venue.
 
 from django.utils.translation import gettext_lazy as _
 
-from billboard.presence_query import current_court_presence
+from django.db.models import Q
+from billboard.models import BillboardEntry
+from billboard.presence_query import current_presence
 from courts.models import CourtComplex
 from pfc_core.session_utils import CodenameSessionManager
 
@@ -26,18 +28,14 @@ def _current_creator_presence_complex(request, creator_codename=None):
     if not codename:
         return None
 
-    physical_complexes = [
-        complex_obj for complex_obj in CourtComplex.objects.order_by('name')
-        if complex_obj.has_coordinates()
-    ]
-    latest = None
-    for complex_obj in physical_complexes:
-        entry = current_court_presence(complex_obj).filter(
-            codename__iexact=codename,
-        ).first()
-        if entry and (latest is None or entry.created_at > latest.created_at):
-            latest = entry
-    return latest.court_complex if latest else None
+    entry = current_presence(BillboardEntry.objects.filter(
+        codename__iexact=codename,
+        court_complex__latitude__isnull=False,
+        court_complex__longitude__isnull=False,
+    )).select_related("court_complex").order_by(
+        "-created_at", "court_complex__name", "court_complex_id", "-pk",
+    ).first()
+    return entry.court_complex if entry else None
 
 
 def get_allowed_friendly_complexes(request, creator_codename=None):
@@ -48,11 +46,9 @@ def get_allowed_friendly_complexes(request, creator_codename=None):
     Friendly venue.  A creator with current Billboard presence may use that exact physical
     complex plus the virtual complex; others may use only the virtual complex.
     """
-    virtual_complexes = [
-        court_complex
-        for court_complex in CourtComplex.objects.order_by('name')
-        if not court_complex.has_coordinates()
-    ]
+    virtual_complexes = list(CourtComplex.objects.filter(
+        Q(latitude__isnull=True) | Q(longitude__isnull=True),
+    ).order_by("name", "pk")[:2])
     if len(virtual_complexes) != 1:
         raise FriendlyVenueError(
             _('Friendly venue configuration requires exactly one non-geolocated Court Complex.')

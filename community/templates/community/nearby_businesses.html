@@ -1,19 +1,5 @@
 {% extends "nearby_places.html" %}
 {% load i18n %}
 {% block nearby_directory %}
-    {% if nearby_venues %}
-    <details class="mt-4">
-        <summary class="fw-semibold">{% translate "All partner businesses" %}</summary>
-        <div class="list-group mt-2">
-            {% for business in nearby_venues %}
-            <a class="list-group-item list-group-item-action" href="{{ business.detail_url }}">
-                <span class="d-block fw-semibold">{{ business.name }}</span>
-                <span class="small text-muted">{{ business.address }}</span>
-            </a>
-            {% endfor %}
-        </div>
-    </details>
-    {% else %}
-    <p class="text-muted mt-3">{{ nearby_none }}</p>
-    {% endif %}
+    <a class="btn btn-outline-secondary w-100 mt-3" href="{% url 'community:business_directory' %}">{% translate "All partner businesses" %}</a>
 {% endblock %}
