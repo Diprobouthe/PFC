@@ -10,6 +10,11 @@ on:
       - 'templates/partials/player_action_scan.html'
       - 'templates/partials/qr_scanner_modal.html'
       - 'pfc_core/pwa_navigation.py'
+      - 'pfc_core/settings.py'
+      - 'pfc_core/pwa_views.py'
+      - 'templates/pwa/service-worker.js'
+      - 'pfc_core/tests/test_static_release.py'
+      - 'pfc_core/tests/test_service_worker_cache.js'
       - 'pfc_core/context_processors.py'
       - 'pfc_core/session_utils.py'
       - 'pfc_core/views.py'
@@ -57,6 +62,15 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py check
       - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_lightweight_messages --verbosity 2
+      - name: Collect production-versioned assets
+        env:
+          PFC_HASH_STATIC: '1'
+        run: python manage.py collectstatic --noinput
+      - name: Verify production static and media storage
+        env:
+          PFC_HASH_STATIC: '1'
+        run: python manage.py test pfc_core.tests.test_static_release --verbosity 2
+      - run: node pfc_core/tests/test_service_worker_cache.js
       - run: node pfc_core/tests/test_pwa_navigation.js
       - run: node pfc_core/tests/test_notification_transport.js
       - run: node pfc_core/tests/test_recent_contacts.js
