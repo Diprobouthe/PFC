@@ -96,10 +96,9 @@ class InviteConsumer(AsyncWebsocketConsumer):
             # Session player does not match the requested channel — reject.
             logger.warning(
                 "InviteConsumer: rejected connection for player_id=%s "
-                "(session resolves to player_id=%s, codename=%s)",
+                "(session resolves to player_id=%s)",
                 url_player_id,
                 session_player_id,
-                codename,
             )
             await self.close(code=4003)
             return

@@ -305,7 +305,8 @@ def _send_otp_email(email, code):
             fail_silently=False,
         )
     except Exception as e:
-        logger.error(f"Failed to send OTP email to {email}: {e}")
+        # Mail transport errors can include the recipient or message contents.
+        logger.error("OTP email delivery failed (%s)", type(e).__name__)
 
 
 def link_player(request):
