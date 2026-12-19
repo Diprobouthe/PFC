@@ -5,15 +5,19 @@
  * workflows are deliberately network-only. Only the app shell and immutable
  * static assets are cached for reliable installed-app startup.
  */
-const CACHE_NAME = 'pfc-app-shell-v1';
+const CACHE_NAME = 'pfc-app-shell-v2-{{ static_version|escapejs }}';
+const OFFLINE_ICON = '/static/pwa/pfc-icon-192.png';
+const OFFLINE_PAGE = '{% static "pwa/offline.html" %}';
+const isVersionedStatic = (path) => /\.[0-9a-f]{12}\./i.test(path);
 const APP_SHELL = [
-  '/manifest.webmanifest',
+  // The offline document contains a literal icon URL; keep only this fallback.
+  OFFLINE_ICON,
   '{% static "pwa/pfc-icon-192.png" %}',
   '{% static "pwa/pfc-icon-512.png" %}',
   '{% static "pfcLOGO.svg" %}',
   '{% static "PFCtextwhite.svg" %}',
   '{% static "css/styles.css" %}',
-  '{% static "pwa/offline.html" %}',
+  OFFLINE_PAGE,
 ];
 
 self.addEventListener('install', (event) => {
@@ -61,7 +65,7 @@ self.addEventListener('fetch', (event) => {
   // connection-required page instead of any cached tournament or score state.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('{% static "pwa/offline.html" %}'))
+      fetch(request).catch(() => caches.match(OFFLINE_PAGE))
     );
     return;
   }
@@ -70,14 +74,23 @@ self.addEventListener('fetch', (event) => {
   // with content hashes in production, so a refreshed deployment obtains a new
   // URL instead of stale app code.
   if (url.pathname.startsWith('/static/')) {
+    if (!isVersionedStatic(url.pathname)) {
+      // Bypass stale browser and worker caches for legacy mutable paths.
+      // Only the offline page's icon may fall back to its precached copy.
+      const fresh = fetch(request, {cache: 'no-cache'});
+      event.respondWith(url.pathname === OFFLINE_ICON
+        ? fresh.catch(() => caches.match(OFFLINE_ICON))
+        : fresh);
+      return;
+    }
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
           if (!response || !response.ok || response.type !== 'basic') return response;
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
+          return caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+            .catch(() => {}).then(() => response);
         });
       })
     );

@@ -300,8 +300,26 @@ STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
 
-# Enable WhiteNoise's GZip compression and forever caching
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+# Django 5.2 uses STORAGES (the old STATICFILES_STORAGE setting is removed).
+# Render always runs collectstatic before starting the service. Keep ordinary
+# local development/test runs independent of collected assets; CI explicitly
+# exercises the same manifest backend as production.
+PFC_HASH_STATIC = (
+    bool(RENDER_EXTERNAL_HOSTNAME)
+    or os.environ.get("PFC_HASH_STATIC", "").lower() in {"1", "true", "yes", "on"}
+)
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": (
+            "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            if PFC_HASH_STATIC else "django.contrib.staticfiles.storage.StaticFilesStorage"
+        )
+    },
+}
+# Only fingerprinted assets get WhiteNoise's long-lived immutable cache.
+# Legacy literal /static/ URLs must revalidate instead of retaining old code.
+WHITENOISE_MAX_AGE = 0
 
 MEDIA_URL = "/media/"
 # On Render, the persistent disk is mounted at /var/media (set via MEDIA_ROOT env var).

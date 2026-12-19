@@ -5,6 +5,7 @@ manifest describes installation metadata, while the root-scoped service worker
 only caches immutable static assets and never caches dynamic sporting data.
 """
 
+from django.contrib.staticfiles.storage import staticfiles_storage
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
@@ -59,6 +60,7 @@ def service_worker(request):
     response = render(
         request,
         "pwa/service-worker.js",
+        {"static_version": getattr(staticfiles_storage, "manifest_hash", "") or "unversioned"},
         content_type="application/javascript; charset=utf-8",
     )
     response["Service-Worker-Allowed"] = "/"
