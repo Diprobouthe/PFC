@@ -11,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from .admin import SponsorForm
 from .discount_redemption import issue_qr, preview, redeem, token_for
@@ -69,6 +70,36 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         incomplete = SponsorForm(data={"name": "No location", "is_active": True, "discoverable": True})
         self.assertFalse(incomplete.is_valid())
         self.assertIn("requires a public address and coordinates", incomplete.non_field_errors()[0])
+
+    def test_optional_public_url_can_be_set_changed_and_removed(self):
+        data = {
+            "name": self.business.name, "is_active": True, "discoverable": True,
+            "public_address": self.business.public_address,
+            "latitude": self.business.latitude, "longitude": self.business.longitude,
+        }
+        self.assertNotContains(self.client.get(self.detail_url), 'id="business-website"')
+        for url in ("https://www.instagram.com/example/", "https://example.com/menu?a=1&b=2", ""):
+            with self.subTest(url=url):
+                form = SponsorForm(data={**data, "public_url": url}, instance=self.business)
+                self.assertTrue(form.is_valid(), form.errors)
+                self.business = form.save()
+                self.business.refresh_from_db()
+                self.assertEqual(self.business.public_url, url)
+                response = self.client.get(self.detail_url)
+                self.assertContains(response, "google.com/maps/dir/")
+                if url:
+                    self.assertContains(response, f'href="{escape(url)}" target="_blank" rel="noopener noreferrer"')
+                    self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"
+                    self.assertContains(self.client.get(self.detail_url), "Επίσκεψη στην ιστοσελίδα")
+                else:
+                    self.assertNotContains(response, 'id="business-website"')
+
+    def test_public_url_rejects_non_http_schemes(self):
+        for url in ("javascript:alert(1)", "ftp://example.com/file", "data:text/html,test"):
+            with self.subTest(url=url):
+                form = SponsorForm(data={"name": "Partner", "public_url": url})
+                self.assertFalse(form.is_valid())
+                self.assertIn("public_url", form.errors)
 
     def test_greek_directory(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"
