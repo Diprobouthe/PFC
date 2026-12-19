@@ -64,6 +64,8 @@ jobs:
           python manage.py test \
             friendly_games.tests.test_venue_policy \
             friendly_games.tests.test_expiration_and_cancel \
+            friendly_games.tests.test_reusable_join_codes \
+            friendly_games.tests.test_legacy_join_preserves_affiliation \
             pfc_core.test_smart_identity_presence \
             pfc_core.test_smart_router_no_global_expiration \
             pfc_core.tests.test_home_weather billboard.tests \

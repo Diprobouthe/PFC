@@ -439,7 +439,7 @@
                 <p style="font-size:0.78rem;color:#6c757d;text-align:center;margin-top:4px;">{% translate "Joined the wrong side? Leave and re-join on the correct team." %}</p>
             {% else %}
                 {# Not in the game yet — show Join button #}
-                <a href="{% url 'friendly_games:join_game' %}?match_number={{ game.match_number }}" class="fg-btn-primary fg-btn-start" style="background:#0d6efd;box-shadow:0 4px 16px rgba(13,110,253,0.35);">
+                <a href="{{ join_url }}" class="fg-btn-primary fg-btn-start" style="background:#0d6efd;box-shadow:0 4px 16px rgba(13,110,253,0.35);">
                     <i class="fas fa-user-plus"></i> {% translate "Join Game" %}
                 </a>
             {% endif %}
@@ -526,7 +526,7 @@
         <a href="{% url 'friendly_games:create_game' %}" class="fg-btn-ghost">
             <i class="fas fa-plus"></i> New Game
         </a>
-        {% if game.match_number and game.status != 'COMPLETED' %}
+        {% if game.has_open_join_code %}
         <button class="fg-share-btn" onclick="openShare()">
             <i class="fas fa-share-alt"></i> Share
         </button>
@@ -536,7 +536,7 @@
 </div>
 
 <!-- SHARE OVERLAY + DRAWER -->
-{% if game.match_number and game.status != 'COMPLETED' %}
+{% if game.has_open_join_code %}
 <div class="fg-share-overlay" id="shareOverlay" onclick="closeShare()"></div>
 <div class="fg-share-drawer" id="shareDrawer">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
@@ -546,15 +546,15 @@
     <div class="fg-share-code">#{{ game.match_number }}</div>
     <div class="fg-share-hint">Share this code — players enter it at the join page</div>
     <div class="fg-share-apps">
-        <a href="https://wa.me/?text={{ 'Join my Pétanque game! Code: '|urlencode }}{{ game.match_number }}%0A{{ request.scheme }}://{{ request.get_host }}{% url 'friendly_games:join_game' %}"
+        <a href="https://wa.me/?text={{ 'Join my Pétanque game! Code: '|urlencode }}{{ game.match_number }}%0A{{ join_absolute_url|urlencode:'' }}"
            target="_blank" class="fg-share-app-btn fg-share-wa">
             <i class="fab fa-whatsapp"></i> WhatsApp
         </a>
-        <a href="https://www.facebook.com/sharer/sharer.php?u={{ request.scheme }}://{{ request.get_host }}{% url 'friendly_games:join_game' %}"
+        <a href="https://www.facebook.com/sharer/sharer.php?u={{ join_absolute_url|urlencode:'' }}"
            target="_blank" class="fg-share-app-btn fg-share-fb">
             <i class="fab fa-facebook"></i> Facebook
         </a>
-        <a href="viber://forward?text={{ 'Join my Pétanque game! Code: '|urlencode }}{{ game.match_number }}%0A{{ request.scheme }}://{{ request.get_host }}{% url 'friendly_games:join_game' %}"
+        <a href="viber://forward?text={{ 'Join my Pétanque game! Code: '|urlencode }}{{ game.match_number }}%0A{{ join_absolute_url|urlencode:'' }}"
            target="_blank" class="fg-share-app-btn fg-share-vb">
             <i class="fab fa-viber"></i> Viber
         </a>
@@ -576,7 +576,7 @@ function closeShare() {
 }
 function copyCode() {
     const code = '{{ game.match_number }}';
-    const url = '{{ request.scheme }}://{{ request.get_host }}{% url "friendly_games:join_game" %}';
+    const url = '{{ join_absolute_url|escapejs }}';
     const text = `Join my Pétanque game! Code: ${code}\n${url}`;
     navigator.clipboard.writeText(text).catch(() => {
         const ta = document.createElement('textarea');

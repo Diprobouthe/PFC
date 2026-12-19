@@ -47,6 +47,7 @@ from django.utils.translation import gettext as _
 from friendly_games.models import (
     PlayerCodename, FriendlyGame, FriendlyGamePlayer, FriendlyGameResult
 )
+from friendly_games.join_codes import join_game_url
 from friendly_games.court_utils import SESSION_PREF_COMPLEX_KEY
 from billboard.presence_query import current_player_court_presence
 from teams.models import Player
@@ -330,10 +331,9 @@ def _resolve_nearby_friendly_games(request, player):
         return (-player_count, -g.created_at.timestamp())
 
     best_game = sorted(fresh_games, key=_game_sort_key)[0]
-    join_url = reverse('friendly_games:join_game')
     return {
         'priority': PRIORITY_FRIENDLY_NEARBY_JOIN,
-        'url': f'{join_url}?match_number={best_game.match_number}',
+        'url': join_game_url(best_game),
         'label': _("Join Friendly Game #%(match_number)s") % {'match_number': best_game.match_number},
         'match_type': 'friendly_nearby',
     }
