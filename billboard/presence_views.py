@@ -278,23 +278,16 @@ def api_im_here(request):
     except ValueError:
         sched_date = court_local_now.date()
 
-    # ── DEBUG: log server UTC vs court-local time ────────────────────────────────
+    # Retain time-zone diagnostics without player credentials or duplicate stdout.
     server_now = timezone.now()
     logger.info(
-        "[PRESENCE][AT_COURTS] codename=%s court=%s(%s) "
+        "[PRESENCE][AT_COURTS] court_id=%s timezone=%s "
         "server_utc=%s court_local=%s sched_date=%s",
-        codename, court.name, court.timezone_name,
+        court.pk, court.timezone_name,
         server_now.strftime("%Y-%m-%d %H:%M:%S UTC"),
         court_local_now.strftime("%Y-%m-%d %H:%M:%S %Z"),
         sched_date,
     )
-    print(
-        f"[PRESENCE][AT_COURTS] codename={codename} court={court.name}({court.timezone_name}) "
-        f"server_utc={server_now.strftime('%Y-%m-%d %H:%M:%S UTC')} "
-        f"court_local={court_local_now.strftime('%Y-%m-%d %H:%M:%S %Z')} "
-        f"sched_date={sched_date}"
-    )
-    # ───────────────────────────────────────────────────────────────────
 
     message = str(data.get("message", ""))[:200]
     # Anonymous presence: player is counted as verified but name is hidden publicly.
@@ -429,23 +422,16 @@ def api_going(request):
     except ValueError:
         sched_date = court_local_now.date()
 
-    # ── DEBUG: log server UTC vs court-local time ────────────────────────────────
+    # Retain time-zone diagnostics without player credentials or duplicate stdout.
     server_now = timezone.now()
     logger.info(
-        "[PRESENCE][GOING] codename=%s court=%s(%s) "
+        "[PRESENCE][GOING] court_id=%s timezone=%s "
         "server_utc=%s court_local=%s sched_date=%s",
-        codename, court.name, court.timezone_name,
+        court.pk, court.timezone_name,
         server_now.strftime("%Y-%m-%d %H:%M:%S UTC"),
         court_local_now.strftime("%Y-%m-%d %H:%M:%S %Z"),
         sched_date,
     )
-    print(
-        f"[PRESENCE][GOING] codename={codename} court={court.name}({court.timezone_name}) "
-        f"server_utc={server_now.strftime('%Y-%m-%d %H:%M:%S UTC')} "
-        f"court_local={court_local_now.strftime('%Y-%m-%d %H:%M:%S %Z')} "
-        f"sched_date={sched_date}"
-    )
-    # ───────────────────────────────────────────────────────────────────
 
     # Resolve the exact arrival moment in the selected Court Complex timezone.
     # The quick +30 choice is calculated server-side from the actual court-local

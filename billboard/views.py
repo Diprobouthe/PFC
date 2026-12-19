@@ -9,12 +9,15 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from datetime import timedelta
 import json
+import logging
 
 from .models import BillboardEntry, BillboardResponse, BillboardSettings
 from .forms import BillboardEntryForm, BillboardResponseForm, QuickResponseForm
 from teams.models import Team
 from courts.models import CourtComplex
 from courts.timezone_utils import get_court_local_now
+
+logger = logging.getLogger(__name__)
 
 
 def team_search_api(request):
@@ -34,17 +37,9 @@ def team_search_api(request):
         is_tournament_temp=False,
         parent_team__isnull=True,
         profile__profile_type='full',
-    ).order_by('name')[:10]  # Limit to 10 results
+    ).order_by('name').values('id', 'name')[:10]  # Only public search fields
     
-    team_data = []
-    for team in teams:
-        team_data.append({
-            'id': team.id,
-            'name': team.name,
-            'pin': team.pin  # Include PIN for verification later
-        })
-    
-    return JsonResponse({'teams': team_data})
+    return JsonResponse({'teams': list(teams)})
 
 
 @csrf_exempt
@@ -59,10 +54,6 @@ def respond_to_match(request, entry_id):
         team_pin = data.get('team_pin', '').strip()
         opponent_team = data.get('opponent_team', '').strip()
         
-        print(f"DEBUG: Entry ID: {entry_id}")
-        print(f"DEBUG: Team PIN received: '{team_pin}'")
-        print(f"DEBUG: Opponent team: '{opponent_team}'")
-        
         if not team_pin or not opponent_team:
             return JsonResponse({
                 'success': False,
@@ -72,12 +63,7 @@ def respond_to_match(request, entry_id):
         # Verify that the team PIN belongs to the specified opponent team
         try:
             team = Team.objects.get(name=opponent_team, pin=team_pin)
-            print(f"DEBUG: Team found: {team.name} with PIN: {team.pin}")
         except Team.DoesNotExist:
-            print(f"DEBUG: No team found with name '{opponent_team}' and PIN '{team_pin}'")
-            # Let's check what teams exist
-            teams = Team.objects.filter(name=opponent_team)
-            print(f"DEBUG: Teams with name '{opponent_team}': {[t.pin for t in teams]}")
             return JsonResponse({
                 'success': False,
                 'message': 'Invalid team PIN. Only the specified opponent team can accept this match.'
@@ -113,21 +99,19 @@ def respond_to_match(request, entry_id):
         })
         
     except BillboardEntry.DoesNotExist:
-        print(f"DEBUG: BillboardEntry with ID {entry_id} not found")
         return JsonResponse({
             'success': False,
             'message': 'Match appointment not found'
         })
-    except json.JSONDecodeError as e:
-        print(f"DEBUG: JSON decode error: {e}")
+    except json.JSONDecodeError:
         return JsonResponse({
             'success': False,
             'message': 'Invalid request data'
         })
-    except Exception as e:
-        print(f"DEBUG: Unexpected error: {e}")
-        import traceback
-        traceback.print_exc()
+    except Exception as exc:
+        # Keep operational diagnostics without raw request data, credentials,
+        # exception messages or tracebacks that may include sensitive values.
+        logger.error("Billboard match response failed (%s)", type(exc).__name__)
         return JsonResponse({
             'success': False,
             'message': 'An error occurred while processing your request'

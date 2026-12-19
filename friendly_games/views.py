@@ -1271,7 +1271,7 @@ def join_game(request):
                     )
                     player = Player.objects.create(name=player_name, team=friendly_team)
                     PlayerCodename.objects.create(player=player, codename=codename.upper())
-                    logger.info(f"Created new player {player_name} with codename {codename}")
+                    logger.info("Created new Friendly player (id=%s)", player.pk)
             else:
                 # Do not attach an unverified name to an existing Player. A
                 # new name-only guest remains supported, but an existing
@@ -1281,7 +1281,7 @@ def join_game(request):
                     defaults={'pin': '000000'}
                 )
                 player = Player.objects.create(name=player_name, team=friendly_team)
-                logger.info(f"Created new name-only Friendly player {player_name}")
+                logger.info("Created new name-only Friendly player (id=%s)", player.pk)
             
             # Check if player is already in this game
             if game.players.filter(player=player).exists():
