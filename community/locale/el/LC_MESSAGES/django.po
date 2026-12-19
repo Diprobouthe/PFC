@@ -1669,3 +1669,6 @@ msgstr ""
 
 msgid "Visit website"
 msgstr "Επίσκεψη στην ιστοσελίδα"
+
+msgid "Businesses"
+msgstr "Επιχειρήσεις"

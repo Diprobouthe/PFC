@@ -101,6 +101,20 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
                 self.assertFalse(form.is_valid())
                 self.assertIn("public_url", form.errors)
 
+    def test_home_nearby_buttons_follow_selected_language(self):
+        for language, courts, businesses, nearby in (
+            ("en", "Courts", "Businesses", "Nearby"),
+            ("el", "Γήπεδα", "Επιχειρήσεις", "Κοντά μου"),
+        ):
+            with self.subTest(language=language):
+                self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+                response = self.client.get(reverse("home"))
+                self.assertContains(response, f'<i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{courts}</span>')
+                self.assertContains(response, f'<i class="fas fa-store" aria-hidden="true"></i><span>{businesses}</span>')
+                self.assertContains(response, f'class="home-card-label home-nearby-label">{nearby}</div>')
+                self.assertContains(response, reverse("nearby_courts") + "?locate=1")
+                self.assertContains(response, self.nearby_url + "?locate=1")
+
     def test_greek_directory(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"
         self.assertContains(self.client.get(self.nearby_url), "Βρες επιχείρηση κοντά μου")

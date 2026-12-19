@@ -49,3 +49,4 @@ class NearbyCourtsTests(TestCase):
         response = self.client.get(reverse("nearby_courts"))
         self.assertContains(response, "Βρες γήπεδα κοντά μου")
         self.assertContains(response, "Ακτίνα αναζήτησης")
+        self.assertContains(response, "Όλες οι εγκαταστάσεις γηπέδων")
