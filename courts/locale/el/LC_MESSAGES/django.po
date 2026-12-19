@@ -42,3 +42,9 @@ msgstr "Η τοποθεσία σου παραμένει στη συσκευή σ
 
 msgid "Enable JavaScript to search using your location."
 msgstr "Ενεργοποίησε τη JavaScript για αναζήτηση βάσει τοποθεσίας."
+
+msgid "Nearby"
+msgstr "Κοντά μου"
+
+msgid "All Court Complexes"
+msgstr "Όλες οι εγκαταστάσεις γηπέδων"

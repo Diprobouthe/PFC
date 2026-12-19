@@ -11,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from .admin import SponsorForm
 from .discount_redemption import issue_qr, preview, redeem, token_for
@@ -58,6 +59,11 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         }])
         self.assertContains(response, 'data-auto-locate="true"')
         self.assertContains(response, 'id="r5" value="5" checked')
+        self.assertContains(response, 'class="nearby-radius-options"')
+        self.assertContains(response, 'for="r5">5</label>')
+        self.assertNotContains(response, 'for="r5">5 km</label>')
+        html = response.content.decode()
+        self.assertLess(html.index('id="nearby-results"'), html.index("Distances are straight-line estimates."))
         self.assertContains(response, self.detail_url)
         self.assertContains(self.client.get(self.detail_url), "google.com/maps/dir/")
         self.assertContains(self.client.get(reverse("home")), self.nearby_url + "?locate=1")
@@ -69,6 +75,50 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         incomplete = SponsorForm(data={"name": "No location", "is_active": True, "discoverable": True})
         self.assertFalse(incomplete.is_valid())
         self.assertIn("requires a public address and coordinates", incomplete.non_field_errors()[0])
+
+    def test_optional_public_url_can_be_set_changed_and_removed(self):
+        data = {
+            "name": self.business.name, "is_active": True, "discoverable": True,
+            "public_address": self.business.public_address,
+            "latitude": self.business.latitude, "longitude": self.business.longitude,
+        }
+        self.assertNotContains(self.client.get(self.detail_url), 'id="business-website"')
+        for url in ("https://www.instagram.com/example/", "https://example.com/menu?a=1&b=2", ""):
+            with self.subTest(url=url):
+                form = SponsorForm(data={**data, "public_url": url}, instance=self.business)
+                self.assertTrue(form.is_valid(), form.errors)
+                self.business = form.save()
+                self.business.refresh_from_db()
+                self.assertEqual(self.business.public_url, url)
+                response = self.client.get(self.detail_url)
+                self.assertContains(response, "google.com/maps/dir/")
+                if url:
+                    self.assertContains(response, f'href="{escape(url)}" target="_blank" rel="noopener noreferrer"')
+                    self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"
+                    self.assertContains(self.client.get(self.detail_url), "Επίσκεψη στην ιστοσελίδα")
+                else:
+                    self.assertNotContains(response, 'id="business-website"')
+
+    def test_public_url_rejects_non_http_schemes(self):
+        for url in ("javascript:alert(1)", "ftp://example.com/file", "data:text/html,test"):
+            with self.subTest(url=url):
+                form = SponsorForm(data={"name": "Partner", "public_url": url})
+                self.assertFalse(form.is_valid())
+                self.assertIn("public_url", form.errors)
+
+    def test_home_nearby_buttons_follow_selected_language(self):
+        for language, courts, businesses, nearby in (
+            ("en", "Courts", "Businesses", "Nearby"),
+            ("el", "Γήπεδα", "Επιχειρήσεις", "Κοντά μου"),
+        ):
+            with self.subTest(language=language):
+                self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+                response = self.client.get(reverse("home"))
+                self.assertContains(response, f'<i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{courts}</span>')
+                self.assertContains(response, f'<i class="fas fa-store" aria-hidden="true"></i><span>{businesses}</span>')
+                self.assertContains(response, f'class="home-card-label home-nearby-label">{nearby}</div>')
+                self.assertContains(response, reverse("nearby_courts") + "?locate=1")
+                self.assertContains(response, self.nearby_url + "?locate=1")
 
     def test_greek_directory(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"

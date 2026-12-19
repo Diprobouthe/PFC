@@ -2,6 +2,27 @@
 {% load static i18n %}
 {% block title %}{{ nearby_title }} — PFC{% endblock %}
 {% block content %}
+<style>
+    #nearby-courts .nearby-radius-options {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: .375rem;
+        max-width: 24rem;
+    }
+    #nearby-courts .nearby-radius-options .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        margin: 0;
+        padding: .25rem;
+        font-size: .9rem;
+        white-space: nowrap;
+    }
+</style>
 <div class="container py-4" style="max-width:680px" id="nearby-courts"
      data-auto-locate="{{ auto_locate|yesno:'true,false' }}"
      data-locating="{% translate 'Finding your location…' %}"
@@ -15,21 +36,23 @@
      data-directions="{% translate 'Directions' %}">
     <h1 class="h3 mb-3"><i class="fas {{ nearby_icon }} text-success" aria-hidden="true"></i> {{ nearby_title }}</h1>
     <p class="text-muted">{{ nearby_intro }}</p>
-    <button id="nearby-locate" class="btn btn-success w-100 py-3 mb-3" type="button"><i class="fas fa-location-arrow me-1" aria-hidden="true"></i> {{ nearby_title }}</button>
+    <button id="nearby-locate" class="btn btn-success w-100 py-2 mb-3" type="button"><i class="fas fa-location-arrow me-1" aria-hidden="true"></i> {{ nearby_title }}</button>
     <fieldset class="mb-3">
-        <legend class="h6">{% translate "Search radius" %}</legend>
-        <div class="d-flex flex-wrap gap-2">
+        <legend class="h6">{% translate "Search radius" %} (km)</legend>
+        <div class="nearby-radius-options">
             {% for radius in nearby_radii %}
-            <input class="btn-check" name="nearby-radius" type="radio" id="r{{ radius }}" value="{{ radius }}"{% if radius == nearby_default_radius %} checked{% endif %}><label class="btn btn-outline-success" for="r{{ radius }}">{{ radius }} km</label>
+            <input class="btn-check" name="nearby-radius" type="radio" id="r{{ radius }}" value="{{ radius }}"{% if radius == nearby_default_radius %} checked{% endif %}><label class="btn btn-outline-success" for="r{{ radius }}">{{ radius }}</label>
             {% endfor %}
         </div>
     </fieldset>
-    <p class="small text-muted">{% translate "Distances are straight-line estimates. Google Maps provides travel directions." %}</p>
-    <p class="small text-muted">{% translate "Your location stays on this device." %}</p>
     <p id="nearby-status" role="status" aria-live="polite" class="small"></p>
     <div id="nearby-results"></div>
     <noscript><p>{% translate "Enable JavaScript to search using your location." %}</p></noscript>
     {% block nearby_directory %}{% endblock %}
+    <div class="mt-3">
+        <p class="small text-muted mb-1">{% translate "Distances are straight-line estimates. Google Maps provides travel directions." %}</p>
+        <p class="small text-muted mb-0">{% translate "Your location stays on this device." %}</p>
+    </div>
 </div>
 {{ nearby_venues|json_script:"nearby-venue-data" }}
 {% endblock %}

@@ -3,7 +3,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -19,6 +19,8 @@ class Sponsor(models.Model):
     is_active = models.BooleanField(default=True)
     public_address = models.CharField(max_length=250, blank=True)
     public_description = models.CharField(max_length=500, blank=True)
+    public_url = models.URLField(max_length=500, blank=True,
+                                 validators=[URLValidator(schemes=["http", "https"])])
     public_photo = models.ImageField(upload_to=business_photo_path, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
                                    validators=[MinValueValidator(-90), MaxValueValidator(90)])

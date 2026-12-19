@@ -121,7 +121,7 @@ class SponsorForm(forms.ModelForm):
     class Meta:
         model = Sponsor
         fields = (
-            "name", "is_active", "public_address", "public_description", "public_photo",
+            "name", "is_active", "public_address", "public_description", "public_url", "public_photo",
             "latitude", "longitude", "discoverable",
         )
         widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
@@ -163,7 +163,7 @@ class SponsorForm(forms.ModelForm):
 class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
-    fields = ("name", "is_active", "public_address", "public_description", "public_photo",
+    fields = ("name", "is_active", "public_address", "public_description", "public_url", "public_photo",
               "latitude", "longitude", "discoverable",
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
