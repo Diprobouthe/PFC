@@ -31,12 +31,13 @@ class CourtComplexDetailLiveContextTests(TestCase):
             court_complex=self.physical,
             presence_source=BillboardEntry.PRESENCE_SOURCE_MANUAL,
         )
+        arrival = timezone.now() + timedelta(minutes=20)
         going = BillboardEntry.objects.create(
             codename='GOING1',
             action_type='GOING_TO_COURTS',
             court_complex=self.physical,
-            scheduled_date=timezone.now().date(),
-            arrival_at=timezone.now() + timedelta(minutes=20),
+            scheduled_date=arrival.astimezone(self.physical.get_timezone()).date(),
+            arrival_at=arrival,
         )
         CommunityPresenceReport.objects.create(
             court_complex=self.physical,

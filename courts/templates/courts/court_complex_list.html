@@ -15,13 +15,14 @@
     <a class="btn btn-success mb-4" href="{% url 'nearby_courts' %}?locate=1">
         <i class="fas fa-map-marker-alt" aria-hidden="true"></i> {% translate "Find courts near me" %}
     </a>
+    {% include 'partials/directory_search.html' %}
     {% if complexes %}
         <div class="row">
             {% for complex in complexes %}
             <div class="col-12 col-md-6 col-lg-4 mb-4">
                 <div class="card h-100 shadow-sm border-0">
-                    {% if complex.photos.first %}
-                        <img src="{{ complex.photos.first.image.url }}" class="card-img-top" style="height: 200px; object-fit: cover;" alt="{{ complex.name }}">
+                    {% if complex.directory_cover and complex.directory_cover.image %}
+                        <img src="{{ complex.directory_cover.image.url }}" loading="lazy" decoding="async" class="card-img-top" style="height: 200px; object-fit: cover;" alt="{{ complex.name }}">
                     {% else %}
                         <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
                             <i class="fas fa-image text-muted fa-3x"></i>
@@ -37,25 +38,19 @@
                         <div class="mb-3">
                             <div class="d-flex align-items-center mb-2">
                                 <span class="text-warning me-2">
-                                    {% for i in "12345" %}
-                                        {% if forloop.counter <= complex.average_rating %}
-                                            <i class="fas fa-star"></i>
-                                        {% elif forloop.counter <= complex.average_rating|add:0.5 %}
-                                            <i class="fas fa-star-half-alt"></i>
-                                        {% else %}
-                                            <i class="far fa-star"></i>
-                                        {% endif %}
+                                    {% for star_class in complex.directory_stars %}
+                                        <i class="{{ star_class }}" aria-hidden="true"></i>
                                     {% endfor %}
                                 </span>
                                 <small class="text-muted">
-                                    ({{ complex.rating_count }} review{{ complex.rating_count|pluralize }})
+                                    ({{ complex.directory_rating_count }} review{{ complex.directory_rating_count|pluralize }})
                                 </small>
                             </div>
                             
                             <div class="row text-center">
                                 <div class="col-6">
                                     <small class="text-muted">{% translate "Courts" context "petanque playing areas venue count" %}</small><br>
-                                    <strong>{{ complex.courts.count }}</strong>
+                                    <strong>{{ complex.directory_court_count }}</strong>
                                 </div>
                                 <div class="col-6">
                                     <small class="text-muted">{% translate "Access" %}</small><br>
@@ -85,12 +80,17 @@
             <div class="col-12">
                 <div class="alert alert-info text-center">
                     <i class="fas fa-info-circle fa-2x mb-3"></i>
+                    {% if directory_query %}
+                    <h4>{% translate "No results found" %}</h4>
+                    {% else %}
                     <h4>{% translate "No Court Complexes Yet" context "petanque venue complex empty state" %}</h4>
                     <p>{% translate "Court complexes will be added soon to help you discover the best petanque facilities." %}</p>
+                    {% endif %}
                 </div>
             </div>
         </div>
     {% endif %}
+    {% include 'partials/directory_pagination.html' %}
 </div>
 {% endblock %}
 

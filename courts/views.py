@@ -10,6 +10,8 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from pfc_core.nearby_views import discovery_response
+from pfc_core.directory import directory_context
+from .directory import prepare_court_cards
 
 from .models import Court, CourtComplex
 from .utils import get_court_complex_for_court
@@ -103,11 +105,17 @@ from django.contrib.auth.decorators import login_required
 import json
 
 def court_complex_list(request):
-    """List all court complexes"""
-    complexes = CourtComplex.objects.all()
-    return render(request, 'courts/court_complex_list.html', {
-        'complexes': complexes,
-    })
+    """List court complexes, preserving legacy and virtual venue visibility."""
+    context = directory_context(
+        request,
+        CourtComplex.objects.only("id", "name", "description", "public_accessibility"),
+        search_fields=("name", "description"),
+        page_size=12,
+    )
+    complexes = context["page_obj"].object_list
+    prepare_court_cards(complexes)
+    context["complexes"] = complexes
+    return render(request, 'courts/court_complex_list.html', context)
 
 COURT_DISCOVERY_RADII = (5, 10, 25, 50, 100)
 

@@ -1,11 +1,18 @@
 {% load static i18n %}
-<div id="homePresenceConsent" hidden style="font-size:.82rem;margin:4px 0 12px;">
-    <label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;">
-        <input id="homePresenceOptIn" type="checkbox" aria-describedby="homePresenceConsentHelp" style="margin-top:3px;">
-        <span>{% translate "Automatic arrival hints" %}</span>
-    </label>
-    <div id="homePresenceConsentHelp" style="color:inherit;opacity:.8;margin-left:20px;">
-        {% translate "Allow PFC to look up venues in your approximate area while Home is open. Your precise location is sent only when you check in. Turn off anytime." %}
+<div id="homePresenceConsent" hidden style="position:relative;font-size:.82rem;margin:4px 0 12px;">
+    <div class="d-flex align-items-center gap-2">
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin:0;">
+            <input id="homePresenceOptIn" type="checkbox" aria-describedby="homePresenceConsentHelp">
+            <span>{% translate "Arrival hints (approximate area)" %}</span>
+        </label>
+        <details id="homePresenceConsentDetails" style="display:inline-block;">
+            <summary aria-label="{% translate 'Location sharing information' %}" style="cursor:pointer;list-style:none;padding:2px 6px;">
+                <i class="fas fa-info-circle" aria-hidden="true"></i>
+            </summary>
+            <div id="homePresenceConsentHelp" class="home-presence-consent-help" style="position:absolute;top:100%;left:0;right:0;z-index:5;padding:10px;border:1px solid #a8d5b5;border-radius:8px;background:#edf8ef;color:#183d29;box-shadow:0 3px 8px rgba(0,0,0,.12);">
+                {% translate "Allow PFC to look up venues in your approximate area while Home is open. Your precise location is sent only when you check in. Turn off anytime." %}
+            </div>
+        </details>
     </div>
 </div>
 {% if home_presence_prompt.eligible %}
@@ -34,6 +41,7 @@
 #homePresencePrompt[hidden] { display:none!important; }
 #homePresenceCourts label { display:flex;gap:7px;align-items:center;font-weight:600; }
 #homePresenceConfirm:disabled { opacity:.6; }
+#homePresenceConsentDetails summary::-webkit-details-marker { display:none; }
 </style>
 {{ home_presence_prompt|json_script:"homePresenceConfig" }}
 <script defer src="{% static 'js/home_presence_prompt.js' %}?v=2"></script>

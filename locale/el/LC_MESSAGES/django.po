@@ -2821,3 +2821,36 @@ msgstr "Αυτόματη ειδοποίηση άφιξης"
 #: templates/partials/home_presence_prompt.html
 msgid "Allow PFC to look up venues in your approximate area while Home is open. Your precise location is sent only when you check in. Turn off anytime."
 msgstr "Επίτρεψε στο PFC να αναζητά γήπεδα στην ευρύτερη περιοχή σου όσο είναι ανοιχτή η αρχική σελίδα. Η ακριβής θέση αποστέλλεται μόνο όταν επιβεβαιώσεις την παρουσία σου. Μπορείς να το απενεργοποιήσεις ανά πάσα στιγμή."
+
+#: templates/partials/directory_search.html
+msgid "Search by name or area"
+msgstr "Αναζήτηση ονόματος ή περιοχής"
+
+#: templates/partials/directory_search.html
+msgid "Search"
+msgstr "Αναζήτηση"
+
+#: templates/partials/directory_pagination.html
+msgid "Directory pages"
+msgstr "Σελίδες καταλόγου"
+
+#: templates/partials/directory_pagination.html
+msgid "Previous"
+msgstr "Προηγούμενη"
+
+#: templates/partials/directory_pagination.html
+msgid "Next"
+msgstr "Επόμενη"
+
+#: courts/templates/courts/court_complex_list.html
+#: community/templates/community/business_directory.html
+msgid "No results found"
+msgstr "Δεν βρέθηκαν αποτελέσματα"
+
+#: templates/partials/home_presence_prompt.html
+msgid "Arrival hints (approximate area)"
+msgstr "Ειδοποίηση άφιξης (κατά προσέγγιση θέση)"
+
+#: templates/partials/home_presence_prompt.html
+msgid "Location sharing information"
+msgstr "Πληροφορίες κοινοποίησης τοποθεσίας"

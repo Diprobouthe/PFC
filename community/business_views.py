@@ -4,9 +4,9 @@ from urllib.parse import urlencode
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.views.decorators.http import require_POST
 from pfc_core.nearby_views import discovery_response
+from pfc_core.directory import directory_context
 from django.db.models import Avg, Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -52,8 +52,12 @@ def nearby_businesses_search(request):
 
 @require_GET
 def business_directory(request):
-    page = Paginator(_published_businesses(), 50).get_page(request.GET.get("page"))
-    return render(request, "community/business_directory.html", {"page_obj": page})
+    context = directory_context(
+        request, _published_businesses().only("id", "name", "public_address"),
+        search_fields=("name", "public_address"),
+        page_size=50,
+    )
+    return render(request, "community/business_directory.html", context)
 
 
 @require_GET
