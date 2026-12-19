@@ -21,6 +21,12 @@ on:
       - 'billboard/analytics_utils.py'
       - 'pfc_core/tests/test_home_weather.py'
       - 'pfc_core/tests/test_home_scale.py'
+      - 'pfc_core/nearby_views.py'
+      - 'pfc_core/geography.py'
+      - 'pfc_core/urls.py'
+      - 'templates/partials/home_presence_prompt.html'
+      - 'static/js/home_presence_prompt.js'
+      - 'pfc_core/tests/test_home_presence_prompt.js'
       - 'matches/live_score_queries.py'
       - 'matches/views_scoreboard.py'
       - 'templates/matches/live_scores_list.html'
@@ -78,5 +84,6 @@ jobs:
         run: python manage.py test pfc_core.tests.test_static_release --verbosity 2
       - run: node pfc_core/tests/test_service_worker_cache.js
       - run: node pfc_core/tests/test_pwa_navigation.js
+      - run: node pfc_core/tests/test_home_presence_prompt.js
       - run: node pfc_core/tests/test_notification_transport.js
       - run: node pfc_core/tests/test_recent_contacts.js

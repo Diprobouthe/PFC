@@ -2813,3 +2813,11 @@ msgstr "Είμαι εδώ"
 
 msgid "You're here!"
 msgstr "Είσαι εδώ!"
+
+#: templates/partials/home_presence_prompt.html
+msgid "Automatic arrival hints"
+msgstr "Αυτόματη ειδοποίηση άφιξης"
+
+#: templates/partials/home_presence_prompt.html
+msgid "Allow PFC to look up venues in your approximate area while Home is open. Your precise location is sent only when you check in. Turn off anytime."
+msgstr "Επίτρεψε στο PFC να αναζητά γήπεδα στην ευρύτερη περιοχή σου όσο είναι ανοιχτή η αρχική σελίδα. Η ακριβής θέση αποστέλλεται μόνο όταν επιβεβαιώσεις την παρουσία σου. Μπορείς να το απενεργοποιήσεις ανά πάσα στιγμή."

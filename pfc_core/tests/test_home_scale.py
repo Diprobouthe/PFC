@@ -98,3 +98,93 @@ class DefaultsScaleTests(TestCase):
         after = self.client.get(url)
         self.assertEqual(before.json(), after.json())
         self.assertEqual(len(before.content), len(after.content))
+
+
+class ArrivalHintScaleTests(TestCase):
+    def setUp(self):
+        from friendly_games.models import PlayerCodename
+        from teams.models import Player
+        player = Player.objects.create(name="Arrival fixture", team=Team.objects.create(name="Arrival team"))
+        code = PlayerCodename.objects.create(player=player, codename="ARR001")
+        session = self.client.session
+        session["player_codename"] = code.codename
+        session["session_active"] = True
+        session.save()
+        self.url = reverse("home_presence_candidates")
+
+    def lookup(self, latitude, longitude, **extra):
+        return self.client.post(self.url, {"latitude": latitude, "longitude": longitude, **extra},
+                                content_type="application/json")
+
+    def test_home_and_local_lookup_independent_of_global_catalogue(self):
+        from billboard.models import BillboardEntry
+        # Exact client position (37.9949, 23.7349) is near a venue across
+        # the grid edge, which must be returned from coarse (37.99, 23.73).
+        edge = CourtComplex.objects.create(name="Edge venue", latitude=37.9950, longitude=23.7350)
+        CourtComplex.objects.create(name="No coordinates")
+        before = self.client.get(reverse("home"))
+        self.assertNotIn("courts", before.context["home_presence_prompt"])
+        first = self.lookup(37.99, 23.73)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual([v["id"] for v in first.json()["venues"]], [edge.pk])
+        self.assertIn("no-store", first.headers["Cache-Control"])
+        CourtComplex.objects.bulk_create([
+            CourtComplex(name=f"Remote venue {i}", latitude=48, longitude=2)
+            for i in range(10000)
+        ])
+        after = self.client.get(reverse("home"))
+        self.assertEqual(before.context["home_presence_prompt"], after.context["home_presence_prompt"])
+        self.assertEqual(len(before.content), len(after.content))
+        session_before = dict(self.client.session)
+        with CaptureQueriesContext(connection) as queries:
+            second = self.lookup(37.99, 23.73)
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(len(first.content), len(second.content))
+        self.assertTrue(any("LIMIT 201" in q["sql"].upper() for q in queries))
+        # Standard middleware refreshes session expiry on every request.
+        # Neither the session payload nor application data may record location.
+        self.assertEqual(dict(self.client.session), session_before)
+        writes = [q["sql"] for q in queries
+                  if q["sql"].lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))]
+        self.assertTrue(all(q.lstrip().upper().startswith('UPDATE "DJANGO_SESSION"') for q in writes))
+        self.assertFalse(BillboardEntry.objects.exists())
+
+    def test_unknown_region_does_not_expand_to_global_nearest(self):
+        CourtComplex.objects.create(name="Remote", latitude=48, longitude=2)
+        response = self.lookup(37.99, 23.73)
+        self.assertEqual(response.json(), {"ok": True, "venues": [], "truncated": False})
+
+    def test_rejects_exact_invalid_or_extra_location_data(self):
+        for lat, lon, extra in [
+            (37.9941, 23.73, {}), (91, 23, {}), (37, 181, {}),
+            (37.99, 23.73, {"accuracy": 10}), (True, 23, {}),
+            ("NaN", 23, {}),
+        ]:
+            with self.subTest(lat=lat, lon=lon, extra=extra):
+                self.assertEqual(self.lookup(lat, lon, **extra).status_code, 400)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        from django.test import Client
+        self.assertEqual(Client().post(self.url, {"latitude": 37.99, "longitude": 23.73},
+                                      content_type="application/json").status_code, 401)
+
+    def test_dense_region_is_explicitly_truncated(self):
+        CourtComplex.objects.bulk_create([
+            CourtComplex(name=f"Dense {i}", latitude=37.99, longitude=23.73)
+            for i in range(205)
+        ])
+        result = self.lookup(37.99, 23.73).json()
+        self.assertTrue(result["truncated"])
+        self.assertEqual(len(result["venues"]), 200)
+
+    def test_candidate_post_is_csrf_protected(self):
+        from django.test import Client
+        from django.conf import settings
+        browser = Client(enforce_csrf_checks=True)
+        browser.cookies[settings.SESSION_COOKIE_NAME] = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        CourtComplex.objects.create(name="Local", latitude=37.99, longitude=23.73)
+        browser.get(reverse("home"))
+        token = browser.cookies[settings.CSRF_COOKIE_NAME].value
+        payload = {"latitude": 37.99, "longitude": 23.73}
+        self.assertEqual(browser.post(self.url, payload, content_type="application/json").status_code, 403)
+        self.assertEqual(browser.post(self.url, payload, content_type="application/json",
+                                      HTTP_X_CSRFTOKEN=token).status_code, 200)

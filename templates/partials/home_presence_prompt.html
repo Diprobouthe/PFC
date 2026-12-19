@@ -1,6 +1,17 @@
 {% load static i18n %}
+<div id="homePresenceConsent" hidden style="font-size:.82rem;margin:4px 0 12px;">
+    <label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;">
+        <input id="homePresenceOptIn" type="checkbox" aria-describedby="homePresenceConsentHelp" style="margin-top:3px;">
+        <span>{% translate "Automatic arrival hints" %}</span>
+    </label>
+    <div id="homePresenceConsentHelp" style="color:inherit;opacity:.8;margin-left:20px;">
+        {% translate "Allow PFC to look up venues in your approximate area while Home is open. Your precise location is sent only when you check in. Turn off anytime." %}
+    </div>
+</div>
+{% if home_presence_prompt.eligible %}
 <section id="homePresencePrompt" hidden aria-labelledby="homePresenceQuestion"
          data-url="{% url 'billboard:api_im_here' %}"
+         data-candidates-url="{% url 'home_presence_candidates' %}"
          data-success="{% translate "You're here!" %}"
          data-error="{% translate "PFC obtained your location, but the check-in request could not be completed. Check your connection and try again." %}"
          data-location-error="{% translate "Your location could not be determined. Please try again." %}">
@@ -17,6 +28,7 @@
     </div>
     <div id="homePresenceFeedback" role="status" style="font-size:.85rem;margin-top:5px;"></div>
 </section>
+{% endif %}
 <style>
 #homePresencePrompt { border:1px solid #a8d5b5;border-radius:14px;padding:12px;margin-bottom:12px;background:#edf8ef;color:#183d29; }
 #homePresencePrompt[hidden] { display:none!important; }
@@ -24,4 +36,4 @@
 #homePresenceConfirm:disabled { opacity:.6; }
 </style>
 {{ home_presence_prompt|json_script:"homePresenceConfig" }}
-<script defer src="{% static 'js/home_presence_prompt.js' %}?v=1"></script>
+<script defer src="{% static 'js/home_presence_prompt.js' %}?v=2"></script>
