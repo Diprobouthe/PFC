@@ -419,6 +419,10 @@ class LiveScoreboard(models.Model):
     class Meta:
         verbose_name = "Live Scoreboard"
         verbose_name_plural = "Live Scoreboards"
+        indexes = [
+            models.Index(fields=["-updated_at", "-id"], condition=Q(is_active=True),
+                         name="live_active_recent_idx"),
+        ]
     
     def __str__(self):
         if self.tournament_match:

@@ -127,9 +127,6 @@ def api_defaults(request):
     that court's local timezone so relative quick options are correct.
     """
     codename = _get_codename(request)
-    courts = list(
-        CourtComplex.objects.order_by("name").values("id", "name", "latitude", "longitude")
-    )
     # Resolve court from query param so time slots use court-local time
     court_complex = None
     raw_court_id = request.GET.get("court_id")
@@ -140,10 +137,9 @@ def api_defaults(request):
             pass
     defaults = _get_defaults(codename, court_complex=court_complex)
     # Manual check-in uses the current GPS location, not the browsing selector.
-    manual_here_available = any(
-        court["latitude"] is not None and court["longitude"] is not None
-        for court in courts
-    )
+    manual_here_available = CourtComplex.objects.filter(
+        latitude__isnull=False, longitude__isnull=False
+    ).exists()
     # Include the player's last anonymous choice so the UI can pre-select the toggle
     last_anonymous = False
     if codename:
@@ -201,7 +197,6 @@ def api_defaults(request):
         "ok": True,
         "codename": codename,
         "defaults": defaults,
-        "courts": courts,
         "last_anonymous": last_anonymous,
         "friendly_presence_active": bool(current_presence),
         "community_presence_court_id": community_presence.court_complex_id if community_presence else None,

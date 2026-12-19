@@ -336,7 +336,7 @@ canvas.bb-chart{width:100%!important;max-height:180px}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const BB={defaults:{},courts:[],dateMode:'today',timeMode:'plus30',expandOpen:false,charts:{},friendlyPresenceActive:false,defaultsReady:false,defaultsRequest:0,communityCourtId:null,activeGoing:[],recentCanceledGoing:null};
+const BB={defaults:{},dateMode:'today',timeMode:'plus30',expandOpen:false,charts:{},friendlyPresenceActive:false,defaultsReady:false,defaultsRequest:0,communityCourtId:null,activeGoing:[],recentCanceledGoing:null};
 document.addEventListener('DOMContentLoaded',async()=>{
   const params = new URLSearchParams(window.location.search);
   const requestedCourt = params.get('court_id');
@@ -365,7 +365,7 @@ async function fetchDefaults(courtId, initial=false, refreshFriendly=false){
     // Pass court_id so the server computes now_slot/plus30_slot in court-local time
     const cid=courtId||(initial?'':document.getElementById('sel-court')?.value)||'';
     const url='/billboard/api/defaults/'+(cid?'?court_id='+encodeURIComponent(cid):'');
-    const r=await fetch(url);const d=await r.json();if(request!==BB.defaultsRequest)return;if(!r.ok||!d.ok)throw new Error('Defaults unavailable');BB.defaults=d.defaults||{};BB.courts=d.courts||[];BB.communityCourtId=d.community_presence_court_id||null;
+    const r=await fetch(url);const d=await r.json();if(request!==BB.defaultsRequest)return;if(!r.ok||!d.ok)throw new Error('Defaults unavailable');BB.defaults=d.defaults||{};BB.communityCourtId=d.community_presence_court_id||null;
     // Pre-select anonymous toggle from server preference (last choice)
     if(initial && typeof d.last_anonymous !== 'undefined'){
       const tog=document.getElementById('anon-toggle');

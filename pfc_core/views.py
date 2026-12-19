@@ -11,7 +11,7 @@ from billboard.analytics_utils import get_current_occupancy, get_total_current_o
 from billboard.presence_prefs import UserPresencePrefs
 from courts.models import CourtComplex
 from friendly_games.court_utils import SESSION_PREF_COMPLEX_KEY
-from matches.models import LiveScoreboard
+from matches.live_score_queries import active_scoreboards
 import requests
 
 
@@ -142,22 +142,15 @@ def _resolve_home_court_complex(request, prefs):
 
 
 def _get_home_live_scoreboards():
-    """Return currently live, read-only scoreboards for the compact home summary.
-
-    The existing LiveScoreboard and underlying Match/FriendlyGame states remain
-    authoritative.  This only exposes the same current games already visible on
-    the existing live-score list and links to its existing detail view.
-    """
-    scoreboards = (
-        LiveScoreboard.objects.filter(is_active=True)
-        .select_related(
-            'tournament_match__team1',
-            'tournament_match__team2',
-            'friendly_game',
-        )
-        .order_by('-updated_at')
-    )
-    return [scoreboard for scoreboard in scoreboards if scoreboard.is_match_active()]
+    """Count in SQL and fetch only three scoreboards for the Home summary."""
+    qs = active_scoreboards()
+    total = qs.count()
+    preview = list(qs.select_related(
+        'tournament_match__team1',
+        'tournament_match__team2',
+        'friendly_game',
+    )[:3]) if total else []
+    return total, preview
 
 
 def _home_presence_prompt(request, player, prefs):
@@ -227,6 +220,7 @@ def home(request):
         presence_prompt or CourtComplex.objects.filter(
             latitude__isnull=False, longitude__isnull=False).exists()
     ))
+    live_count, live_preview = _get_home_live_scoreboards()
     context = {
         'home_here_show_name': not bool(here_prefs and here_prefs.last_anonymous_choice),
         'home_here_available': here_available,
@@ -237,7 +231,8 @@ def home(request):
         'court_source': court_source,
         'home_player_profile': home_player_profile,
         'home_player_team': home_player_team,
-        'home_live_scoreboards': _get_home_live_scoreboards(),
+        'home_live_scoreboards': live_preview,
+        'home_live_count': live_count,
         'home_presence_prompt': presence_prompt,
     }
 
