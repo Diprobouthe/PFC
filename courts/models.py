@@ -128,6 +128,10 @@ class CourtComplex(models.Model):
     
     class Meta:
         ordering = ['name']
+        indexes = [
+            models.Index(fields=["latitude", "longitude"], name="courts_complex_geo_idx"),
+            models.Index(fields=["longitude"], name="courts_complex_lon_idx"),
+        ]
 
 
 class CourtComplexRating(models.Model):

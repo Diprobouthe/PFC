@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "All partner businesses" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:680px">
+    <h1 class="h3 mb-3">{% translate "All partner businesses" %}</h1>
+    <a class="btn btn-success w-100 mb-3" href="{% url 'community:nearby_businesses' %}?locate=1">{% translate "Find a business near me" %}</a>
+    <div class="list-group">
+        {% for business in page_obj %}
+        <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.pk %}">
+            <span class="d-block fw-semibold">{{ business.name }}</span>
+            <span class="small text-muted">{{ business.public_address }}</span>
+        </a>
+        {% empty %}<p class="text-muted">{% translate "No partner businesses have been published yet." %}</p>{% endfor %}
+    </div>
+    {% if page_obj.has_other_pages %}
+    <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="{% translate 'All partner businesses' %}">
+        {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}" aria-label="{% translate 'Previous' %}">←</a>{% else %}<span></span>{% endif %}
+        <span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}" aria-label="{% translate 'Next' %}">→</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

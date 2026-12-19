@@ -1,3 +1,4 @@
+import json
 from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
@@ -20,12 +21,19 @@ class NearbyCourtsTests(TestCase):
     def test_public_catalogue_only_eligible_venues(self):
         response = self.client.get(reverse("nearby_courts"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["nearby_venues"], [{
+        self.assertNotContains(response, self.public.name)
+        self.assertNotContains(response, 'id="nearby-venue-data"')
+        self.assertContains(response, reverse("nearby_courts_search"))
+        data = self.client.post(reverse("nearby_courts_search"),
+            json.dumps({"latitude": 37.98, "longitude": 23.72, "radius": 25}),
+            content_type="application/json")
+        self.assertEqual(data.status_code, 200)
+        self.assertEqual(data.json()["venues"], [{
             "id": self.public.pk, "name": self.public.name,
             "latitude": 37.98, "longitude": 23.72, "courts": 1,
             "detail_url": reverse("court_complex_detail", args=[self.public.pk]),
         }])
-        self.assertContains(response, 'id="nearby-venue-data"')
+        self.assertFalse(data.json()["truncated"])
         self.assertNotContains(response, "Private lab")
         self.assertNotContains(response, '"latitude": 91')
         self.assertFalse(response.context["auto_locate"])
@@ -41,7 +49,10 @@ class NearbyCourtsTests(TestCase):
     def test_opt_out_immediately_hides_venue_without_changing_directory(self):
         self.public.discoverable = False
         self.public.save(update_fields=["discoverable"])
-        self.assertEqual(self.client.get(reverse("nearby_courts")).context["nearby_venues"], [])
+        response = self.client.post(reverse("nearby_courts_search"),
+            json.dumps({"latitude": 37.98, "longitude": 23.72, "radius": 25}),
+            content_type="application/json")
+        self.assertEqual(response.json()["venues"], [])
         self.assertContains(self.client.get(reverse("court_complex_list")), self.public.name)
         self.assertContains(self.client.get(reverse("court_complex_list")), reverse("nearby_courts"))
 
