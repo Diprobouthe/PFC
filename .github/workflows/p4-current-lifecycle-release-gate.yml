@@ -53,4 +53,6 @@ jobs:
             tournaments.test_melee_p4_write_cutover \
             tournaments.test_melee_assignment_writer \
             matches.test_melee_round_assignment_consumers \
+            matches.test_court_scope \
+            matches.test_tournament_lifecycle_postgres.TournamentLifecyclePostgreSQLTests.test_only_one_concurrent_match_claims_one_court \
             --verbosity 2

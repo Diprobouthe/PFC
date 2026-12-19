@@ -39,22 +39,17 @@ def court_detail(request, court_id):
         'court_complexes': CourtComplex.objects.filter(courts=court).order_by('name', 'pk'),
     })
 
-def find_available_courts(tournament=None):
-    """
-    Finds available courts (not currently in use).
-    Optionally prioritizes courts assigned to a specific tournament (if implemented).
-    """
-    # Find courts that are available (is_available=True means available/empty)
-    available_courts = Court.objects.filter(is_available=True)
+def find_available_courts(match):
+    """Show only free Courts in the same scope as the lifecycle allocator."""
+    from matches.lifecycle import LIVE_COURT_STATUSES, eligible_court_ids
 
-    # TODO: Implement court-tournament assignment and uncomment/adjust filtering logic
-    # If tournament is specified, prioritize courts assigned to this tournament
-    # if tournament:
-    #     tournament_courts = available_courts.filter(tournaments=tournament)
-    #     if tournament_courts.exists():
-    #         return tournament_courts
+    return Court.objects.filter(
+        pk__in=eligible_court_ids(match), is_available=True
+    ).exclude(
+        pk__in=Match.objects.filter(status__in=LIVE_COURT_STATUSES, court__isnull=False)
+        .exclude(pk=match.pk).values("court_id")
+    )
 
-    return available_courts
 
 @user_passes_test(is_staff)
 def assign_court(request, match_id):
@@ -62,7 +57,7 @@ def assign_court(request, match_id):
     match = get_object_or_404(Match, id=match_id)
 
     # Find available courts to present as options
-    available_courts = find_available_courts(match.tournament)
+    available_courts = find_available_courts(match)
 
     if request.method == 'POST':
         court_id = request.POST.get('court_id')
