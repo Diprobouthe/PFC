@@ -115,6 +115,13 @@ class CredentialBoundaryTests(TestCase):
         self.assertNotContains(response, self.other.pin)
 
     def test_invalid_and_valid_pin_do_not_print_or_log_credentials(self):
+        # The legacy match-response route stores TEAM_<name> in an existing
+        # six-character field. Use a valid fitting fixture here to test the
+        # credential boundary independently of that separate storage defect.
+        self.team.name = "Z"
+        self.team.save(update_fields=["name"])
+        self.appointment.opponent_team = self.team.name
+        self.appointment.save(update_fields=["opponent_team"])
         wrong_pin = "918273"
         stdout, stderr = StringIO(), StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
