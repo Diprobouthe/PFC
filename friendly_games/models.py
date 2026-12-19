@@ -1,7 +1,7 @@
 import random
 import string
 import logging
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from datetime import timedelta
@@ -16,8 +16,26 @@ def generate_codename():
     return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
 
+JOINABLE_STATUSES = ("DRAFT", "WAITING_FOR_PLAYERS")
+JOIN_CODE_CONSTRAINT = "friendly_unique_joinable_match_number"
+JOIN_CODE_RANDOM_ATTEMPTS = 16
+JOIN_CODE_INSERT_ATTEMPTS = 8
+
+
+class FriendlyJoinCodeUnavailable(ValueError):
+    """All available join codes are reserved or contention prevented allocation."""
+
+
+def _is_join_code_collision(error):
+    """Retry only the specific allocation conflict, never unrelated DB failures."""
+    cause = error.__cause__
+    if getattr(getattr(cause, "diag", None), "constraint_name", None) == JOIN_CODE_CONSTRAINT:
+        return True
+    return str(error) == "UNIQUE constraint failed: friendly_games_friendlygame.match_number"
+
+
 def generate_match_number():
-    """Generate a unique 4-digit match number"""
+    """Generate a candidate 4-digit join code (including leading zeroes)."""
     return ''.join(random.choices(string.digits, k=4))
 
 
@@ -104,8 +122,8 @@ class FriendlyGame(models.Model):
     
     # New match number system
     match_number = models.CharField(
-        max_length=4, 
-        unique=True,
+        max_length=4,
+        db_index=True,
         null=True,
         blank=True,
         help_text="4-digit match number for joining"
@@ -203,6 +221,13 @@ class FriendlyGame(models.Model):
     class Meta:
         verbose_name = "Friendly Game"
         verbose_name_plural = "Friendly Games"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match_number"],
+                condition=models.Q(status__in=JOINABLE_STATUSES),
+                name=JOIN_CODE_CONSTRAINT,
+            ),
+        ]
         
     def __str__(self):
         if self.match_number:
@@ -307,26 +332,47 @@ class FriendlyGame(models.Model):
                     self._raise_if_active_friendly_conflicts_locked()
                 return super().save(*args, **kwargs)
 
-        # Generate match number for new games
+        # Allocate only when a game has no existing identifier. Preserve
+        # historical codes and the legacy PIN path. The partial DB constraint
+        # is the ultimate arbiter when two creators choose the same code.
         if not self.match_number and not self.game_pin:
-            self.match_number = self.generate_match_number()
-            # Set expiration to 3 hours from now.
             self.expires_at = timezone.now() + timedelta(hours=3)
             self.status = 'WAITING_FOR_PLAYERS'
-        
-        # Legacy: Generate game PIN if needed (for compatibility)
-        if not self.game_pin and not self.match_number:
-            self.game_pin = self.generate_game_pin()
-            
-        super().save(*args, **kwargs)
-    
+            for _ in range(JOIN_CODE_INSERT_ATTEMPTS):
+                self.match_number = self.generate_match_number()
+                try:
+                    with transaction.atomic(using=kwargs.get('using') or self._state.db):
+                        return super().save(*args, **kwargs)
+                except IntegrityError as exc:
+                    if not _is_join_code_collision(exc):
+                        raise
+                    self.match_number = None
+            raise FriendlyJoinCodeUnavailable("Could not reserve a game code. Please try again.")
+
+        return super().save(*args, **kwargs)
+
     def generate_match_number(self):
-        """Generate unique 4-digit match number"""
-        while True:
+        """Reserve a candidate among joinable games, not the historical archive."""
+        reserved = FriendlyGame.objects.filter(status__in=JOINABLE_STATUSES).exclude(pk=self.pk)
+        for _ in range(JOIN_CODE_RANDOM_ATTEMPTS):
             number = generate_match_number()
-            if not FriendlyGame.objects.filter(match_number=number).exists():
+            reservation = reserved.filter(match_number=number)
+            if not reservation.exists():
                 return number
-    
+            # A timed-out, still-open reservation can be reclaimed without
+            # touching a started/completed game or extending any code lifetime.
+            if reservation.filter(expires_at__lt=timezone.now()).update(status='EXPIRED'):
+                return number
+
+        # Dense pools or repeated random collisions: inspect at most the 10,000
+        # reserved four-digit values and choose a free one, or fail explicitly.
+        reserved.filter(expires_at__lt=timezone.now()).update(status='EXPIRED')
+        occupied = set(reserved.filter(match_number__regex=r'^[0-9]{4}$').values_list('match_number', flat=True))
+        available = [f'{number:04d}' for number in range(10_000) if f'{number:04d}' not in occupied]
+        if not available:
+            raise FriendlyJoinCodeUnavailable("All 10,000 game codes are currently in use. Please try again later.")
+        return random.choice(available)
+
     def generate_game_pin(self):
         """Generate unique 6-digit game PIN (legacy)"""
         while True:
@@ -334,6 +380,10 @@ class FriendlyGame(models.Model):
             if not FriendlyGame.objects.filter(game_pin=pin).exists():
                 return pin
     
+    @property
+    def has_open_join_code(self):
+        return bool(self.match_number and self.status in JOINABLE_STATUSES and not self.is_expired())
+
     def is_expired(self):
         """Check if match number has expired"""
         if self.expires_at:

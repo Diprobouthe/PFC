@@ -17,11 +17,13 @@ from teams.models import Player, Team
 from .models import (
     FriendlyGame,
     FriendlyGameActivationConflict,
+    FriendlyJoinCodeUnavailable,
     FriendlyGamePlayer,
     PlayerCodename,
     FriendlyGameStatistics,
 )
 from pfc_core.session_utils import CodenameSessionManager
+from .join_codes import JoinCodeError, join_game_url, resolve_join_game
 from .court_utils import resolve_court_assignment, get_court_context_for_form, courts_for_complex_json
 from .venue_utils import FriendlyVenueError, get_allowed_friendly_complexes
 from .presence_utils import register_friendly_game_players_at_court, deactivate_friendly_game_presence
@@ -332,26 +334,12 @@ def game_preview_api(request):
         return JsonResponse({'error': 'Match number is required'}, status=400)
     
     try:
-        # Find the game by match number
-        game = FriendlyGame.objects.get(match_number=match_number)
-        
-        # Check if game is expired
-        if game.is_expired():
-            game.status = 'EXPIRED'
-            game.save()
-            deactivate_friendly_game_presence(game)
-            return JsonResponse({
-                'error': 'expired',
-                'message': f'Match #{match_number} has expired.'
-            }, status=400)
-        
-        # Check if game is still accepting players
-        if game.status not in ['WAITING_FOR_PLAYERS', 'DRAFT']:
-            return JsonResponse({
-                'error': 'not_accepting',
-                'message': f'Match #{match_number} is no longer accepting players.'
-            }, status=400)
-        
+        # A manual lookup resolves the current reservation only. An explicit
+        # game ID (if supplied by a link) must also match.
+        game = resolve_join_game(
+            match_number, expected_game_id=request.GET.get('game_id'),
+        )
+
         # Get team composition
         players = game.players.all().select_related('player', 'player__team')
         
@@ -399,11 +387,11 @@ def game_preview_api(request):
             }
         })
         
-    except FriendlyGame.DoesNotExist:
+    except JoinCodeError as exc:
         return JsonResponse({
-            'error': 'not_found',
-            'message': f'No game found with match number #{match_number}'
-        }, status=404)
+            'error': exc.code,
+            'message': str(exc),
+        }, status=404 if exc.code == 'not_found' else 400)
     except Exception as e:
         logger.error(f"Error in game_preview_api: {e}")
         return JsonResponse({
@@ -807,6 +795,8 @@ def game_detail(request, game_id):
         'is_creator': is_creator,
         'is_joined': is_joined,
         'qr_action_token': get_qr_action_token(request),
+        'join_url': join_game_url(game),
+        'join_absolute_url': request.build_absolute_uri(join_game_url(game)),
         'starting_side_has_score': starting_side_has_score,
         'starting_side_scoreboard_id': starting_side_scoreboard_id,
         'starting_side_is_recipient': bool(
@@ -1231,93 +1221,86 @@ def join_game(request):
             return render(request, 'friendly_games/join_game.html')
         
         try:
-            # Find the game by match number
-            game = FriendlyGame.objects.get(match_number=match_number)
-            
-            # Check if game is expired
-            if game.is_expired():
-                game.status = 'EXPIRED'
-                game.save()
-                deactivate_friendly_game_presence(game)
-                messages.error(request, f'Match #{match_number} has expired.')
-                return render(request, 'friendly_games/join_game.html')
-            
-            # Check if game is still accepting players
-            if game.status not in ['WAITING_FOR_PLAYERS', 'DRAFT']:
-                messages.error(request, f'Match #{match_number} is no longer accepting players.')
-                return render(request, 'friendly_games/join_game.html')
-            
-            # Check team capacity (max 3 players per team)
-            team_count = game.players.filter(team=team).count()
-            if team_count >= 3:
-                messages.error(request, f'{team.title()} team is full (3 players maximum).')
-                return render(request, 'friendly_games/join_game.html')
-            
-            # Resolve existing Players only through a supplied codename or a
-            # server-side QR resolution. A FriendlyGamePlayer stores the
-            # game-specific side, so joining must never overwrite a Player's
-            # durable Team affiliation.
-            player = None
-            if codename:
-                try:
-                    player_codename = PlayerCodename.objects.get(codename=codename.upper())
-                    player = player_codename.player
-                except PlayerCodename.DoesNotExist:
-                    # A genuinely new Player still needs the existing holding
-                    # Team because Player.team remains non-nullable.
+            with transaction.atomic():
+                # Bind to the game that was previewed, not whichever game now
+                # owns the code. Keep the reservation/status locked through
+                # roster insertion. Old unambiguous forms remain compatible.
+                game = resolve_join_game(
+                    match_number, expected_game_id=request.POST.get('game_id') or None,
+                    legacy_link=True, lock=True,
+                )
+
+                # Check team capacity (max 3 players per team)
+                team_count = game.players.filter(team=team).count()
+                if team_count >= 3:
+                    messages.error(request, f'{team.title()} team is full (3 players maximum).')
+                    return render(request, 'friendly_games/join_game.html')
+
+                # Resolve existing Players only through a supplied codename or a
+                # server-side QR resolution. A FriendlyGamePlayer stores the
+                # game-specific side, so joining must never overwrite a Player's
+                # durable Team affiliation.
+                player = None
+                if codename:
+                    try:
+                        player_codename = PlayerCodename.objects.get(codename=codename.upper())
+                        player = player_codename.player
+                    except PlayerCodename.DoesNotExist:
+                        # A genuinely new Player still needs the existing holding
+                        # Team because Player.team remains non-nullable.
+                        friendly_team, _ = Team.objects.get_or_create(
+                            name="Friendly Games",
+                            defaults={'pin': '000000'}
+                        )
+                        player = Player.objects.create(name=player_name, team=friendly_team)
+                        PlayerCodename.objects.create(player=player, codename=codename.upper())
+                        logger.info("Created new Friendly player (id=%s)", player.pk)
+                else:
+                    # Do not attach an unverified name to an existing Player. A
+                    # new name-only guest remains supported, but an existing
+                    # Player must join through codename or the QR session flow.
                     friendly_team, _ = Team.objects.get_or_create(
                         name="Friendly Games",
                         defaults={'pin': '000000'}
                     )
                     player = Player.objects.create(name=player_name, team=friendly_team)
-                    PlayerCodename.objects.create(player=player, codename=codename.upper())
-                    logger.info("Created new Friendly player (id=%s)", player.pk)
-            else:
-                # Do not attach an unverified name to an existing Player. A
-                # new name-only guest remains supported, but an existing
-                # Player must join through codename or the QR session flow.
-                friendly_team, _ = Team.objects.get_or_create(
-                    name="Friendly Games",
-                    defaults={'pin': '000000'}
+                    logger.info("Created new name-only Friendly player (id=%s)", player.pk)
+
+                # Check if player is already in this game
+                if game.players.filter(player=player).exists():
+                    messages.warning(request, f'{player_name} is already in this game.')
+                    return redirect('friendly_games:game_detail', game_id=game.id)
+
+                # Verify codename (already verified if we found player by codename)
+                codename_verified = False
+                if codename:
+                    try:
+                        player_codename = PlayerCodename.objects.get(player=player)
+                        codename_verified = (codename.upper() == player_codename.codename)
+                    except PlayerCodename.DoesNotExist:
+                        codename_verified = False
+
+                # Add player to game
+                FriendlyGamePlayer.objects.create(
+                    game=game,
+                    player=player,
+                    team=team,
+                    position=position,
+                    provided_codename=codename,
+                    codename_verified=codename_verified
                 )
-                player = Player.objects.create(name=player_name, team=friendly_team)
-                logger.info("Created new name-only Friendly player (id=%s)", player.pk)
-            
-            # Check if player is already in this game
-            if game.players.filter(player=player).exists():
-                messages.warning(request, f'{player_name} is already in this game.')
+
+                # Update game validation status
+                game.update_validation_status()
+
+                # Success message
+                verification_msg = " (Stats will be recorded)" if codename_verified else " (No stats - codename not verified)" if codename else ""
+                messages.success(request, f'{player_name} joined {team.title()} team as {position}{verification_msg}')
+
                 return redirect('friendly_games:game_detail', game_id=game.id)
-            
-            # Verify codename (already verified if we found player by codename)
-            codename_verified = False
-            if codename:
-                try:
-                    player_codename = PlayerCodename.objects.get(player=player)
-                    codename_verified = (codename.upper() == player_codename.codename)
-                except PlayerCodename.DoesNotExist:
-                    codename_verified = False
-            
-            # Add player to game
-            FriendlyGamePlayer.objects.create(
-                game=game,
-                player=player,
-                team=team,
-                position=position,
-                provided_codename=codename,
-                codename_verified=codename_verified
-            )
-            
-            # Update game validation status
-            game.update_validation_status()
-            
-            # Success message
-            verification_msg = " (Stats will be recorded)" if codename_verified else " (No stats - codename not verified)" if codename else ""
-            messages.success(request, f'{player_name} joined {team.title()} team as {position}{verification_msg}')
-            
-            return redirect('friendly_games:game_detail', game_id=game.id)
-            
-        except FriendlyGame.DoesNotExist:
-            messages.error(request, f'No game found with match number #{match_number}')
+
+        except JoinCodeError as exc:
+            messages.error(request, str(exc))
         except Exception as e:
             messages.error(request, f'Error joining game: {str(e)}')
     
@@ -1347,9 +1330,7 @@ def join_game(request):
     } for player in all_players])
     
     # Read match_number from URL query string so template can prefill deterministically
-    prefill_match_number = request.GET.get('match_number', '').strip()
-    if not (prefill_match_number.isdigit() and len(prefill_match_number) == 4):
-        prefill_match_number = ''
+    prefill_match_number = request.GET.get('match_number', '').strip() if request.method == 'GET' else ''
 
     # Server-side game preload — renders preview directly in HTML, no JS needed
     prefill_game = None
@@ -1365,22 +1346,26 @@ def join_game(request):
 
     if prefill_match_number:
         try:
-            g = FriendlyGame.objects.get(match_number=prefill_match_number)
-            if not g.is_expired() and g.status in ['WAITING_FOR_PLAYERS', 'DRAFT']:
-                prefill_game = g
-                black_ps = list(g.players.filter(team='BLACK').select_related('player'))
-                white_ps = list(g.players.filter(team='WHITE').select_related('player'))
-                prefill_black_players = [p.player.name for p in black_ps]
-                prefill_white_players = [p.player.name for p in white_ps]
-                prefill_black_slots = max(0, MAX_TEAM_SIZE - len(prefill_black_players))
-                prefill_white_slots = max(0, MAX_TEAM_SIZE - len(prefill_white_players))
-                prefill_black_full = (prefill_black_slots == 0)
-                prefill_white_full = (prefill_white_slots == 0)
-                # Pre-built ranges for template iteration (Django templates can't do range())
-                prefill_black_slot_range = list(range(prefill_black_slots))
-                prefill_white_slot_range = list(range(prefill_white_slots))
-        except FriendlyGame.DoesNotExist:
-            pass
+            g = resolve_join_game(
+                prefill_match_number, expected_game_id=request.GET.get('game_id'),
+                legacy_link=True,
+            )
+            prefill_game = g
+            black_ps = list(g.players.filter(team='BLACK').select_related('player'))
+            white_ps = list(g.players.filter(team='WHITE').select_related('player'))
+            prefill_black_players = [p.player.name for p in black_ps]
+            prefill_white_players = [p.player.name for p in white_ps]
+            prefill_black_slots = max(0, MAX_TEAM_SIZE - len(prefill_black_players))
+            prefill_white_slots = max(0, MAX_TEAM_SIZE - len(prefill_white_players))
+            prefill_black_full = (prefill_black_slots == 0)
+            prefill_white_full = (prefill_white_slots == 0)
+            # Pre-built ranges for template iteration (Django templates can't do range())
+            prefill_black_slot_range = list(range(prefill_black_slots))
+            prefill_white_slot_range = list(range(prefill_white_slots))
+        except JoinCodeError as exc:
+            # Never auto-resolve a stale/ambiguous invitation against a new game.
+            prefill_match_number = ''
+            messages.warning(request, str(exc))
 
     context = {
         'team_name': request.session.get('team_name', 'Guest'),
@@ -1767,17 +1752,22 @@ def rematch(request, game_id):
     # Copy time settings (is_timed, time_limit_minutes) from the original game.
     # Copy court_complex and court so presence registration fires correctly on start.
     # Do NOT copy timer_started_at or timer_expired — those are runtime state, not settings.
-    new_game = FriendlyGame.objects.create(
-        name=f"{original_game.name} - Rematch",
-        target_score=original_game.target_score,
-        status='WAITING_FOR_PLAYERS',
-        creator_player=rematch_initiator,  # rematch initiator is the new host
-        is_timed=original_game.is_timed,
-        time_limit_minutes=original_game.time_limit_minutes,
-        court_complex=original_game.court_complex,  # inherit venue — required for presence registration
-        court=original_game.court,                  # inherit specific court if set
-    )
+    try:
+        new_game = FriendlyGame.objects.create(
+            name=f"{original_game.name} - Rematch",
+            target_score=original_game.target_score,
+            status='WAITING_FOR_PLAYERS',
+            creator_player=rematch_initiator,  # rematch initiator is the new host
+            is_timed=original_game.is_timed,
+            time_limit_minutes=original_game.time_limit_minutes,
+            court_complex=original_game.court_complex,  # inherit venue — required for presence registration
+            court=original_game.court,                  # inherit specific court if set
+        )
     
+    except FriendlyJoinCodeUnavailable as exc:
+        messages.error(request, str(exc))
+        return redirect('friendly_games:game_detail', game_id=original_game.id)
+
     # Copy all players with same teams and positions
     original_players = original_game.players.all()
     

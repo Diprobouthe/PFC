@@ -257,6 +257,7 @@
 {% csrf_token %}
 <!-- Hidden POST fields — set by server when prefilling, otherwise by JS -->
 <input type="hidden" name="match_number" id="fMatchNumber" value="{% if prefill_game %}{{ prefill_game.match_number }}{% endif %}">
+<input type="hidden" name="game_id" id="fGameId" value="{% if prefill_game %}{{ prefill_game.id }}{% endif %}">
 <input type="hidden" name="team" id="fTeam">
 <input type="hidden" name="position" id="fPosition" value="MILIEU">
 <input type="hidden" name="player_name" id="fPlayerName" value="{% if auto_selected_player %}{{ auto_selected_player.name }}{% endif %}">
@@ -268,8 +269,8 @@
     <div>
         <div class="jg-label" style="margin-bottom:6px;">Game Code</div>
         <div class="jg-code-row">
-            <input type="number" class="jg-code-input" id="codeInput"
-                   placeholder="0000" maxlength="4" min="0" max="9999"
+            <input type="text" class="jg-code-input" id="codeInput"
+                   placeholder="0000" maxlength="4" pattern="[0-9]{4}"
                    inputmode="numeric" autocomplete="off"
                    {% if prefill_match_number %}value="{{ prefill_match_number }}"{% endif %}>
         </div>
@@ -372,25 +373,32 @@ const myName = '{{ auto_selected_player.name|default:""|escapejs }}';
 // ── Code input ──
 const codeInput = document.getElementById('codeInput');
 let lookupTimer = null;
+let lookupGeneration = 0;
 
 codeInput.addEventListener('input', function() {
     // Strip non-digits, cap at 4
     this.value = this.value.replace(/\D/g, '').slice(0, 4);
     clearTimeout(lookupTimer);
     hideError();
+    ++lookupGeneration;
+    showLoading(false);
+    resetGameState();
     if (this.value.length === 4) {
         lookupTimer = setTimeout(() => lookupGame(this.value), 350);
-    } else {
-        resetGameState();
     }
 });
 
 codeInput.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter' && this.value.length === 4) lookupGame(this.value);
+    if (e.key === 'Enter' && this.value.length === 4) {
+        e.preventDefault();
+        clearTimeout(lookupTimer);
+        lookupGame(this.value);
+    }
 });
 
 // ── Lookup ──
 function lookupGame(code) {
+    const generation = ++lookupGeneration;
     codeInput.classList.remove('valid', 'error');
     showLoading(true);
     resetGameState();
@@ -398,6 +406,7 @@ function lookupGame(code) {
     fetch(`{% url 'friendly_games:game_preview_api' %}?match_number=${code}`)
         .then(r => r.json())
         .then(data => {
+            if (generation !== lookupGeneration || codeInput.value !== code) return;
             showLoading(false);
             if (data.success) {
                 gameData = data;
@@ -409,6 +418,7 @@ function lookupGame(code) {
             }
         })
         .catch(() => {
+            if (generation !== lookupGeneration || codeInput.value !== code) return;
             showLoading(false);
             codeInput.classList.add('error');
             showError('Network error. Please try again.');
@@ -430,6 +440,7 @@ function renderGame(data) {
     document.getElementById('gameInfoCode').textContent = `#${game.match_number}`;
     document.getElementById('gameInfo').classList.add('show');
     document.getElementById('fMatchNumber').value = game.match_number;
+    document.getElementById('fGameId').value = String(game.id);
 
     // Render team slots
     renderSlots('slotsBlack', teams.black, 'BLACK');
@@ -514,7 +525,7 @@ function selectPos(btn) {
 
 // ── OK button readiness ──
 function checkReady() {
-    const ready = selectedTeam !== null && document.getElementById('fPlayerName').value.trim() !== '';
+    const ready = !!document.getElementById('fGameId').value && selectedTeam !== null && document.getElementById('fPlayerName').value.trim() !== '';
     document.getElementById('okBtn').classList.toggle('ready', ready);
 }
 
@@ -539,6 +550,7 @@ function resetGameState() {
     document.getElementById('cardWhite').classList.remove('selected-black', 'selected-white', 'disabled');
     document.getElementById('fTeam').value = '';
     document.getElementById('fMatchNumber').value = '';
+    document.getElementById('fGameId').value = '';
     document.getElementById('okBtn').classList.remove('ready');
 }
 
@@ -556,6 +568,7 @@ function resetGameState() {
 
 // ── Form submit guard ──
 document.getElementById('joinForm').addEventListener('submit', function(e) {
+    if (!document.getElementById('fGameId').value) { e.preventDefault(); showError('Enter the current game code.'); return; }
     if (!selectedTeam) { e.preventDefault(); showError('Please select a team.'); return; }
     if (!document.getElementById('fPlayerName').value.trim()) {
         e.preventDefault(); showError('Player name is required.'); return;
@@ -590,14 +603,9 @@ document.addEventListener('qrPlayerResolved', function(e) {
 
     function triggerPrefill() {
         const input = document.getElementById('codeInput');
-        if (!input) return;
+        if (!input || lookupGeneration !== 0) return;
         // Re-assert value in case any autofill script reset it
         input.value = _prefillCode;
-        // Only trigger lookup if the server-side preview is not already visible
-        // (i.e. prefill_game was None — game not found or expired at render time)
-        {% if not prefill_game %}
-        if (typeof lookupGame === 'function') lookupGame(_prefillCode);
-        {% endif %}
     }
 
     // Fire after a 350ms delay — long enough to survive team_pin_autofill.js
