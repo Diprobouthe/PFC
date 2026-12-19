@@ -73,6 +73,24 @@ def _ranked_candidates(qs, lat, lon, radius, fields):
     )
 
 
+def local_discovery(qs, latitude, longitude, radius_metres):
+    """Bounded local candidates around a coarse centre; never expand globally.
+
+    Include the grid rounding margin so an exact on-device proximity test
+    cannot miss a venue at a tile edge. A dense result is explicitly truncated.
+    """
+    rows = _ranked_candidates(
+        qs, latitude, longitude, radius_metres + DISCOVERY_GRID_MARGIN_METRES, (),
+    )
+    truncated = len(rows) > DISCOVERY_LIMIT
+    rows = rows[:DISCOVERY_LIMIT]
+    for row in rows:
+        row.pop("geo_h")
+        row["latitude"] = float(row["latitude"])
+        row["longitude"] = float(row["longitude"])
+    return rows, truncated
+
+
 def nearby_discovery(qs, latitude, longitude, radius_metres, *, fields=()):
     """Bounded public candidates around a coarse search centre.
 

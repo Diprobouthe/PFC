@@ -125,13 +125,18 @@ class HomeWeatherTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, 'id="homePresencePrompt"')
         config = response.context["home_presence_prompt"]
-        self.assertIn(court.pk, [c["id"] for c in config["courts"]])
-        self.assertNotIn(virtual.pk, [c["id"] for c in config["courts"]])
+        self.assertTrue(config["eligible"])
+        self.assertNotIn("courts", config)
+        self.assertContains(response, 'id="homePresenceOptIn"')
+        self.assertNotContains(response, "Lab Complex")
         self.assertFalse(config["show_name"])
         self.assertFalse(BillboardEntry.objects.exists())
         entry = BillboardEntry.objects.create(codename=code.codename,
             court_complex=court, action_type="AT_COURTS")
-        self.assertNotContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')
+        active = self.client.get(reverse("home"))
+        self.assertNotContains(active, 'id="homePresencePrompt"')
+        self.assertContains(active, 'id="homePresenceOptIn"')
+        self.assertFalse(active.context["home_presence_prompt"]["eligible"])
         BillboardEntry.objects.filter(pk=entry.pk).update(is_active=False)
         self.assertContains(self.client.get(reverse("home")), 'id="homePresencePrompt"')
 

@@ -9,7 +9,9 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib import messages
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Q, OuterRef, Subquery
+from django.core.paginator import Paginator
+from .live_score_queries import active_scoreboards
 from matches.scoreboard_time import get_scoreboard_court_complex, format_score_update_time
 from django.urls import reverse
 import json
@@ -174,35 +176,36 @@ def _broadcast_score(scoreboard, score_update=None):
 
 
 def live_scores_list(request):
-    """
-    Display all active live scoreboards.
-    This is the main /live-scores/ page.
-    """
+    """List active scoreboards, with at most 20 rows per request."""
     from friendly_games.expiration import expire_stale_friendly_games
     expire_stale_friendly_games()
-    # Get all active scoreboards
-    active_scoreboards = LiveScoreboard.objects.filter(is_active=True).order_by('-updated_at')
-    
-    # Separate tournament and friendly game scoreboards
-    tournament_scoreboards = []
-    friendly_scoreboards = []
-    
-    for scoreboard in active_scoreboards:
-        if scoreboard.tournament_match:
-            # Only show if tournament match is in active state
-            if scoreboard.tournament_match.status in ['active', 'pending_verification']:
-                tournament_scoreboards.append(scoreboard)
-        elif scoreboard.friendly_game:
-            # Only show if friendly game is in active state
-            if scoreboard.friendly_game.status in ['ACTIVE', 'READY']:
-                friendly_scoreboards.append(scoreboard)
-    
+    qs = active_scoreboards()
+    kind = request.GET.get("kind", "")
+    if kind == "tournament":
+        qs = qs.filter(tournament_match__isnull=False)
+    elif kind == "friendly":
+        qs = qs.filter(tournament_match__isnull=True)
+    else:
+        kind = ""
+
+    # Resolve updater names in the page query, not one lookup per rendered row.
+    names = PlayerCodename.objects.filter(
+        codename=OuterRef("last_updated_by")
+    ).values("player__name")[:1]
+    qs = qs.select_related(
+        "tournament_match__team1", "tournament_match__team2",
+        "tournament_match__tournament", "friendly_game",
+    ).annotate(updater_name=Subquery(names))
+    page = Paginator(qs, 20).get_page(request.GET.get("page"))
+    rows = list(page.object_list)
+    page.object_list = rows
     context = {
-        'tournament_scoreboards': tournament_scoreboards,
-        'friendly_scoreboards': friendly_scoreboards,
-        'total_active': len(tournament_scoreboards) + len(friendly_scoreboards),
+        'tournament_scoreboards': [row for row in rows if row.tournament_match_id],
+        'friendly_scoreboards': [row for row in rows if not row.tournament_match_id],
+        'total_active': page.paginator.count,
+        'page_obj': page,
+        'kind': kind,
     }
-    
     return render(request, 'matches/live_scores_list.html', context)
 
 

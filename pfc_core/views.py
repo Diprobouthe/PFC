@@ -4,15 +4,19 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.views.decorators.cache import never_cache
+from pfc_core.geography import local_discovery, valid_coordinate_rows
+from pfc_core.nearby_views import coarse_coordinates
 from teams.utils import get_team_info_from_session
 from teams.models import PlayerProfile
 from billboard.analytics_utils import get_current_occupancy, get_total_current_occupancy
 from billboard.presence_prefs import UserPresencePrefs
 from courts.models import CourtComplex
 from friendly_games.court_utils import SESSION_PREF_COMPLEX_KEY
-from matches.models import LiveScoreboard
+from matches.live_score_queries import active_scoreboards
 import requests
+import json
 
 
 HOME_WEATHER_CACHE_KEY = 'pfc:home-weather:current:v1'
@@ -142,43 +146,58 @@ def _resolve_home_court_complex(request, prefs):
 
 
 def _get_home_live_scoreboards():
-    """Return currently live, read-only scoreboards for the compact home summary.
-
-    The existing LiveScoreboard and underlying Match/FriendlyGame states remain
-    authoritative.  This only exposes the same current games already visible on
-    the existing live-score list and links to its existing detail view.
-    """
-    scoreboards = (
-        LiveScoreboard.objects.filter(is_active=True)
-        .select_related(
-            'tournament_match__team1',
-            'tournament_match__team2',
-            'friendly_game',
-        )
-        .order_by('-updated_at')
-    )
-    return [scoreboard for scoreboard in scoreboards if scoreboard.is_match_active()]
+    """Count in SQL and fetch only three scoreboards for the Home summary."""
+    qs = active_scoreboards()
+    total = qs.count()
+    preview = list(qs.select_related(
+        'tournament_match__team1',
+        'tournament_match__team2',
+        'friendly_game',
+    )[:3]) if total else []
+    return total, preview
 
 
-def _home_presence_prompt(request, player, prefs):
-    """Client-side proximity hint only; never a check-in or GPS request."""
+def _home_presence_prompt(request, player, prefs, here_available):
+    """Fixed-size config; no venue catalogue or device location in Home."""
     codename = request.session.get("player_codename")
-    if not player or not codename:
+    if not player or not codename or not here_available:
         return None
     from billboard.presence_query import current_player_court_presence
-    if current_player_court_presence(codename.upper()).exists():
-        return None
-    courts = list(CourtComplex.objects.filter(
-        latitude__isnull=False, longitude__isnull=False,
-    ).order_by("pk").values("id", "name", "latitude", "longitude"))
-    if not courts:
-        return None
     return {
         "player_id": player.pk,
         "radius": float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
-        "courts": courts,
+        "eligible": not current_player_court_presence(codename.upper()).exists(),
         "show_name": not bool(prefs and prefs.last_anonymous_choice),
     }
+
+
+@never_cache
+@require_POST
+def home_presence_candidates(request):
+    """Read-only, coarse local venue lookup after the browser user's opt-in.
+
+    No player position, check-in or preference is written by this endpoint.
+    Keep exact coordinates and reported accuracy in the browser until confirm.
+    """
+    from pfc_core.session_utils import CodenameSessionManager, TeamPinSessionManager
+    codename = CodenameSessionManager.get_logged_in_codename(request)
+    if not codename or not TeamPinSessionManager.get_player_by_codename(codename):
+        return JsonResponse({"ok": False}, status=401)
+    if len(request.body) > 1024:
+        return JsonResponse({"ok": False}, status=400)
+    try:
+        data = json.loads(request.body)
+        if not isinstance(data, dict) or set(data) != {"latitude", "longitude"}:
+            raise ValueError
+        latitude, longitude = coarse_coordinates(data)
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return JsonResponse({"ok": False}, status=400)
+    # The existing hint uses radius + min(accuracy, radius), at most 2*radius.
+    rows, truncated = local_discovery(
+        CourtComplex.objects.all(), latitude, longitude,
+        2 * float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
+    )
+    return JsonResponse({"ok": True, "venues": rows, "truncated": truncated})
 
 
 def home(request):
@@ -221,12 +240,9 @@ def home(request):
         home_player_team = logged_in_player.team
 
     # Same manual check-in defaults as Billboard; no location check on GET.
-    presence_prompt = _home_presence_prompt(request, logged_in_player, here_prefs)
-    # A nonempty prompt already proves that a GPS-capable court exists.
-    here_available = bool(codename and (
-        presence_prompt or CourtComplex.objects.filter(
-            latitude__isnull=False, longitude__isnull=False).exists()
-    ))
+    here_available = bool(codename and valid_coordinate_rows(CourtComplex.objects.all()).exists())
+    presence_prompt = _home_presence_prompt(request, logged_in_player, here_prefs, here_available)
+    live_count, live_preview = _get_home_live_scoreboards()
     context = {
         'home_here_show_name': not bool(here_prefs and here_prefs.last_anonymous_choice),
         'home_here_available': here_available,
@@ -237,7 +253,8 @@ def home(request):
         'court_source': court_source,
         'home_player_profile': home_player_profile,
         'home_player_team': home_player_team,
-        'home_live_scoreboards': _get_home_live_scoreboards(),
+        'home_live_scoreboards': live_preview,
+        'home_live_count': live_count,
         'home_presence_prompt': presence_prompt,
     }
 

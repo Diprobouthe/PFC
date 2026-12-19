@@ -73,14 +73,17 @@ class GeographicScaleTests(TestCase):
     def test_public_discovery_uses_same_geography_for_businesses(self):
         business = Sponsor.objects.create(name="Local partner", public_address="Public",
             discoverable=True, latitude=37.98, longitude=23.72)
+        before = self.search("community:nearby_businesses_search")
         Sponsor.objects.bulk_create([
             Sponsor(name=f"Remote partner {i}", public_address="Public",
                     discoverable=True, latitude=50, longitude=2)
-            for i in range(1000)
-        ])
+            for i in range(10000)
+        ], batch_size=1000)
         response = self.search("community:nearby_businesses_search")
         self.assertEqual(response.status_code, 200)
         self.assertEqual([v["id"] for v in response.json()["venues"]], [business.pk])
+        self.assertEqual(before.json(), response.json())
+        self.assertEqual(len(before.content), len(response.content))
         self.assertNotContains(self.client.get(reverse("community:nearby_businesses")), business.name)
         directory = self.client.get(reverse("community:business_directory"))
         self.assertEqual(len(directory.context["page_obj"]), 50)

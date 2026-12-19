@@ -20,6 +20,18 @@ on:
       - 'pfc_core/views.py'
       - 'billboard/analytics_utils.py'
       - 'pfc_core/tests/test_home_weather.py'
+      - 'pfc_core/tests/test_home_scale.py'
+      - 'pfc_core/nearby_views.py'
+      - 'pfc_core/geography.py'
+      - 'pfc_core/urls.py'
+      - 'templates/partials/home_presence_prompt.html'
+      - 'static/js/home_presence_prompt.js'
+      - 'pfc_core/tests/test_home_presence_prompt.js'
+      - 'matches/live_score_queries.py'
+      - 'matches/views_scoreboard.py'
+      - 'templates/matches/live_scores_list.html'
+      - 'billboard/presence_views.py'
+      - 'billboard/templates/billboard/billboard_list.html'
       - 'pfc_core/tests/test_pwa_navigation*'
       - 'pfc_core/tests/test_notification_transport.js'
       - 'invites/**'
@@ -61,7 +73,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check
-      - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_lightweight_messages --verbosity 2
+      - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_home_scale pfc_core.tests.test_lightweight_messages --verbosity 2
       - name: Collect production-versioned assets
         env:
           PFC_HASH_STATIC: '1'
@@ -72,5 +84,6 @@ jobs:
         run: python manage.py test pfc_core.tests.test_static_release --verbosity 2
       - run: node pfc_core/tests/test_service_worker_cache.js
       - run: node pfc_core/tests/test_pwa_navigation.js
+      - run: node pfc_core/tests/test_home_presence_prompt.js
       - run: node pfc_core/tests/test_notification_transport.js
       - run: node pfc_core/tests/test_recent_contacts.js

@@ -540,10 +540,10 @@ button.home-qr-panel { border-color: #c8d6f8; cursor: pointer; }
     {% if home_live_scoreboards %}
     <section class="home-live-card" aria-label="{% translate 'Live Now' %}">
         <div class="home-live-heading">
-            <div class="home-live-title"><i class="fas fa-circle home-live-dot" aria-hidden="true"></i> {% blocktranslate count counter=home_live_scoreboards|length %}LIVE NOW — {{ counter }} match{% plural %}LIVE NOW — {{ counter }} matches{% endblocktranslate %}</div>
+            <div class="home-live-title"><i class="fas fa-circle home-live-dot" aria-hidden="true"></i> {% blocktranslate count counter=home_live_count %}LIVE NOW — {{ counter }} match{% plural %}LIVE NOW — {{ counter }} matches{% endblocktranslate %}</div>
             <a href="{% url 'live_scores_list' %}" class="home-live-all">{% translate "View all" %} <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
         </div>
-        {% for scoreboard in home_live_scoreboards|slice:":3" %}
+        {% for scoreboard in home_live_scoreboards %}
         <a href="{% url 'scoreboard_embed' scoreboard.id %}" class="home-live-row">
             <span class="home-live-badge">LIVE</span>
             <span class="home-live-match">{{ scoreboard.get_team1_name }} — {{ scoreboard.get_team2_name }}</span>
