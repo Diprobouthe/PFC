@@ -32,6 +32,11 @@ class NearbyCourtsTests(TestCase):
         self.assertContains(self.client.get(reverse("nearby_courts") + "?locate=1"),
                             'data-auto-locate="true"')
         self.assertContains(response, 'id="r25" value="25" checked')
+        self.assertContains(response, 'class="nearby-radius-options"')
+        self.assertContains(response, 'for="r25">25</label>')
+        self.assertNotContains(response, 'for="r25">25 km</label>')
+        html = response.content.decode()
+        self.assertLess(html.index('id="nearby-results"'), html.index("Distances are straight-line estimates."))
 
     def test_opt_out_immediately_hides_venue_without_changing_directory(self):
         self.public.discoverable = False
