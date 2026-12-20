@@ -6,7 +6,7 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.contrib import messages
 from django.http import JsonResponse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_GET
 from django.views.decorators.csrf import csrf_protect
 from django.utils import timezone
 from django.db import transaction
@@ -156,17 +156,20 @@ def get_available_scenarios():
 def simple_creator_home(request):
     """Simple tournament creator home page"""
     from community.prize_creator import context as prize_context
-    from simple_creator.venue_policy import selectable_venues, is_virtual_venue
-    venues = [
-        {"id": v.pk, "name": v.name, "is_virtual": is_virtual_venue(v),
-         "available_count": v.available_count}
-        for v in selectable_venues()
-    ]
+    from simple_creator.venue_policy import virtual_venue, venue_payload
+    virtual = virtual_venue()
+    venues = [venue_payload(virtual)] if virtual else []
     return render(request, 'simple_creator.html', {
         'scenarios': get_available_scenarios(),
         **prize_context(request),
         'venues': venues,
     })
+
+
+@require_GET
+def simple_creator_venue_search(request):
+    from simple_creator.venue_policy import venue_page
+    return JsonResponse(venue_page(request))
 
 
 def create_simple_tournament(request):

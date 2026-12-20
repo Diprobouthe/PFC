@@ -102,3 +102,51 @@ class SimpleCreatorVenueTests(TestCase):
         self.assertContains(response, 'PFC Virtual Courts')
         self.assertNotContains(response, '>No GPS')
         self.assertEqual(response.context["venues"][0]["id"], self.virtual.pk)
+
+    def test_search_is_bounded_and_preserves_eligibility(self):
+        from simple_creator.venue_policy import VENUE_PAGE_SIZE
+        self.physical.description = "Athens Greece"
+        self.physical.save(update_fields=["description"])
+        self.physical.courts.update(is_available=False)
+        CourtComplex.objects.create(name="Empty Athens", latitude=37, longitude=23)
+        invalid = CourtComplex.objects.create(name="Invalid Athens", latitude=91, longitude=23)
+        invalid.courts.add(self.other.courts.get())
+        extra = CourtComplex.objects.bulk_create([
+            CourtComplex(name=f"Athens {i:04d}", latitude=37, longitude=23)
+            for i in range(250)
+        ])
+        through = CourtComplex.courts.through
+        court_id = self.other.courts.get().pk
+        through.objects.bulk_create([
+            through(courtcomplex_id=v.pk, court_id=court_id)
+            for v in extra
+        ])
+        home = self.client.get(reverse("simple_creator_home"))
+        self.assertEqual([v["id"] for v in home.context["venues"]], [self.virtual.pk])
+        self.assertNotContains(home, "Athens 0000")
+        url = reverse("simple_creator_venue_search")
+        first = self.client.get(url, {"q": "Athens"}).json()
+        second = self.client.get(url, {"q": "Athens", "page": 2}).json()
+        self.assertEqual(len(first["venues"]), VENUE_PAGE_SIZE)
+        self.assertTrue(first["has_next"])
+        self.assertTrue(second["has_previous"])
+        self.assertFalse({v["id"] for v in first["venues"]} & {v["id"] for v in second["venues"]})
+        result = self.client.get(url, {"q": "Greece"}).json()
+        self.assertEqual(result["venues"], [{"id": self.physical.pk, "name": "Real",
+                                            "is_virtual": False, "available_count": 0}])
+        for term in ("Empty Athens", "Invalid Athens", "No GPS", "PFC Virtual Courts"):
+            self.assertEqual(self.client.get(url, {"q": term}).json()["venues"], [])
+        self.assertEqual(self.client.post(url).status_code, 405)
+
+    def test_direct_resolution_and_ambiguous_virtual(self):
+        from simple_creator.venue_policy import resolve_venue
+        with self.assertNumQueries(1):
+            self.assertEqual(resolve_venue(self.physical.pk).pk, self.physical.pk)
+        self.assertIsNone(resolve_venue(str(2**80)))
+        duplicate = CourtComplex.objects.create(name="PFC Virtual Courts")
+        self.assertEqual(resolve_venue(None).pk, self.virtual.pk)
+        duplicate.courts.add(self.other.courts.get())
+        self.assertIsNone(resolve_venue(None))
+        self.assertIsNone(resolve_venue(self.virtual.pk))
+        self.assertEqual(self.client.get(reverse("simple_creator_home")).context["venues"], [])
+        self.assertEqual(resolve_venue(self.physical.pk).pk, self.physical.pk)
