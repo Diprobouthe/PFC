@@ -50,7 +50,9 @@ def register_players_at_court(court_complex, codenames, *,
     if not court_complex or not codenames:
         return
     with transaction.atomic():
-        CourtComplex.objects.select_for_update().get(pk=court_complex.pk)
+        locked_complex = CourtComplex.objects.select_for_update().get(pk=court_complex.pk)
+        if not locked_complex.operational_enabled:
+            return
         now = timezone.now()
         expiry = now + timedelta(minutes=PRESENCE_MINUTES)
         refresh_cutoff = now + timedelta(minutes=REFRESH_WHEN_REMAINING_MINUTES)

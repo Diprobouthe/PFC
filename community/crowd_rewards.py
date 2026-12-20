@@ -24,6 +24,9 @@ def process_crowd_report(event_id):
     event = CrowdReportEvent.objects.filter(pk=event_id).first()
     if not event or event.rewarded or not _eligible(config, event.player_id, event.created_at):
         return
+    from courts.models import CourtComplex
+    if not CourtComplex.objects.filter(pk=event.court_id_snapshot, operational_enabled=True, community_rewards_enabled=True).exists():
+        return
     if CrowdReportEvent.objects.filter(
         player_id=event.player_id, rewarded=True,
         created_at__gte=event.created_at - timedelta(minutes=COOLDOWN_MINUTES),
@@ -48,7 +51,7 @@ def process_crowd_report(event_id):
 def record_report(report, codename, count):
     """Capture each successful submitted report, not a confirmation."""
     config = pilot_config()
-    if not config:
+    if not config or not report.court_complex.allows_venue_rewards():
         return
     try:
         with transaction.atomic():

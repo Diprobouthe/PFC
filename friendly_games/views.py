@@ -103,7 +103,7 @@ def _eligible_friendly_court_players(court_complex):
     may come from any recognized source. Creator GPS is checked separately.
     Players actively involved in another Friendly or tournament Match are removed.
     """
-    if not court_complex or not court_complex.has_coordinates():
+    if not court_complex or not court_complex.allows_physical_operation():
         return []
     from billboard.presence_query import current_court_presence
     from billboard.presence_prefs import UserPresencePrefs
@@ -182,7 +182,7 @@ def available_court_players_api(request):
             'ok': False,
             'error': _('This Court Complex is not permitted for your Friendly Game.'),
         }, status=403)
-    if not court_complex.has_coordinates():
+    if not court_complex.allows_physical_operation():
         return JsonResponse({
             'ok': False,
             'error': _('This Court Complex does not yet have a location configured for nearby-player access.'),

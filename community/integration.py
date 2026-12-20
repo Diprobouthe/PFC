@@ -75,7 +75,7 @@ def process_presence(entry_id):
     config = pilot_config()
     if not config:
         return
-    entry = BillboardEntry.objects.filter(pk=entry_id).first()
+    entry = BillboardEntry.objects.select_related('court_complex').filter(pk=entry_id).first()
     if not entry or entry.action_type != "AT_COURTS" or (
         entry.presence_source != BillboardEntry.PRESENCE_SOURCE_MANUAL
     ) or entry.location_verification not in {
@@ -83,6 +83,8 @@ def process_presence(entry_id):
         BillboardEntry.LOCATION_VERIFICATION_ACCURACY_ASSISTED,
         BillboardEntry.LOCATION_VERIFICATION_USER_CONFIRMED_AMBIGUOUS,
     }:
+        return
+    if not entry.court_complex or not entry.court_complex.allows_venue_rewards():
         return
     # Actual server-created timestamp, never client scheduled_date.
     _grant(config, _player_id(entry.codename), "presence", "billboard_entry",

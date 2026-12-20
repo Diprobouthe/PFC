@@ -65,7 +65,7 @@ def api_community_report(request):
     court_id = data.get("court_id")
     if not court_id:
         return JsonResponse({"ok": False, "error": "court_id required"}, status=400)
-    court = CourtComplex.objects.filter(pk=court_id).first()
+    court = CourtComplex.objects.filter(pk=court_id, operational_enabled=True).first()
     if not court:
         return JsonResponse({"ok": False, "error": "Court not found"}, status=404)
 
@@ -104,7 +104,7 @@ def api_community_confirm(request):
     court_id = data.get("court_id")
     if not court_id:
         return JsonResponse({"ok": False, "error": "court_id required"}, status=400)
-    court = CourtComplex.objects.filter(pk=court_id).first()
+    court = CourtComplex.objects.filter(pk=court_id, operational_enabled=True).first()
     if not court:
         return JsonResponse({"ok": False, "error": "Court not found"}, status=404)
 

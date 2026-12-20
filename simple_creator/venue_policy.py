@@ -12,14 +12,14 @@ def is_virtual_venue(venue):
 
 
 def is_physical_venue(venue):
-    return (venue.name != VIRTUAL_NAME and venue.has_coordinates()
+    return (venue.name != VIRTUAL_NAME and venue.allows_physical_operation()
             and -90 <= venue.latitude <= 90 and -180 <= venue.longitude <= 180)
 
 
 def _with_courts():
     return CourtComplex.objects.filter(Exists(
         CourtComplex.courts.through.objects.filter(courtcomplex_id=OuterRef("pk"))
-    ))
+    ), operational_enabled=True)
 
 
 def _with_counts(venues):

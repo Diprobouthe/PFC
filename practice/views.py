@@ -1069,7 +1069,7 @@ def session_history(request):
 def court_complexes_api(request):
     """Return list of court complexes for the session start form."""
     from courts.models import CourtComplex
-    complexes = CourtComplex.objects.all().order_by('name')
+    complexes = CourtComplex.objects.filter(operational_enabled=True).order_by('name')
     data = []
     for cc in complexes:
         data.append({

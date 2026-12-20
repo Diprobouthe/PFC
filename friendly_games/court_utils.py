@@ -71,7 +71,7 @@ def courts_for_complex_json(complex_id):
     complex selector changes.
     """
     try:
-        cc = CourtComplex.objects.get(pk=complex_id)
+        cc = CourtComplex.objects.get(pk=complex_id, operational_enabled=True)
         return [
             {'id': c.pk, 'number': c.number, 'is_available': c.is_available}
             for c in cc.courts.order_by('number')
@@ -91,7 +91,7 @@ def _pick_court_from_complex(complex_id):
     Returns (None, None) if the complex doesn't exist.
     """
     try:
-        cc = CourtComplex.objects.get(pk=complex_id)
+        cc = CourtComplex.objects.get(pk=complex_id, operational_enabled=True)
     except CourtComplex.DoesNotExist:
         logger.warning(f"CourtComplex id={complex_id} not found")
         return None, None

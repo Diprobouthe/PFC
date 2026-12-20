@@ -51,6 +51,8 @@ def register_melee_tournament_presence(tournament_id):
         return 0
 
     complex_id = complex_ids[0]
+    if not CourtComplex.objects.filter(pk=complex_id, operational_enabled=True).exists():
+        return 0
     game_ref = f"tournament:{tournament_id}"
     existing = set(
         BillboardEntry.objects.filter(

@@ -130,14 +130,14 @@ def _resolve_home_court_complex(request, prefs):
     Returns (CourtComplex | None, source_label: str)
     """
     # 1. Billboard prefs (most reliable — updated every time a BillboardEntry is saved)
-    if prefs and prefs.last_court_complex_id:
+    if prefs and prefs.last_court_complex_id and prefs.last_court_complex.operational_enabled:
         return prefs.last_court_complex, 'prefs'
 
     # 2. Session preference (set by friendly game / court selection)
     pref_complex_id = request.session.get(SESSION_PREF_COMPLEX_KEY)
     if pref_complex_id:
         try:
-            cc = CourtComplex.objects.get(pk=pref_complex_id)
+            cc = CourtComplex.objects.get(pk=pref_complex_id, operational_enabled=True)
             return cc, 'session'
         except CourtComplex.DoesNotExist:
             pass
@@ -194,7 +194,7 @@ def home_presence_candidates(request):
         return JsonResponse({"ok": False}, status=400)
     # The existing hint uses radius + min(accuracy, radius), at most 2*radius.
     rows, truncated = local_discovery(
-        CourtComplex.objects.all(), latitude, longitude,
+        CourtComplex.objects.filter(operational_enabled=True), latitude, longitude,
         2 * float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
     )
     return JsonResponse({"ok": True, "venues": rows, "truncated": truncated})
@@ -240,7 +240,7 @@ def home(request):
         home_player_team = logged_in_player.team
 
     # Same manual check-in defaults as Billboard; no location check on GET.
-    here_available = bool(codename and valid_coordinate_rows(CourtComplex.objects.all()).exists())
+    here_available = bool(codename and valid_coordinate_rows(CourtComplex.objects.filter(operational_enabled=True)).exists())
     presence_prompt = _home_presence_prompt(request, logged_in_player, here_prefs, here_available)
     live_count, live_preview = _get_home_live_scoreboards()
     context = {

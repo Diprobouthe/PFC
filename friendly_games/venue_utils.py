@@ -7,7 +7,6 @@ The non-geolocated complex remains the virtual venue.
 
 from django.utils.translation import gettext_lazy as _
 
-from django.db.models import Q
 from billboard.models import BillboardEntry
 from billboard.presence_query import current_presence
 from courts.models import CourtComplex
@@ -30,6 +29,7 @@ def _current_creator_presence_complex(request, creator_codename=None):
 
     entry = current_presence(BillboardEntry.objects.filter(
         codename__iexact=codename,
+        court_complex__operational_enabled=True,
         court_complex__latitude__isnull=False,
         court_complex__longitude__isnull=False,
     )).select_related("court_complex").order_by(
@@ -47,7 +47,7 @@ def get_allowed_friendly_complexes(request, creator_codename=None):
     complex plus the virtual complex; others may use only the virtual complex.
     """
     virtual_complexes = list(CourtComplex.objects.filter(
-        Q(latitude__isnull=True) | Q(longitude__isnull=True),
+        operational_enabled=True, latitude__isnull=True, longitude__isnull=True,
     ).order_by("name", "pk")[:2])
     if len(virtual_complexes) != 1:
         raise FriendlyVenueError(
