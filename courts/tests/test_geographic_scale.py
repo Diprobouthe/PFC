@@ -55,6 +55,16 @@ class GeographicScaleTests(TestCase):
         self.assertNotContains(self.client.get(reverse("nearby_courts")), "Remote 9999")
         self.assertLess(len(response.content), 1000)
 
+    def test_catalogue_only_venues_remain_discoverable_but_are_not_gps_candidates(self):
+        local = court("Operational", 37.98, 23.72, discoverable=True)
+        imported = court("Catalogue only", 37.98, 23.72, discoverable=True,
+                         operational_enabled=False, community_rewards_enabled=False)
+        self.assertEqual({v["id"] for v in self.search().json()["venues"]}, {local.pk, imported.pk})
+        selected, assessment = resolve_presence_venue(latitude=37.98, longitude=23.72)
+        self.assertEqual(selected.pk, local.pk)
+        self.assertTrue(assessment.allowed)
+        self.assertEqual(assessment.overlapping_complexes, (local,))
+
     def test_dateline_poles_and_exact_distance(self):
         west = court("West", 0, -179.9995)
         east = court("East", 0, 179.9995)

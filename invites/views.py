@@ -91,7 +91,7 @@ def invite_hub(request):
     Requires player to be logged in via codename session.
     """
     player = _get_current_player(request)
-    courts = CourtComplex.objects.all().order_by("name")
+    courts = CourtComplex.objects.filter(operational_enabled=True).order_by("name")
     tournaments = Tournament.objects.filter(
         is_active=True
     ).order_by("name")
@@ -173,7 +173,9 @@ def send_invite(request):
         court = None
         court_id = data.get("play_court_id")
         if court_id:
-            court = CourtComplex.objects.filter(pk=court_id).first()
+            court = CourtComplex.objects.filter(pk=court_id, operational_enabled=True).first()
+            if court is None:
+                return JsonResponse({"error": "Court complex is not available for play"}, status=400)
 
         play_notes = str(data.get("play_notes", ""))[:200]
 

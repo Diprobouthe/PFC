@@ -824,7 +824,7 @@ def get_available_courts(request):
         return JsonResponse({'error': 'Complex ID required'}, status=400)
     
     try:
-        court_complex = CourtComplex.objects.get(id=complex_id)
+        court_complex = CourtComplex.objects.get(id=complex_id, operational_enabled=True)
         available_courts = Court.objects.filter(
             courtcomplex=court_complex,
             is_available=True
