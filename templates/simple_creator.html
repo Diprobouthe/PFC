@@ -214,6 +214,18 @@
                             <option value="{{ venue.id }}" data-virtual="{{ venue.is_virtual|yesno:'true,false' }}" data-capacity="{{ venue.available_count }}" {% if venue.is_virtual %}selected{% endif %}>{{ venue.name }}{% if venue.is_virtual %} — Free{% endif %}</option>
                             {% endfor %}
                         </select>
+                        <div class="mt-2">
+                            <label class="form-label visually-hidden" for="venue-search">Find a physical Court Complex</label>
+                            <div class="input-group">
+                                <input class="form-control" id="venue-search" type="search" maxlength="120" placeholder="Find physical courts..." autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" id="venue-search-button">Search</button>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mt-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="venue-prev" hidden>Previous</button>
+                                <span class="form-text" id="venue-search-status" aria-live="polite"></span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="venue-next" hidden>Next</button>
+                            </div>
+                        </div>
                         <div id="venue-voucher-section" class="mt-3" hidden>
                             <label class="form-label" for="venue_voucher_code">Venue Voucher</label>
                             <input class="form-control" type="text" name="venue_voucher_code" id="venue_voucher_code" maxlength="20" autocomplete="off" disabled>
@@ -530,6 +542,61 @@
                 const selected = dropdown && dropdown.options[dropdown.selectedIndex];
                 updateCourtOptions(selected && selected.dataset.maxCourts, selected && selected.dataset.recommendedCourts);
             }
+            const venueSearch = document.getElementById('venue-search');
+            const venueStatus = document.getElementById('venue-search-status');
+            const venuePrev = document.getElementById('venue-prev');
+            const venueNext = document.getElementById('venue-next');
+            let searchVersion = 0;
+            let searchedQuery = '';
+            let venuePage = 1;
+
+            async function searchVenues(query, page) {
+                const version = ++searchVersion;
+                venuePrev.hidden = venueNext.hidden = true;
+                venueStatus.textContent = 'Searching…';
+                try {
+                    const params = new URLSearchParams({q: query, page: String(page)});
+                    const response = await fetch("{% url 'simple_creator_venue_search' %}?" + params);
+                    if (!response.ok) throw new Error('Search failed');
+                    const data = await response.json();
+                    if (version !== searchVersion) return;
+                    const selectedId = venueSelect.value;
+                    // Keep the virtual default and the actual selection across searches.
+                    for (const option of Array.from(venueSelect.options)) {
+                        if (option.value && option.dataset.virtual !== 'true' && option.value !== selectedId) {
+                            option.remove();
+                        }
+                    }
+                    const existing = new Set(Array.from(venueSelect.options, option => option.value));
+                    for (const venue of data.venues) {
+                        if (existing.has(String(venue.id))) continue;
+                        const option = new Option(venue.name, String(venue.id));
+                        option.dataset.virtual = 'false';
+                        option.dataset.capacity = String(venue.available_count);
+                        venueSelect.appendChild(option);
+                    }
+                    venueSelect.value = selectedId;
+                    searchedQuery = query;
+                    venuePage = data.page;
+                    venuePrev.hidden = !data.has_previous;
+                    venueNext.hidden = !data.has_next;
+                    venueStatus.textContent = data.venues.length ? 'Select a Court Complex above.' : 'No matching physical courts.';
+                } catch (error) {
+                    if (version === searchVersion) venueStatus.textContent = 'Search unavailable. Try again.';
+                }
+            }
+
+            document.getElementById('venue-search-button').addEventListener('click',
+                () => searchVenues(venueSearch.value.trim(), 1));
+            venueSearch.addEventListener('keydown', event => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    searchVenues(venueSearch.value.trim(), 1);
+                }
+            });
+            venuePrev.addEventListener('click', () => searchVenues(searchedQuery, venuePage - 1));
+            venueNext.addEventListener('click', () => searchVenues(searchedQuery, venuePage + 1));
+
             venueSelect.addEventListener('change', updateVenue);
             updateVenue();
 

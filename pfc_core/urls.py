@@ -53,6 +53,7 @@ urlpatterns = [
 
     # Simple Tournament Creator
     path('simple/', simple_creator.simple_creator_home, name='simple_creator_home'),
+    path('simple/venues/', simple_creator.simple_creator_venue_search, name='simple_creator_venue_search'),
     path('simple/create/', simple_creator.create_simple_tournament, name='create_simple_tournament'),
     path('simple/success/', simple_creator.simple_creator_success, name='simple_creator_success'),
     path('simple/manage/<int:tournament_id>/', simple_creator.manage_tournament, name='manage_tournament'),
