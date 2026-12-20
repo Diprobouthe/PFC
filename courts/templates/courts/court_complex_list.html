@@ -50,18 +50,18 @@
                             <div class="row text-center">
                                 <div class="col-6">
                                     <small class="text-muted">{% translate "Courts" context "petanque playing areas venue count" %}</small><br>
-                                    <strong>{{ complex.directory_court_count }}</strong>
+                                    <strong>{% if complex.operational_enabled %}{{ complex.directory_court_count }}{% else %}{% translate "Not enabled" %}{% endif %}</strong>
                                 </div>
                                 <div class="col-6">
                                     <small class="text-muted">{% translate "Access" %}</small><br>
                                     <span class="text-warning">
-                                        {% for i in "12345" %}
+                                        {% if complex.public_accessibility is None %}{% translate "Unknown" %}{% else %}{% for i in "12345" %}
                                             {% if forloop.counter <= complex.public_accessibility %}
                                                 <i class="fas fa-star"></i>
                                             {% else %}
                                                 <i class="far fa-star"></i>
                                             {% endif %}
-                                        {% endfor %}
+                                        {% endfor %}{% endif %}
                                     </span>
                                 </div>
                             </div>

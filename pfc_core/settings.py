@@ -387,6 +387,8 @@ else:
     EMAIL_BACKEND      = "django.core.mail.backends.console.EmailBackend"
     DEFAULT_FROM_EMAIL = "noreply@pfc.events"
 ADMINS = [("Admin", os.environ.get("ADMIN_EMAIL", "admin@pfc.events"))]
+# Public venue enquiries use the club mailbox, not the private admin or sender.
+PFC_VENUE_CONTACT_EMAIL = os.environ.get("PFC_VENUE_CONTACT_EMAIL", "petaempire@gmail.com")
 
 # ============================================================================
 # FEATURE FLAGS

@@ -43,16 +43,16 @@ class CourtComplex(models.Model):
         null=True, blank=True
     )
     has_shadow_daytime = models.BooleanField(
-        default=False, 
+        default=False, null=True, blank=True,
         help_text="Whether the complex has natural shade during daytime"
     )
     has_night_lighting = models.BooleanField(
-        default=False, 
+        default=False, null=True, blank=True,
         help_text="Whether the complex has lighting for night play"
     )
     public_accessibility = models.IntegerField(
         choices=[(i, f"{i} star{'s' if i != 1 else ''}") for i in range(1, 6)],
-        default=3,
+        default=3, null=True, blank=True,
         help_text="Public accessibility rating (1-5 scale)"
     )
     
@@ -229,6 +229,12 @@ class CourtImportCandidate(models.Model):
     timezone_name = models.CharField(max_length=100)
     attribution = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+    published_complex = models.OneToOneField(
+        CourtComplex, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="import_source",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

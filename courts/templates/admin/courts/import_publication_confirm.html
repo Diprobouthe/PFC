@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Only ready records will be published, with no assigned courts, gameplay or Community Benefits. Possible duplicates remain staged.</p>
+<table>
+<thead><tr><th>Candidate</th><th>Status</th><th>Details</th></tr></thead>
+<tbody>{% for row in results %}<tr><td>{{ row.name }}</td><td>{{ row.status }}</td><td>{{ row.detail }}</td></tr>{% endfor %}</tbody>
+</table>
+<form method="post">
+  {% csrf_token %}
+  {% for pk in candidate_ids %}<input type="hidden" name="_selected_action" value="{{ pk }}">{% endfor %}
+  <input type="hidden" name="action" value="publish_reviewed">
+  <input type="hidden" name="confirm_publish" value="yes">
+  <input type="submit" value="Publish ready entries">
+  <a href="{% url 'admin:courts_courtimportcandidate_changelist' %}">Cancel</a>
+</form>
+{% endblock %}

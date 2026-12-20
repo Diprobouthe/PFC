@@ -125,10 +125,10 @@
 
   <header class="venue-hero">
     {% translate "Physical court complex" as physical_court_label %}
-    {% if not live_venue.is_physical %}{% translate "Court complex" as physical_court_label %}{% endif %}
+    {% if not complex.operational_enabled %}{% translate "Discovery only" as physical_court_label %}{% elif not live_venue.is_physical %}{% translate "Court complex" as physical_court_label %}{% endif %}
     {% include "partials/place_cover.html" with place_name=complex.name place_location=complex.location_description place_image=photos.0.image place_alt=photos.0.caption place_kind=physical_court_label place_icon="fa-bowling-ball" only %}
     <div class="venue-stats">
-      <div class="venue-stat"><span class="venue-stat-num">{{ courts|length }}</span><span class="venue-stat-label">{% translate "Courts" %}</span></div>
+      <div class="venue-stat"><span class="venue-stat-num">{% if complex.operational_enabled %}{{ courts|length }}{% else %}—{% endif %}</span><span class="venue-stat-label">{% translate "Courts" %}</span></div>
       {% if live_venue.is_physical %}
       <div class="venue-stat"><span class="venue-stat-num here">{{ live_venue.now_here|length }}</span><span class="venue-stat-label">{% translate "Here now" %}</span></div>
       <div class="venue-stat"><span class="venue-stat-num">{{ live_venue.going|length }}</span><span class="venue-stat-label">{% translate "Going" %}</span></div>
@@ -137,6 +137,8 @@
       <div class="venue-stat"><span class="venue-stat-num">{% if average_rating > 0 %}{{ average_rating|floatformat:1 }}{% else %}—{% endif %}</span><span class="venue-stat-label">{% translate "Rating" %}</span></div>
       {% endif %}
     </div>
+    {% get_current_language as current_language %}
+    <a class="venue-map-link mb-0" href="{{ venue_contact_url }}"><i class="fas fa-envelope" aria-hidden="true"></i>{% if current_language == 'el' %}Επικοινωνία με το PFC{% else %}Contact PFC{% endif %}</a>
   </header>
 
   {% if live_venue.is_physical %}
@@ -279,11 +281,11 @@
           <h2 class="venue-info-title"><i class="fas fa-location-dot" aria-hidden="true"></i>{% translate "Location and access" %}</h2>
           {% if complex.google_maps_url %}<a class="venue-map-link" href="{{ complex.google_maps_url }}" target="_blank" rel="noopener"><i class="fas fa-map-location-dot" aria-hidden="true"></i>{% translate "Open in Google Maps" %}</a>{% endif %}
           {% if complex.public_hours %}<div class="mb-3"><div class="venue-facility-label mb-1"><i class="fas fa-clock" aria-hidden="true"></i>{% translate "Public hours" %}</div><div class="venue-description" style="font-size:13px;">{{ complex.public_hours|linebreaks }}</div></div>{% endif %}
-          <div class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-universal-access" aria-hidden="true"></i>{% translate "Public access" %}</span><span class="venue-facility-value"><span class="venue-stars">{% for i in "12345" %}{% if forloop.counter <= complex.public_accessibility %}<i class="fas fa-star"></i>{% else %}<i class="far fa-star"></i>{% endif %}{% endfor %}</span></span></div>
+          <div class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-universal-access" aria-hidden="true"></i>{% translate "Public access" %}</span><span class="venue-facility-value"><span class="venue-stars">{% if complex.public_accessibility is None %}{% translate "Unknown" %}{% else %}{% for i in "12345" %}{% if forloop.counter <= complex.public_accessibility %}<i class="fas fa-star"></i>{% else %}<i class="far fa-star"></i>{% endif %}{% endfor %}{% endif %}</span></span></div>
         </div>
 
         <div class="venue-section-card venue-info-card">
-          <h2 class="venue-info-title">{% include 'partials/court_complex_icon.html' %}{% translate "Courts" %} <span class="venue-count-pill">{{ courts|length }}</span></h2>
+          <h2 class="venue-info-title">{% include 'partials/court_complex_icon.html' %}{% translate "Courts" %} <span class="venue-count-pill">{% if complex.operational_enabled %}{{ courts|length }}{% else %}{% translate "Not enabled" %}{% endif %}</span></h2>
           {% if courts %}
           <div class="venue-court-list">
             {% for court in courts %}
@@ -309,8 +311,8 @@
           <ul class="venue-facility-list">
             <li class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-restroom" aria-hidden="true"></i>{% translate "Toilet distance" %}</span><span class="venue-facility-value">{% if complex.distance_to_toilet %}{{ complex.distance_to_toilet }} m{% else %}{% translate "Unknown" %}{% endif %}</span></li>
             <li class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-faucet-drip" aria-hidden="true"></i>{% translate "Water hose" %}</span><span class="venue-facility-value">{% if complex.distance_to_water_hose %}{{ complex.distance_to_water_hose }} m{% else %}{% translate "Unknown" %}{% endif %}</span></li>
-            <li class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-tree" aria-hidden="true"></i>{% translate "Daylight shade" %}</span><span class="venue-facility-value {% if complex.has_shadow_daytime %}venue-yes{% else %}venue-no{% endif %}">{% if complex.has_shadow_daytime %}<i class="fas fa-check" aria-hidden="true"></i> {% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</span></li>
-            <li class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-lightbulb" aria-hidden="true"></i>{% translate "Night lighting" %}</span><span class="venue-facility-value {% if complex.has_night_lighting %}venue-yes{% else %}venue-no{% endif %}">{% if complex.has_night_lighting %}<i class="fas fa-check" aria-hidden="true"></i> {% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</span></li>
+            <li class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-tree" aria-hidden="true"></i>{% translate "Daylight shade" %}</span><span class="venue-facility-value {% if complex.has_shadow_daytime %}venue-yes{% else %}venue-no{% endif %}">{% if complex.has_shadow_daytime is None %}{% translate "Unknown" %}{% elif complex.has_shadow_daytime %}<i class="fas fa-check" aria-hidden="true"></i> {% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</span></li>
+            <li class="venue-facility-row"><span class="venue-facility-label"><i class="fas fa-lightbulb" aria-hidden="true"></i>{% translate "Night lighting" %}</span><span class="venue-facility-value {% if complex.has_night_lighting %}venue-yes{% else %}venue-no{% endif %}">{% if complex.has_night_lighting is None %}{% translate "Unknown" %}{% elif complex.has_night_lighting %}<i class="fas fa-check" aria-hidden="true"></i> {% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</span></li>
           </ul>
         </div>
       </aside>

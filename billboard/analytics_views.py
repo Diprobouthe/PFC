@@ -20,7 +20,7 @@ def analytics_dashboard(request):
     Main analytics dashboard showing overall usage statistics.
     """
     # Get all court complexes
-    complexes = CourtComplex.objects.all()
+    complexes = CourtComplex.objects.filter(operational_enabled=True)
     
     # Calculate date ranges
     today = timezone.now().date()

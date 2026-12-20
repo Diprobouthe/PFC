@@ -1,4 +1,7 @@
 from datetime import timedelta
+from urllib.parse import quote, urlencode
+
+from django.conf import settings
 
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
@@ -103,7 +106,8 @@ def court_complex_list(request):
     """List court complexes, preserving legacy and virtual venue visibility."""
     context = directory_context(
         request,
-        CourtComplex.objects.only("id", "name", "description", "public_accessibility"),
+        CourtComplex.objects.filter(Q(operational_enabled=True) | Q(discoverable=True)).only(
+            "id", "name", "description", "public_accessibility", "operational_enabled"),
         search_fields=("name", "description"),
         page_size=12,
     )
@@ -141,7 +145,7 @@ def nearby_courts(request):
         "nearby_empty": _("No registered courts within this radius."),
         "nearby_none": _("No public courts are registered yet."),
         "nearby_nearest": _("Nearest registered venue outside your radius"),
-        "nearby_count_label": _("Playing areas"),
+        "nearby_count_label": _("Registered playing areas"),
         "nearby_radii": COURT_DISCOVERY_RADII,
         "nearby_default_radius": 25,
         "nearby_search_url": reverse("nearby_courts_search"),
@@ -221,11 +225,16 @@ def _live_venue_context(court_complex):
 
 def court_complex_detail(request, complex_id):
     """Detailed view of a court complex with read-only, per-venue live context."""
-    complex_obj = get_object_or_404(CourtComplex, id=complex_id)
+    complex_obj = get_object_or_404(CourtComplex.objects.filter(Q(operational_enabled=True) | Q(discoverable=True)), id=complex_id)
     ratings = complex_obj.ratings.all()
     photos = complex_obj.photos.all()[:4]  # Limit to 4 photos
     courts = complex_obj.courts.all()
     live_venue = _live_venue_context(complex_obj)
+
+    contact_query = urlencode({
+        "subject": f"PFC venue enquiry #{complex_obj.pk}",
+        "body": f"Court Complex: {complex_obj.name}\r\nPFC ID: {complex_obj.pk}\r\n\r\n",
+    }, quote_via=quote)
 
     return render(request, 'courts/court_complex_detail.html', {
         'complex': complex_obj,
@@ -233,6 +242,7 @@ def court_complex_detail(request, complex_id):
         'photos': photos,
         'courts': courts,
         'expanded_court_id': request.GET.get('court', ''),
+        'venue_contact_url': f"mailto:{settings.PFC_VENUE_CONTACT_EMAIL}?{contact_query}",
         'average_rating': complex_obj.average_rating(),
         'rating_count': complex_obj.rating_count(),
         'live_venue': live_venue,
@@ -244,7 +254,7 @@ def submit_rating(request, complex_id):
     if not request.user.is_authenticated:
         return JsonResponse({'error': 'You must be logged in to submit a rating.'}, status=401)
 
-    complex_obj = get_object_or_404(CourtComplex, id=complex_id)
+    complex_obj = get_object_or_404(CourtComplex.objects.filter(Q(operational_enabled=True) | Q(discoverable=True)), id=complex_id)
 
     # Resolve codename from the session — never accept it from the client
     codename = request.session.get('player_codename', '').strip().upper()
