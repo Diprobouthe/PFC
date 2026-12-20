@@ -50,5 +50,5 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py check
       - run: python manage.py makemigrations courts community --check --dry-run
-      - run: python manage.py test courts.tests.test_nearby_courts courts.tests.test_accuracy_aware_proximity courts.tests.test_geographic_scale courts.tests.test_directory_scale courts.tests.test_complex_detail_live_context community.test_business_discovery --verbosity 2
+      - run: python manage.py test courts.tests.test_import_publication courts.tests.test_nearby_courts courts.tests.test_accuracy_aware_proximity courts.tests.test_geographic_scale courts.tests.test_directory_scale courts.tests.test_complex_detail_live_context community.test_business_discovery --verbosity 2
       - run: node courts/tests/test_nearby_courts.js

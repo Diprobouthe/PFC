@@ -14,9 +14,9 @@ from .models import CourtImportCandidate
 from pfc_core.geography import valid_coordinates
 
 
-def stage_candidate(*, source, external_id, name, latitude, longitude,
-                    timezone_name, attribution, dry_run=True):
-    """Validate one record; default is a database-read-only dry run."""
+def validated_candidate(*, source, external_id, name, latitude, longitude,
+                        timezone_name, attribution):
+    """Build a validated, unsaved record without querying the database."""
     text_fields = dict(source=source, external_id=external_id, name=name,
                        timezone_name=timezone_name, attribution=attribution)
     if any(not isinstance(value, str) or not value.strip() for value in text_fields.values()):
@@ -31,12 +31,26 @@ def stage_candidate(*, source, external_id, name, latitude, longitude,
         raise ValidationError("Valid coordinates and an IANA timezone are required.") from exc
     candidate = CourtImportCandidate(latitude=lat, longitude=lon, **text_fields)
     candidate.full_clean(validate_unique=False, validate_constraints=False)
+    return candidate
+
+
+def same_candidate(existing, candidate):
+    return all(getattr(existing, field) == getattr(candidate, field) for field in
+               ("name", "latitude", "longitude", "timezone_name", "attribution"))
+
+
+def stage_candidate(*, source, external_id, name, latitude, longitude,
+                    timezone_name, attribution, dry_run=True):
+    """Validate one record; default is a database-read-only dry run."""
+    candidate = validated_candidate(source=source, external_id=external_id, name=name,
+                                    latitude=latitude, longitude=longitude,
+                                    timezone_name=timezone_name, attribution=attribution)
     identity = dict(source=candidate.source, external_id=candidate.external_id)
-    values = dict(name=candidate.name, latitude=lat, longitude=lon,
-                  timezone_name=candidate.timezone_name, attribution=candidate.attribution)
+    values = {field: getattr(candidate, field) for field in
+              ("name", "latitude", "longitude", "timezone_name", "attribution")}
 
     def verify(existing):
-        if any(getattr(existing, key) != value for key, value in values.items()):
+        if not same_candidate(existing, candidate):
             raise ValidationError("Source record changed; review rather than silently overwrite.")
         return existing, False
 

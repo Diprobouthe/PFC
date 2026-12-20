@@ -49,7 +49,7 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(f'Court complex with ID {complex_id} not found'))
                 return
         else:
-            complexes = CourtComplex.objects.all()
+            complexes = CourtComplex.objects.filter(operational_enabled=True)
         
         # Calculate date range
         end_date = timezone.now().date()
