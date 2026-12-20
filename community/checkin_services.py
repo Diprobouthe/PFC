@@ -67,7 +67,7 @@ def physical_venue(tournament):
     from tournaments.models import TournamentCourt
     court_ids = TournamentCourt.objects.filter(tournament=tournament).values_list("court_id", flat=True)
     venues = list(CourtComplex.objects.filter(courts__id__in=court_ids).distinct()[:2])
-    if len(venues) != 1 or not venues[0].has_coordinates():
+    if len(venues) != 1 or not venues[0].allows_physical_operation():
         return None
     return venues[0]
 

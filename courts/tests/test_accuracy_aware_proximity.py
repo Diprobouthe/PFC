@@ -284,3 +284,51 @@ class AccuracyAwareFriendlyEndpointTests(TestCase):
             VERIFICATION_ACCURACY_ASSISTED,
         )
         self.assertIn("low location accuracy", response.json()["accuracy_notice"])
+
+
+class ImportBoundaryTests(TestCase):
+    def test_discovery_only_is_not_a_gps_or_easy_creator_venue(self):
+        from courts.models import Court
+        from courts.proximity import resolve_presence_venue
+        from simple_creator.venue_policy import resolve_venue
+        venue = CourtComplex.objects.create(
+            name="Catalogue only", latitude=0, longitude=0, discoverable=True,
+            operational_enabled=False, community_rewards_enabled=False,
+        )
+        # Even accidentally attaching a playing area cannot authorize Easy.
+        venue.courts.add(Court.objects.create(number=98765))
+        self.assertIsNone(resolve_venue(venue.pk))
+        court, assessment = resolve_presence_venue(latitude=0, longitude=0)
+        self.assertIsNone(court)
+        self.assertIsNone(assessment)
+        self.assertFalse(assess_court_proximity(
+            latitude=0, longitude=0, selected_complex=venue).allowed)
+        self.assertTrue(CourtComplex.objects.filter(pk=venue.pk, discoverable=True).exists())
+
+    def test_staged_record_dry_run_idempotency_invalid_and_rollback(self):
+        from django.core.exceptions import ValidationError
+        from django.db import transaction
+        from courts.import_staging import stage_candidate
+        from courts.models import CourtImportCandidate
+        values = dict(source="synthetic", external_id="facility-1", name="Candidate",
+                      latitude="48.85", longitude="2.35",
+                      timezone_name="Europe/Paris", attribution="Synthetic fixture")
+        candidate, created = stage_candidate(**values)
+        self.assertTrue(created)
+        self.assertIsNone(candidate.pk)
+        self.assertEqual(CourtImportCandidate.objects.count(), 0)
+        with transaction.atomic():
+            stage_candidate(**values, dry_run=False)
+            transaction.set_rollback(True)
+        self.assertEqual(CourtImportCandidate.objects.count(), 0)
+        first, created = stage_candidate(**values, dry_run=False)
+        self.assertTrue(created)
+        second, created = stage_candidate(**values, dry_run=False)
+        self.assertFalse(created)
+        self.assertEqual(first.pk, second.pk)
+        for override in ({"latitude": "91"}, {"longitude": "NaN"},
+                         {"timezone_name": "Not/AZone"}, {"name": "Changed"}):
+            with self.assertRaises(ValidationError):
+                stage_candidate(**{**values, **override}, dry_run=False)
+        self.assertEqual(CourtImportCandidate.objects.count(), 1)
+        self.assertEqual(CourtComplex.objects.count(), 0)

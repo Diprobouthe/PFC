@@ -78,6 +78,12 @@ class CourtComplex(models.Model):
         default=False,
         help_text="Show this real venue in public nearby-court search (requires valid coordinates).",
     )
+    operational_enabled = models.BooleanField(
+        default=True, help_text="Permit PFC play and presence. External catalogue records must opt in explicitly.",
+    )
+    community_rewards_enabled = models.BooleanField(
+        default=True, help_text="Permit venue-dependent Community Benefits, independently of discovery.",
+    )
     public_hours = models.TextField(
         blank=True, 
         help_text="Public access hours (e.g., 'Mon-Fri: 09:00-22:00')"
@@ -118,6 +124,12 @@ class CourtComplex(models.Model):
     def has_coordinates(self):
         """Return whether this physical complex has an explicit GPS location."""
         return self.latitude is not None and self.longitude is not None
+
+    def allows_physical_operation(self):
+        return self.operational_enabled and self.has_coordinates()
+
+    def allows_venue_rewards(self):
+        return self.operational_enabled and self.community_rewards_enabled
 
     def get_timezone(self):
         """Return a zoneinfo.ZoneInfo object for this complex's timezone."""
@@ -204,3 +216,24 @@ class CourtComplexPhoto(models.Model):
     class Meta:
         ordering = ['-is_cover', 'uploaded_at']
 
+
+
+class CourtImportCandidate(models.Model):
+    """External data stays outside all operational CourtComplex queries until reviewed."""
+
+    source = models.CharField(max_length=100)
+    external_id = models.CharField(max_length=200)
+    name = models.CharField(max_length=200)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    timezone_name = models.CharField(max_length=100)
+    attribution = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["source", "external_id"], name="courts_import_source_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.source}:{self.external_id})"

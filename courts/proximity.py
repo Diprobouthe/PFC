@@ -63,9 +63,9 @@ def _physical_complexes(latitude, longitude, radius, candidates: Optional[Iterab
         from courts.models import CourtComplex
 
         candidates = geographic_candidates(
-            CourtComplex.objects.all(), latitude, longitude, radius,
+            CourtComplex.objects.filter(operational_enabled=True), latitude, longitude, radius,
         ).order_by("id")
-    return tuple(complex_ for complex_ in candidates if complex_.has_coordinates()
+    return tuple(complex_ for complex_ in candidates if complex_.allows_physical_operation()
                  and valid_coordinates(float(complex_.latitude), float(complex_.longitude)))
 
 
@@ -97,6 +97,10 @@ def assess_court_proximity(
         float(selected_complex.longitude),
     )
     accuracy = valid_accuracy_metres(reported_accuracy)
+    if not selected_complex.allows_physical_operation():
+        return ProximityAssessment(
+            VERIFICATION_OUT_OF_RANGE, distance, configured_radius, configured_radius, accuracy, (),
+        )
 
     if distance <= configured_radius:
         return ProximityAssessment(

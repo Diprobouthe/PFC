@@ -95,6 +95,20 @@ class IntegrationTests(TestCase):
         self.assertEqual(game.status, "COMPLETED")
         return game
 
+    def test_separate_venue_operation_and_reward_permissions(self):
+        self.court.community_rewards_enabled = False
+        self.court.save(update_fields=["community_rewards_enabled"])
+        self.assertTrue(self.court.allows_physical_operation())
+        process_presence(self.presence().pk)
+        process_friendly(self.game().pk)
+        self.assertFalse(Wallet.objects.exists())
+        self.court.operational_enabled = False
+        self.court.community_rewards_enabled = True
+        self.court.save(update_fields=["operational_enabled", "community_rewards_enabled"])
+        process_presence(self.presence().pk)
+        process_friendly(self.game().pk)
+        self.assertFalse(Wallet.objects.exists())
+
     def test_friendly_roles_and_replay(self):
         g = self.game()
         process_friendly(g.pk)

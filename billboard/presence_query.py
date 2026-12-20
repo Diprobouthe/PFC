@@ -24,6 +24,7 @@ def _friendly_evidence(now):
     participants = FriendlyGamePlayer.objects.filter(
         player__codename_profile__codename=OuterRef("codename"),
         game__court_complex_id=OuterRef("court_complex_id"),
+        game__court_complex__operational_enabled=True,
         game__court_complex__latitude__isnull=False,
         game__court_complex__longitude__isnull=False,
         game__started_at__gte=OuterRef("created_at") - lifetime,
@@ -63,7 +64,7 @@ def current_presence(qs=None, *, now=None):
             created_at__gte=manual_cutoff)
         | Q(presence_source__isnull=True, created_at__gte=manual_cutoff)
     )
-    return qs.filter(action_type="AT_COURTS", is_active=True).filter(
+    return qs.filter(action_type="AT_COURTS", is_active=True, court_complex__operational_enabled=True).filter(
         normal | _friendly_evidence(now)
     ).order_by("-created_at")
 

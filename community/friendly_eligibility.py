@@ -15,7 +15,7 @@ def eligible_friendly_result(game_id):
     if not result:
         return None
     game = result.game
-    if not game.court_complex or not game.court_complex.has_coordinates():
+    if not game.court_complex or not game.court_complex.has_coordinates() or not game.court_complex.allows_venue_rewards():
         return None
     if not game.started_at or not result.submitted_at:
         return None

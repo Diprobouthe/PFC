@@ -96,7 +96,7 @@ def _get_defaults(codename, court_complex=None):
         court_id = court.pk
         court_name = court.name
     else:
-        first = CourtComplex.objects.order_by("name").first()
+        first = CourtComplex.objects.filter(operational_enabled=True).order_by("name").first()
         if first:
             court_id = first.pk
             court_name = first.name
@@ -405,8 +405,8 @@ def api_going(request):
         court = prefs.last_court_complex if prefs else None
     if not court:
         court = CourtComplex.objects.order_by("name").first()
-    if not court:
-        return JsonResponse({"ok": False, "error": "No court complex available"}, status=400)
+    if not court or not court.operational_enabled:
+        return JsonResponse({"ok": False, "error": "No operational court complex available"}, status=400)
 
     # No per-player daily limit — unlimited check-ins allowed.
     # Resolve date — use court-local date so Athens courts are not affected by server UTC offset

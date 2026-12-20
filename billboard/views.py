@@ -180,7 +180,7 @@ class BillboardListView(ListView):
         context['total_looking_for_match'] = len(context['looking_for_match'])
 
         # One-tap UI context
-        context['courts'] = CourtComplex.objects.order_by('name')
+        context['courts'] = CourtComplex.objects.filter(operational_enabled=True).order_by('name')
         context['time_slots'] = BillboardEntry.TIME_SLOTS
         context['session_codename'] = self.request.session.get('player_codename', '')
 

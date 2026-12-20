@@ -26,6 +26,7 @@ def resolve_practice_venue(codenames, data):
     known = {}
     for codename in codenames:
         entry = current_player_court_presence(codename).filter(
+            court_complex__operational_enabled=True,
             court_complex__latitude__isnull=False,
             court_complex__longitude__isnull=False,
         ).select_related('court_complex').first()
@@ -60,7 +61,7 @@ def resolve_practice_venue(codenames, data):
         return None, 'unknown', [], ''
     # Use the same non-geolocated venue convention as Friendly Games.
     virtuals = list(CourtComplex.objects.filter(
-        latitude__isnull=True, longitude__isnull=True
+        operational_enabled=True, latitude__isnull=True, longitude__isnull=True
     ).order_by('pk')[:2])
     return (virtuals[0] if len(virtuals) == 1 else None), 'virtual', [], ''
 
@@ -71,7 +72,7 @@ def register_practice_presence(court, codenames, verification):
     Preserve the saved anonymous preference and distinguish Practice in the
     message. No new presence source or schema is required.
     """
-    if not court or not court.has_coordinates():
+    if not court or not court.allows_physical_operation():
         return
     try:
         preferences = dict(UserPresencePrefs.objects.filter(

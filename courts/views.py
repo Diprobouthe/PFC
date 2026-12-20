@@ -174,7 +174,7 @@ def _current_billboard_presence_for_complex(court_complex):
 
 def _live_venue_context(court_complex):
     """Build presentation-only live data for a physical Court Complex."""
-    if not court_complex.has_coordinates():
+    if not court_complex.allows_physical_operation():
         return {
             'is_physical': False,
             'now_here': [],

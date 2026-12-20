@@ -159,7 +159,7 @@ def reward_super_melee(tournament_id):
     from community.checkin_services import physical_venue
     from simple_creator.venue_policy import is_physical_venue
     venue = physical_venue(tournament)
-    if venue is None or not is_physical_venue(venue):
+    if venue is None or not is_physical_venue(venue) or not venue.allows_venue_rewards():
         return
     event = HelperEvent.objects.filter(kind="super_melee", source_id=str(tournament_id)).order_by(
         "created_at", "pk").first()
