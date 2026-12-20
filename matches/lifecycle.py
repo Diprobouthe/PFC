@@ -79,25 +79,19 @@ def _court_now(court: Court | None):
     return get_court_local_now(complex_obj) if complex_obj else timezone.now()
 
 
-def _eligible_court_ids(match: Match) -> list[int] | None:
-    """Return the permitted Court IDs, or ``None`` for the global fallback.
+def eligible_court_ids(match: Match) -> list[int]:
+    """Return only explicitly assigned Courts; an empty scope never expands.
 
-    The established pool priority is retained: Poule courts, tournament courts,
-    then the normal global available-court pool.
+    A Poule owns its own pool, potentially at a different location from other
+    Poules in the same Tournament. Non-Poule matches use the Tournament pool.
     """
-
     if match.poule_id:
-        ids = list(match.poule.courts.values_list("id", flat=True))
-        if ids:
-            return ids
-
-    ids = list(match.tournament.tournamentcourt_set.values_list("court_id", flat=True))
-    return ids or None
+        return list(match.poule.courts.values_list("id", flat=True))
+    return list(match.tournament.tournamentcourt_set.values_list("court_id", flat=True))
 
 
 def _court_is_eligible_for_match(court: Court, match: Match) -> bool:
-    eligible_ids = _eligible_court_ids(match)
-    return eligible_ids is None or court.id in eligible_ids
+    return court.id in eligible_court_ids(match)
 
 
 def _court_has_other_live_match(court_id: int, match_id: int) -> bool:
@@ -126,13 +120,11 @@ def _claim_court_locked(match: Match, *, requested_court_id: int | None = None) 
             court.save(update_fields=["is_available"])
         return court
 
+    candidates = Court.objects.filter(
+        pk__in=eligible_court_ids(match), is_available=True
+    )
     if requested_court_id is not None:
-        candidates = Court.objects.filter(pk=requested_court_id, is_available=True)
-    else:
-        eligible_ids = _eligible_court_ids(match)
-        candidates = Court.objects.filter(is_available=True)
-        if eligible_ids is not None:
-            candidates = candidates.filter(pk__in=eligible_ids)
+        candidates = candidates.filter(pk=requested_court_id)
 
     candidates = (
         candidates.exclude(
@@ -160,50 +152,42 @@ def _claim_court_locked(match: Match, *, requested_court_id: int | None = None) 
     return court
 
 
+def _waiting_matches_for_court(court_id, *, exclude_match_ids=()):
+    """Verified queued matches that can accept this Court (including a SQL ref)."""
+    return (
+        Match.objects.filter(status="pending_verification", waiting_for_court=True)
+        .filter(Q(court__isnull=True) | Q(court_id=court_id))
+        .exclude(pk__in=exclude_match_ids)
+    )
+
+
 def _next_waiting_match_for_court_locked(
     court: Court,
     *,
     exclude_match_ids: Iterable[int] = (),
 ) -> Match | None:
-    """Lock one Court-compatible queued Match directly in SQL.
-
-    This avoids iterating every pending Match in Python each time a Court is
-    released. A Match may use a Poule Court, a configured Tournament Court, or
-    the established global fallback when its Tournament has no Court pool.
-    """
+    """Lock the oldest compatible Match, using the same strict pool priority."""
     from tournaments.models import TournamentCourt
     from tournaments.poule_models import Poule
 
-    has_tournament_pool = TournamentCourt.objects.filter(
-        tournament_id=OuterRef("tournament_id")
-    )
     poule_has_court = Poule.courts.through.objects.filter(
-        poule_id=OuterRef("poule_id"),
-        court_id=court.id,
+        poule_id=OuterRef("poule_id"), court_id=court.id,
+    )
+    tournament_has_court = TournamentCourt.objects.filter(
+        tournament_id=OuterRef("tournament_id"), court_id=court.id,
     )
     eligible = (
         Exists(poule_has_court)
-        | Exists(TournamentCourt.objects.filter(
-            tournament_id=OuterRef("tournament_id"),
-            court_id=court.id,
-        ))
-        | ~Exists(has_tournament_pool)
+        | (Q(poule__isnull=True) & Exists(tournament_has_court))
     )
-    candidates = (
-        Match.objects.filter(
-            status="pending_verification",
-            waiting_for_court=True,
-        )
-        .filter(Q(court__isnull=True) | Q(court_id=court.id))
+    return (
+        _waiting_matches_for_court(court.id, exclude_match_ids=exclude_match_ids)
         .filter(eligible)
         .select_for_update(skip_locked=True, of=("self",))
         .select_related("tournament", "team1", "team2")
         .order_by("created_at", "pk")
+        .first()
     )
-    excluded_ids = list(exclude_match_ids)
-    if excluded_ids:
-        candidates = candidates.exclude(pk__in=excluded_ids)
-    return candidates.first()
 
 
 def _schedule_match_activated(match_id: int) -> None:
@@ -335,41 +319,41 @@ def allocate_ready_matches(match_ids: Iterable[int]) -> list[CourtActivationOutc
         )
         if not matches:
             return []
-        tournament_ids = {match.tournament_id for match in matches}
+        tournament_ids = {match.tournament_id for match in matches if not match.poule_id}
         from tournaments.models import TournamentCourt
         from tournaments.poule_models import Poule
 
-        tournament_courts: dict[int, list[int]] = defaultdict(list)
+        tournament_courts: dict[int, set[int]] = defaultdict(set)
         for tournament_id, court_id in TournamentCourt.objects.filter(
             tournament_id__in=tournament_ids
         ).values_list("tournament_id", "court_id"):
-            tournament_courts[tournament_id].append(court_id)
-        poule_courts: dict[int, list[int]] = defaultdict(list)
+            tournament_courts[tournament_id].add(court_id)
+        poule_courts: dict[int, set[int]] = defaultdict(set)
         poule_ids = {match.poule_id for match in matches if match.poule_id}
         if poule_ids:
             for poule_id, court_id in Poule.courts.through.objects.filter(
                 poule_id__in=poule_ids
             ).values_list("poule_id", "court_id"):
-                poule_courts[poule_id].append(court_id)
+                poule_courts[poule_id].add(court_id)
 
-        all_pool_ids = {court_id for values in tournament_courts.values() for court_id in values}
-        all_pool_ids.update(court_id for values in poule_courts.values() for court_id in values)
-        # Include global-fallback Courts only when a Match has no configured pool.
-        has_global_fallback = any(
-            not (poule_courts.get(match.poule_id) if match.poule_id else tournament_courts.get(match.tournament_id))
+        # Resolve the scope per Match before querying or locking any Courts.
+        eligible_by_match = {
+            match.id: (
+                poule_courts.get(match.poule_id, frozenset())
+                if match.poule_id
+                else tournament_courts.get(match.tournament_id, frozenset())
+            )
             for match in matches
-        )
-        court_filter = Q(is_available=True)
-        if all_pool_ids and not has_global_fallback:
-            court_filter &= Q(pk__in=all_pool_ids)
+        }
+        all_pool_ids = set().union(*eligible_by_match.values())
         courts = list(
-            Court.objects.filter(court_filter)
+            Court.objects.filter(pk__in=all_pool_ids, is_available=True)
             .select_for_update(skip_locked=True, of=("self",))
             .prefetch_related("courtcomplex_set")
             .order_by("pk")
         )
         live_court_ids = set(
-            Match.objects.filter(status__in=LIVE_COURT_STATUSES, court__isnull=False)
+            Match.objects.filter(status__in=LIVE_COURT_STATUSES, court_id__in=all_pool_ids)
             .values_list("court_id", flat=True)
         )
         available_courts = [court for court in courts if court.id not in live_court_ids]
@@ -377,14 +361,12 @@ def allocate_ready_matches(match_ids: Iterable[int]) -> list[CourtActivationOutc
         activated: list[tuple[Match, Court]] = []
         waiting: list[Match] = []
         for match in matches:
-            eligible_ids = poule_courts.get(match.poule_id) if match.poule_id else None
-            if not eligible_ids:
-                eligible_ids = tournament_courts.get(match.tournament_id)
+            eligible_ids = eligible_by_match[match.id]
             court = next(
                 (
                     candidate for candidate in available_courts
                     if candidate.id not in claimed_court_ids
-                    and (not eligible_ids or candidate.id in eligible_ids)
+                    and candidate.id in eligible_ids
                 ),
                 None,
             )
@@ -490,16 +472,30 @@ def promote_one_waiting_match(
     """Give one unlocked available Court to the oldest compatible queued Match."""
 
     with transaction.atomic():
-        courts = Court.objects.filter(is_available=True)
+        excluded_ids = tuple(exclude_match_ids)
+        courts = Court.objects.filter(is_available=True).exclude(
+            pk__in=Match.objects.filter(status__in=LIVE_COURT_STATUSES, court__isnull=False)
+            .values("court_id")
+        )
         if preferred_court_id is not None:
             courts = courts.filter(pk=preferred_court_id)
+        else:
+            # Recovery command: do not stop at an unrelated free Court.
+            # Only consider Courts explicitly assigned to a waiting Match.
+            waiting = _waiting_matches_for_court(
+                OuterRef("pk"), exclude_match_ids=excluded_ids
+            )
+            courts = courts.filter(
+                Exists(waiting.filter(poule__courts=OuterRef("pk")))
+                | Exists(waiting.filter(poule__isnull=True, tournament__courts=OuterRef("pk")))
+            )
         court = courts.select_for_update(skip_locked=True, of=("self",)).order_by("pk").first()
         if court is None:
             return None
 
         match = _next_waiting_match_for_court_locked(
             court,
-            exclude_match_ids=exclude_match_ids,
+            exclude_match_ids=excluded_ids,
         )
         if match and _court_is_eligible_for_match(court, match) and not _court_has_other_live_match(court.id, match.id):
             match.court = court

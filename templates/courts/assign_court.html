@@ -20,36 +20,22 @@
                 <div class="card-body">
                     <form method="post">
                         {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="match" class="form-label">Match</label>
-                            <select class="form-select" id="match" name="match" required>
-                                <option value="">Select a match...</option>
-                                {% for match in available_matches %}
-                                    <option value="{{ match.id }}">
-                                        {{ match.team1.name }} vs {{ match.team2.name }} ({{ match.tournament.name }})
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        
+                        <p>{{ match.team1.name }} vs {{ match.team2.name }} ({{ match.tournament.name }})</p>
+                        {% if match.poule %}<p>{{ match.poule.name }}</p>{% endif %}
+                        {% if available_courts %}
                         <div class="mb-3">
                             <label for="court" class="form-label">Court</label>
-                            <select class="form-select" id="court" name="court" required>
+                            <select class="form-select" id="court" name="court_id" required>
                                 <option value="">Select a court...</option>
                                 {% for court in available_courts %}
-                                    <option value="{{ court.id }}">
-                                        {{ court.name }} {% if court.location %}({{ court.location }}){% endif %}
-                                    </option>
+                                    <option value="{{ court.id }}">{{ court }}{% if court.location_description %} — {{ court.location_description }}{% endif %}</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        
-                        <div class="mb-3">
-                            <label for="start_time" class="form-label">Start Time</label>
-                            <input type="datetime-local" class="form-control" id="start_time" name="start_time" required>
-                        </div>
-                        
                         <button type="submit" class="btn btn-primary">Assign Court</button>
+                        {% else %}
+                        <p>No eligible court is currently available. Check the tournament or group court assignments.</p>
+                        {% endif %}
                         <a href="{% url 'court_list' %}" class="btn btn-secondary">Cancel</a>
                     </form>
                 </div>
