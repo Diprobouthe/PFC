@@ -137,6 +137,8 @@
       <div class="venue-stat"><span class="venue-stat-num">{% if average_rating > 0 %}{{ average_rating|floatformat:1 }}{% else %}—{% endif %}</span><span class="venue-stat-label">{% translate "Rating" %}</span></div>
       {% endif %}
     </div>
+    {% get_current_language as current_language %}
+    <a class="venue-map-link mb-0" href="{{ venue_contact_url }}"><i class="fas fa-envelope" aria-hidden="true"></i>{% if current_language == 'el' %}Επικοινωνία με το PFC{% else %}Contact PFC{% endif %}</a>
   </header>
 
   {% if live_venue.is_physical %}

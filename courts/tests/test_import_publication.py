@@ -180,3 +180,28 @@ class ConcurrentPublicationTests(TransactionTestCase):
             outcomes = list(pool.map(publish, [a.pk, b.pk]))
         self.assertCountEqual(outcomes, ["published", "review_duplicate"])
         self.assertEqual(CourtComplex.objects.count(), 1)
+
+
+class VenueContactTests(TestCase):
+    def test_public_contact_prefills_venue_identity_without_sending_email(self):
+        from urllib.parse import urlsplit, parse_qs
+        from django.test import override_settings
+        from django.core import mail
+
+        with override_settings(PFC_VENUE_CONTACT_EMAIL="public@example.test",
+                               ADMINS=[("Admin", "private@example.test")]):
+            for operational in (False, True):
+                venue = CourtComplex.objects.create(
+                    name="Club & courts", discoverable=True, operational_enabled=operational,
+                    latitude=35, longitude=10,
+                )
+                response = self.client.get(reverse("court_complex_detail", args=[venue.pk]))
+                self.assertContains(response, "Contact PFC")
+                url = urlsplit(response.context["venue_contact_url"])
+                self.assertEqual((url.scheme, url.path), ("mailto", "public@example.test"))
+                values = parse_qs(url.query)
+                self.assertEqual(values["subject"], [f"PFC venue enquiry #{venue.pk}"])
+                self.assertIn(f"PFC ID: {venue.pk}", values["body"][0])
+                self.assertIn(venue.name, values["body"][0])
+                self.assertNotContains(response, "private@example.test")
+        self.assertEqual(len(mail.outbox), 0)

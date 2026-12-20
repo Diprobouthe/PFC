@@ -1,4 +1,7 @@
 from datetime import timedelta
+from urllib.parse import quote, urlencode
+
+from django.conf import settings
 
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
@@ -228,12 +231,18 @@ def court_complex_detail(request, complex_id):
     courts = complex_obj.courts.all()
     live_venue = _live_venue_context(complex_obj)
 
+    contact_query = urlencode({
+        "subject": f"PFC venue enquiry #{complex_obj.pk}",
+        "body": f"Court Complex: {complex_obj.name}\r\nPFC ID: {complex_obj.pk}\r\n\r\n",
+    }, quote_via=quote)
+
     return render(request, 'courts/court_complex_detail.html', {
         'complex': complex_obj,
         'ratings': ratings,
         'photos': photos,
         'courts': courts,
         'expanded_court_id': request.GET.get('court', ''),
+        'venue_contact_url': f"mailto:{settings.PFC_VENUE_CONTACT_EMAIL}?{contact_query}",
         'average_rating': complex_obj.average_rating(),
         'rating_count': complex_obj.rating_count(),
         'live_venue': live_venue,
