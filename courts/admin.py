@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from pfc_core.admin_widgets import PermissionAwareAutocompleteMixin
 from django.core.exceptions import ValidationError
 from django.template.response import TemplateResponse
 from django.db.models import OuterRef, Subquery
