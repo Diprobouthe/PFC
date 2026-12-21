@@ -103,7 +103,8 @@ def qr_role(encounter, player):
 def attest_and_maybe_freeze(encounter, player, remarks=""):
     """Call while holding a select_for_update lock on the encounter row.
 
-    Returns role and whether this operation issued the immutable PDF.
+    Returns role and whether this operation issued the immutable PDF and
+    finalized the tournament.
     Duplicate cards, stale approvals and unauthorized teams fail closed.
     """
     if not isinstance(remarks, str) or len(remarks) > 1000:
@@ -146,4 +147,9 @@ def attest_and_maybe_freeze(encounter, player, remarks=""):
     encounter.save(update_fields=[
         "sheet_pdf", "sheet_digest", "sheet_issued_at", "updated_at",
     ])
+    # The final required QR approval also completes the VS tournament.
+    # Reuse the canonical terminal state in this transaction: if any step
+    # fails, neither the final approval nor PDF/archive state is committed.
+    from tournaments.completion import finalize_tournament_state
+    finalize_tournament_state(encounter.tournament)
     return role, True

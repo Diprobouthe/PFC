@@ -22,6 +22,20 @@ LLM-oriented text representations use this same reviewed material.
   project-reported history; home and AI Coach code confirm the UMP link and report
   functionality, and README_DEPLOYMENT.md confirms the historic Manus environment.
   Do not claim a formal partnership or autonomous in-app agents.
+- Write affirmative, practical workflows; omit defensive qualifications that
+  respond to claims the project has not made. In Greece, document CB as
+  discount privileges with euro payment directly to the business, per current
+  project policy; do not present legacy CB product-purchase code as a current
+  offering. Other countries may adapt to local requirements. Do not infer a
+  specific legal conclusion from this product policy.
+- Describe operational and social decentralization, not distributed infrastructure.
+  Verify Smart and delegated card flows in pfc_core/smart_router.py,
+  pfc_core/qr_action_auth.py and teams/templates/teams/player_qr_card.html;
+  automated organizing in pfc_core/simple_creator.py, tournaments/models.py,
+  tournaments/random_melee.py, tournaments/snake_draft.py; venue activation
+  in courts/models.py; CB entry and prize accounting in community/README.md.
+  The KAPI physical-card trial is project-reported social history, not a
+  measured accessibility study; do not invent dates, outcomes or participant counts.
 - Review user-facing sporting terms in the four localized texts. Thai and French
   initial translations should receive native-language editorial review.
 - Use feature-specific evidence: tournaments/urls.py, friendly_games/urls.py,

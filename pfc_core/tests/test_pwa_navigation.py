@@ -54,6 +54,14 @@ class PWANavigationRenderingTests(TestCase):
         self.assertContains(response, 'class="footer pfc-site-footer"')
         self.assertContains(response, reverse("pfc_public_docs_root"))
         self.assertContains(response, "Discover PFC")
+        header = response.content.decode().split('id="navbarNav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('id="pfc-discover-link"', header)
+        self.assertIn(reverse("pfc_public_docs_root"), header)
+        for name in ("tournament_list", "match_list", "team_list", "court_complex_list", "player_leaderboard"):
+            self.assertNotIn('href="' + reverse(name) + '"', header)
+            self.assertContains(response, 'href="' + reverse(name) + '"')
+        self.assertIn(reverse("live_scores_list"), header)
+
         nav = response.content.decode().split('class="pfc-bottom-nav', 1)[1].split('</nav>', 1)[0]
         self.assertIn(reverse("practice:practice_home"), nav)
         self.assertIn(reverse("friendly_games:create_game"), nav)
@@ -62,6 +70,14 @@ class PWANavigationRenderingTests(TestCase):
         self.assertNotIn(reverse("team_list"), nav)
         self.assertNotContains(response, 'id="qrScanModal"')
         self.assertNotContains(response, 'data-pfc-player-scan data-feedback="pfc-nav-scan-feedback"')
+
+    def test_non_home_keeps_pwa_destinations_and_discover(self):
+        response = self.client.get(reverse("tournament_list"))
+        header = response.content.decode().split('id="navbarNav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('id="pfc-discover-link"', header)
+        for name in ("tournament_list", "match_list", "team_list", "court_complex_list", "player_leaderboard"):
+            self.assertIn('href="' + reverse(name) + '"', header)
+
 
     @patch("community.integration.pilot_config")
     def test_player_home_and_billboard_share_one_scanner(self, pilot):

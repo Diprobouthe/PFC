@@ -139,12 +139,31 @@ class VSTournamentReportPDFTests(TestCase):
         self.assertEqual(self.client.get(self.pdf_url).status_code, 409)
         self.assertEqual(self.client.post(self.attest_url).status_code, 403)
 
-    def test_two_team_members_finally_issue_immutable_pdf_without_closing_tournament(self):
+    def assert_tournament_active(self):
+        self.tournament.refresh_from_db()
+        self.assertTrue(self.tournament.is_active)
+        self.assertFalse(self.tournament.is_archived)
+        self.assertNotEqual(self.tournament.automation_status, "completed")
+
+    def assert_tournament_archived(self):
+        self.tournament.refresh_from_db()
+        self.assertFalse(self.tournament.is_active)
+        self.assertTrue(self.tournament.is_archived)
+        self.assertEqual(self.tournament.automation_status, "completed")
+        self.assertIsNone(self.tournament.current_round_number)
+
+    def test_final_team_attestation_issues_immutable_pdf_and_archives_tournament(self):
+        self.assert_tournament_active()
         self.finish()
-        result = self.sign_both()
+        self.assert_tournament_active()
+        first = self.accept(self.not_playing)
+        self.assertEqual(first.status_code, 200)
+        self.assertFalse(first.json()["issued"])
+        self.assert_tournament_active()
+        result = self.accept(self.player_b)
         self.assertEqual(result.status_code, 200)
         self.assertTrue(result.json()["issued"])
-        self.assertTrue(self.tournament.is_active)
+        self.assert_tournament_archived()
         self.encounter.refresh_from_db()
         self.assertIsNotNone(self.encounter.sheet_issued_at)
         self.assertTrue(self.encounter.sheet_pdf)
@@ -159,6 +178,7 @@ class VSTournamentReportPDFTests(TestCase):
         self.assertEqual(self.scan(self.extra_a[0]).status_code, 409)
         frozen = bytes(self.encounter.sheet_pdf)
         self.assertEqual(self.client.get(self.pdf_url).content, frozen)
+        self.assert_tournament_archived()
 
     def test_membership_is_current_team_roster_not_tournament_lineup_or_captain(self):
         self.finish()
@@ -244,9 +264,11 @@ class VSTournamentReportPDFTests(TestCase):
         self.assertEqual(self.client.get(self.pdf_url).status_code, 409)
         accepted = self.sign_both()
         self.assertFalse(accepted.json()["issued"])
+        self.assert_tournament_active()
         self.assertEqual(self.client.post(self.referee_url, {"enabled": ""}).status_code, 409)
         third = self.accept(self.outsider)
         self.assertTrue(third.json()["issued"])
+        self.assert_tournament_archived()
         text = self.pdf_text()
         self.assertIn("Γιώργος", text)
         self.assertIn("χωρίς πιστοποίηση", text)
@@ -312,9 +334,11 @@ class VSTournamentReportPDFTests(TestCase):
         # Revoked by the material change: an existing A signature is not enough.
         second = self.accept(self.player_b)
         self.assertFalse(second.json()["issued"])
+        self.assert_tournament_active()
         self.assertEqual(self.client.get(self.pdf_url).status_code, 409)
         first = self.accept(self.player_a)
         self.assertTrue(first.json()["issued"])
+        self.assert_tournament_archived()
 
     def test_empty_final_qr_comment_defaults_to_all_well(self):
         self.finish()
