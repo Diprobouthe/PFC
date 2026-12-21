@@ -17,8 +17,13 @@ LLM-oriented text representations use this same reviewed material.
 - Check feature claims against code, tests, and live rollout configuration if
   saying a feature is available to every user. Distinguish implementation,
   gated rollout, and planned features; don't imply production release from merge.
-- Keep the PetA social origin and pétanque-first, other-sports future direction
-  accurate. The three named assistant initiatives and OpenAI/Manus use are
+- Present PFC as an AI-powered sports platform dedicated to pétanque as a social
+  sport. Emphasize real-world physical activity, community rewards, local
+  commerce and intergenerational inclusion. Technology serves the social goal;
+  describe these as design objectives, not measured outcomes. Mention possible
+  future expansion to other socially oriented sports only in the development
+  topic, as a possibility PetA does not rule out, not a roadmap or commitment.
+  The three named assistant initiatives and OpenAI/Manus use are
   project-reported history; home and AI Coach code confirm the UMP link and report
   functionality, and README_DEPLOYMENT.md confirms the historic Manus environment.
   Do not claim a formal partnership or autonomous in-app agents.

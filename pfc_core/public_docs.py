@@ -88,6 +88,7 @@ def documentation(request, lang, topic="overview"):
         "alternateName": "Petanque Platform",
         "url": ORIGIN + "/",
         "applicationCategory": "SportsApplication",
+        "description": locale["pages"]["overview"]["description"],
         "operatingSystem": "Web",
         "creator": {"@type": "Organization", "name": "PetA (ΠΕΤΑ)"},
     }
@@ -148,6 +149,7 @@ def robots(request):
 def llms(request):
     en = CONTENT["en"]["pages"]
     lines = ["# PFC (Petanque Platform)", "", "> " + en["overview"]["description"], "",
+             *en["overview"]["paragraphs"][:3], "",
              "Public documentation; implemented capabilities and future directions are distinguished.",
              "Reviewed: " + REVIEWED, "", "## Documentation", ""]
     lines += [f"- [{en[key]['title']}]({doc_url('en', key)}): {en[key]['description']}" for key in TOPICS]
