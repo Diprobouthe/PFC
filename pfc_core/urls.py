@@ -8,6 +8,7 @@ from . import simple_creator
 from . import my_matches_view
 from . import smart_router
 from . import pwa_views
+from . import public_docs
 
 urlpatterns = [
     # Standard Django language-cookie endpoint. Existing PFC URLs remain
@@ -17,6 +18,14 @@ urlpatterns = [
     # scope over existing deep links without changing any application route.
     path('manifest.webmanifest', pwa_views.web_app_manifest, name='pwa_manifest'),
     path('service-worker.js', pwa_views.service_worker, name='pwa_service_worker'),
+    # Public multilingual documentation, independent of application language cookies.
+    path('docs/', public_docs.docs_root, name='pfc_public_docs_root'),
+    path('docs/<str:lang>/', public_docs.documentation, name='pfc_public_docs'),
+    path('docs/<str:lang>/<slug:topic>/', public_docs.documentation, name='pfc_public_docs_topic'),
+    path('sitemap.xml', public_docs.sitemap, name='pfc_public_sitemap'),
+    path('robots.txt', public_docs.robots, name='pfc_public_robots'),
+    path('llms.txt', public_docs.llms, name='pfc_public_llms'),
+    path('llms-full.txt', public_docs.llms_full, name='pfc_public_llms_full'),
     path('', views.home, name='home'),
     path('api/home-weather/', views.home_weather, name='home_weather'),
     path('api/home-presence-candidates/', views.home_presence_candidates, name='home_presence_candidates'),

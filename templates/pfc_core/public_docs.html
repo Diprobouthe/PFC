@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title }} | PFC Documentation</title>
+  <meta name="description" content="{{ page.description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  {% for alt in alternates %}<link rel="alternate" hreflang="{{ alt.code }}" href="{{ alt.url }}">
+  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ default_url }}">
+  <meta property="og:title" content="{{ page.title }}">
+  <meta property="og:description" content="{{ page.description }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <script type="application/ld+json">{{ schema_json|safe }}</script>
+  <style>
+    :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#14243a;background:#f4f7fb;line-height:1.7}
+    *{box-sizing:border-box}body{margin:0}a{color:#174a96;text-underline-offset:.2em}a:focus-visible{outline:3px solid #e8a91c;outline-offset:3px}
+    .bar{background:#153a78;color:#fff;padding:1rem clamp(1rem,4vw,3rem);display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+    .bar a{color:white}.brand{font-weight:850;font-size:1.3rem;letter-spacing:.04em;text-decoration:none}
+    .wrap{max-width:1120px;margin:auto;padding:2rem clamp(1rem,4vw,2.5rem);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,270px);gap:2rem;align-items:start}
+    article{background:#fff;padding:clamp(1.2rem,4vw,2.75rem);border:1px solid #dce5f0;border-radius:12px}
+    h1{font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.25;margin:.4rem 0 1.15rem;overflow-wrap:anywhere}
+    h2{font-size:1.15rem;line-height:1.45;margin:1.65rem 0 .6rem}
+    .lead{font-size:1.12rem;color:#405573;line-height:1.55}.meta{font-size:.875rem;color:#52637b}
+    .languages{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0 1.4rem}
+    .languages a{background:#ecf2fa;border:1px solid #d4dfef;border-radius:6px;padding:.2rem .65rem;text-decoration:none}
+    .languages a[aria-current]{background:#153a78;color:#fff;border-color:#153a78}
+    .topics{list-style:none;padding:0;margin:0}.topics li{margin:0 0 .75rem;line-height:1.4}
+    .topics a[aria-current]{font-weight:750;color:#14243a}
+    .directory{list-style:none;padding:0;margin:0}.directory li{padding:.75rem 0;border-top:1px solid #e2e8f0}.directory strong{display:block}
+    .directory p{margin:.25rem 0;color:#405573;font-size:.95rem}
+    footer{padding:1rem;text-align:center;color:#52637b;font-size:.85rem}
+    @media(max-width:760px){.wrap{grid-template-columns:1fr;padding-top:1rem;gap:1rem}article{border-radius:8px}aside{padding:0 1rem}}
+  </style>
+</head>
+<body>
+  <header class="bar"><a class="brand" href="/">PFC</a><a href="/">{{ locale.home }}</a></header>
+  <div class="wrap">
+    <main>
+      <article>
+        <a href="{{ overview_path }}">{{ locale.documentation }}</a>
+        <h1>{{ page.title }}</h1>
+        <p class="lead">{{ page.description }}</p>
+        <p class="meta">{{ locale.updated }}: <time datetime="{{ reviewed }}">{{ reviewed }}</time></p>
+        <nav class="languages" aria-label="{{ locale.languages }}">
+          {% for alt in alternates %}<a href="{{ alt.path }}" lang="{{ alt.code }}" hreflang="{{ alt.code }}"{% if alt.code == lang %} aria-current="page"{% endif %}>{{ alt.name }}</a>{% endfor %}
+        </nav>
+        {% for paragraph in page.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+        {% if is_overview %}
+        <h2>{{ locale.contents }}</h2>
+        <ul class="directory">
+          {% for item in navigation %}{% if not item.active %}
+          <li><strong><a href="{{ item.path }}">{{ item.title }}</a></strong><p>{{ item.description }}</p></li>
+          {% endif %}{% endfor %}
+        </ul>
+        {% endif %}
+        {% if app_links %}
+        <h2>{{ locale.related }}</h2>
+        <ul>{% for link in app_links %}<li><a href="{{ link.url }}">{{ link.name }}</a></li>{% endfor %}</ul>
+        {% endif %}
+      </article>
+    </main>
+    <aside><nav aria-label="{{ locale.contents }}"><h2>{{ locale.contents }}</h2>
+      <ul class="topics">{% for item in navigation %}
+        <li><a href="{{ item.path }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+      {% endfor %}</ul>
+    </nav></aside>
+  </div>
+  <footer>PFC · Created by PetA (ΠΕΤΑ)</footer>
+</body>
+</html>

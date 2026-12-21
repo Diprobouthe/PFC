@@ -1,0 +1,38 @@
+# Public PFC documentation maintenance
+
+Public routes are /docs/<language>/ and /docs/<language>/<topic>/ on www.pfc.events.
+English, French, Greek and Thai are documentation languages independently of the
+application's existing UI locale settings. /docs/ redirects to English; no
+cookie, bot detection, JavaScript or login is required to read the content.
+The same HTML is served to users and crawlers. All locale and topic URLs are
+linked, self-canonical and paired by hreflang. Sitemap, robots and optional
+LLM-oriented text representations use this same reviewed material.
+
+## Source and release policy
+
+- Edit pfc_core/public_docs_content.json when public functionality changes. Keep
+  corresponding topics aligned across all four languages. Update the reviewed
+  date only when the content has been reviewed. Do not machine-generate new pages
+  from raw commits or expose logs, private player data or internal-only endpoints.
+- Check feature claims against code, tests, and live rollout configuration if
+  saying a feature is available to every user. Distinguish implementation,
+  gated rollout, and planned features; don't imply production release from merge.
+- Keep the PetA social origin and pétanque-first, other-sports future direction
+  accurate. The three named assistant initiatives and OpenAI/Manus use are
+  project-reported history; home and AI Coach code confirm the UMP link and report
+  functionality, and README_DEPLOYMENT.md confirms the historic Manus environment.
+  Do not claim a formal partnership or autonomous in-app agents.
+- Review user-facing sporting terms in the four localized texts. Thai and French
+  initial translations should receive native-language editorial review.
+- Use feature-specific evidence: tournaments/urls.py, friendly_games/urls.py,
+  match_tracking/urls.py, teams/models.py and rating_thresholds.py, cert_ratings,
+  practice/urls.py, teams/views_ai_report.py, courts/urls.py, billboard/urls.py,
+  community/urls.py and community/README.md. Repository history at 9e28a531
+  (20 Dec 2026) supports the dated milestones.
+- Update the matching tests and documentation within the relevant feature PR.
+  Review the rendered pages and sitemap after deployment; submit sitemap in
+  Search Console if the verified property is available. Ranking and AI citations
+  are outcomes to measure, not guarantees. llms.txt is supplemental, not an
+  indexing requirement.
+
+No new dependency, service, database table or application-wide locale is needed.
