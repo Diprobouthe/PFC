@@ -22,7 +22,7 @@ from pfc_core.place_ratings import PLACE_STAR_CHOICES
 from . import discount_rollout
 from .discount_services import redeemable_discount_offers
 from .market_views import offer_rows
-from .models import BusinessRating, Sponsor, BusinessCategory
+from .models import BusinessRating, Sponsor, BusinessCategory, SponsorAccess
 from .task_views import _pilot_player
 
 
@@ -141,6 +141,9 @@ def business_detail(request, business_id):
     summary = business.ratings.aggregate(average_rating=Avg("stars", default=0), rating_count=Count("pk"))
     return render(request, "community/business_detail.html", {
         "business": business,
+        "can_message_business": bool(player and business.messaging_representative_id and
+            player.pk != business.messaging_representative_id and
+            SponsorAccess.objects.filter(sponsor=business).exclude(pin_hash="").exists()),
         "directions_url": f"https://www.google.com/maps/dir/?{destination}",
         "rows": rows,
         "can_view_offers": offer_player is not None,

@@ -106,6 +106,25 @@ class SponsorAccess(models.Model):
     locked_until = models.DateTimeField(null=True, blank=True)
 
 
+class RepresentativeInvitation(models.Model):
+    """Owner-issued consent request, not a message from a fabricated player."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.CASCADE, related_name="representative_invitations")
+    player = models.ForeignKey("teams.Player", on_delete=models.CASCADE)
+    access_version = models.PositiveBigIntegerField()
+    owner_version = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=10, default="pending", choices=[
+        ("pending", "Pending"), ("accepted", "Accepted"), ("declined", "Declined"),
+        ("cancelled", "Cancelled"), ("expired", "Expired")])
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["sponsor"], condition=Q(status="pending"),
+                                               name="representative_one_pending")]
+
+
 class Wallet(models.Model):
     class Kind(models.TextChoices):
         PLAYER = "player", _("Player")

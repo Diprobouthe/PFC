@@ -24,7 +24,7 @@ from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
 from .inventory_services import discount_product_offers
-from . import discount_redemption
+from . import discount_redemption, representative_services
 from .discount_services import issuance_enabled
 from django.views.decorators.http import require_GET
 
@@ -59,6 +59,14 @@ def _render(request, access, error=""):
     }
     if owner:
         context.update(owner_wallet(access.sponsor_id))
+        context["representative_request"] = representative_services.pending_invitations().filter(
+            sponsor_id=access.sponsor_id).select_related("player").first()
+        rep_query = request.GET.get("rep_q", "").strip()[:100]
+        context["rep_query"] = rep_query
+        context["representative_players"] = (
+            representative_services.registered_players().filter(name__icontains=rep_query)
+                .exclude(pk=access.sponsor.messaging_representative_id).select_related("team")
+                .order_by("name", "pk")[:25] if len(rep_query) >= 2 else [])
         context["impact_rows"] = impact_rows()
         context["player_sponsorship_enabled"] = access.player_sponsorship_enabled
         context["grant_id"] = uuid.uuid4()
@@ -114,6 +122,21 @@ def desk(request, link_id):
                 grant_owner_session(request, verified)
                 return redirect("community:partner", link_id=link_id)
             return _render(request, access, _("Incorrect Owner PIN or temporarily locked."))
+        if request.POST.get("action") in ("representative_invite", "representative_cancel", "representative_revoke"):
+            if not owner_matches(request.session, access):
+                return JsonResponse({"error": _("Owner access required.")}, status=403)
+            action = request.POST["action"].removeprefix("representative_")
+            try:
+                player_id = None
+                if action == "invite":
+                    candidate = forms.IntegerField(min_value=1, max_value=2147483647)
+                    player_id = candidate.clean(request.POST.get("player_id"))
+                representative_services.owner_action(access_id=access.pk, version=access.version,
+                    owner_version=access.owner_version, action=action, player_id=player_id)
+                messages.success(request, _("Representative request updated."))
+            except (EconomyError, forms.ValidationError) as exc:
+                messages.error(request, str(exc))
+            return redirect("community:partner", link_id=link_id)
         if request.POST.get("action") == "sponsor_player":
             if not owner_matches(request.session, access):
                 return JsonResponse({"error": _("Owner access required.")}, status=403)

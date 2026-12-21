@@ -122,7 +122,7 @@ class SponsorForm(forms.ModelForm):
         model = Sponsor
         fields = (
             "name", "is_active", "public_address", "public_description", "public_url", "public_photo",
-            "latitude", "longitude", "discoverable", "categories", "messaging_representative",
+            "latitude", "longitude", "discoverable", "categories",
         )
         widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
 
@@ -168,7 +168,7 @@ class SponsorAdmin(admin.ModelAdmin):
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
               "player_sponsorship_enabled", "created_at", "updated_at")
-    readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at")
+    readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at", "messaging_representative")
     list_display = ("name", "is_active", "discoverable", "wallet_balance", "updated_at")
     list_filter = ("is_active", "discoverable")
     search_fields = ("name",)
@@ -215,8 +215,13 @@ class SponsorAdmin(admin.ModelAdmin):
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):
-        old_active = (Sponsor.objects.select_for_update().get(pk=obj.pk).is_active
-                      if change else obj.is_active)
+        if change:
+            SponsorAccess.objects.select_for_update().filter(sponsor_id=obj.pk).first()
+            current = Sponsor.objects.select_for_update().get(pk=obj.pk)
+            old_active = current.is_active
+            obj.messaging_representative_id = current.messaging_representative_id
+        else:
+            old_active = obj.is_active
         super().save_model(request, obj, form, change)
         sponsor_wallet(obj.pk)
         configure_access(obj, pin=form.cleaned_data.get("partner_pin", ""),

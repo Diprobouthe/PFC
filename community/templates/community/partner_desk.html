@@ -25,6 +25,34 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 {% if authorized %}
 <a class="primary" href="{% url 'community:partner_inventory' link_id %}">{% translate "My inventory" %}</a>
 {% if owner %}
+<section class="history" id="manageRepresentative">
+<h2>{% translate "Manage Messaging representative" %}</h2>
+<p>{% translate "Choose a registered PFC user. They must accept in Messages before they can confirm coupon requests for your business." %}</p>
+<p>{% translate "Current representative" %}: <strong>{{ sponsor.messaging_representative.name|default:"—" }}</strong></p>
+{% if representative_request %}
+<p>{% translate "Awaiting consent" %}: {{ representative_request.player.name }} · {{ representative_request.expires_at|date:"d/m/Y H:i" }}</p>
+<form method="post">{% csrf_token %}<button class="logout" name="action" value="representative_cancel">{% translate "Cancel invitation" %}</button></form>
+{% endif %}
+{% if sponsor.messaging_representative_id %}
+<form method="post">{% csrf_token %}<button class="logout" name="action" value="representative_revoke">{% translate "Revoke representative" %}</button></form>
+<p><small>{% translate "Revocation or an accepted replacement cancels unanswered coupon requests. Confirmed uses are not reversed." %}</small></p>
+{% endif %}
+<form method="get">
+<label for="repSearch">{% translate "Search registered users by name" %}</label>
+<input id="repSearch" name="rep_q" value="{{ rep_query }}" minlength="2" maxlength="100" required>
+<button class="primary">{% translate "Search" %}</button>
+</form>
+{% if representative_players %}
+<form method="post">{% csrf_token %}
+<label for="representativePlayer">{% translate "Select user" %}</label>
+<select id="representativePlayer" name="player_id" required style="width:100%;padding:12px">
+<option value="">{% translate "Select user" %}</option>
+{% for player in representative_players %}<option value="{{ player.pk }}">{{ player.name }}{% if player.team %} — {{ player.team.name }}{% endif %} (#{{ player.pk }})</option>{% endfor %}
+</select>
+<button class="primary" name="action" value="representative_invite">{% translate "Invite representative" %}</button>
+</form>
+{% elif rep_query %}<p>{% translate "No registered users found." %}</p>{% endif %}
+</section>
 <section class="wallet" aria-label="{% translate 'Sponsor wallet' %}">
 <small>{% translate "Chinese Boules" %}</small>
 <strong id="partnerWalletBalance">{{ wallet_balance|floatformat:"-3" }}</strong>

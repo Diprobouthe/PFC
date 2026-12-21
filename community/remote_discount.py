@@ -86,7 +86,7 @@ def create_request(*, player_id, pass_id, offer_id, request_id, terms, expected_
     privilege.qr_tokens.filter(invalidated_at__isnull=True, redeemed_at__isnull=True).update(invalidated_at=now)
     expiry = min(privilege.expires_at, now + timedelta(hours=REQUEST_HOURS), offer.expires_at or privilege.expires_at)
     invitation = Invitation.objects.create(sender_id=player_id, recipient_id=representative,
-        invite_type=Invitation.INVITE_TYPE_MESSAGE, message=f"Coupon reservation: {offer.title}"[:200])
+        invite_type=Invitation.INVITE_TYPE_MESSAGE, message=f"Coupon reservation: {sponsor.name} — {offer.title}"[:200])
     item = RemoteDiscountRequest.objects.create(id=request_id, privilege=privilege, sponsor=sponsor,
         offer=offer, invitation=invitation, terms=terms, final_price=price, expires_at=expiry)
     transaction.on_commit(lambda: _notify(invitation))
@@ -105,6 +105,9 @@ def respond(*, request_id, actor_id, action):
     if action == "accept":
         rollout = qr.require_gate(lock=True)
         _access(reference["sponsor_id"])
+    else:
+        # Serialize with delegation changes, even when credentials were revoked.
+        SponsorAccess.objects.select_for_update().filter(sponsor_id=reference["sponsor_id"]).first()
     privilege = DiscountPass.objects.select_for_update().get(pk=reference["privilege_id"])
     request = RemoteDiscountRequest.objects.select_for_update().get(pk=request_id)
     sponsor = Sponsor.objects.select_for_update().get(pk=request.sponsor_id)

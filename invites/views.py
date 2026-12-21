@@ -547,7 +547,17 @@ def inbox(request):
             "created_at":  inv.created_at.isoformat(),
         })
 
-    return JsonResponse({"invites": data})
+    from community.representative_services import pending_invitations
+    from django.urls import reverse
+    grants = pending_invitations().filter(player=player).select_related("sponsor").order_by("-created_at")[:50]
+    response = {"invites": data}
+    requests = [{"business": grant.sponsor.name, "expires_at": grant.expires_at.isoformat(),
+                 "url": reverse("community:representative_respond", args=[grant.pk])} for grant in grants]
+    if requests:
+        response["representative_requests"] = requests
+    result = JsonResponse(response)
+    result["Cache-Control"] = "private, no-store"
+    return result
 
 
 # ── Accepted Invitation history (JSON) ───────────────────────────────────────

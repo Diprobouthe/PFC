@@ -25,6 +25,10 @@
     </a>
     {% endif %}
 
+    {% if can_message_business %}
+    <a class="btn btn-primary" href="{% url 'invites:hub' %}?peer={{ business.messaging_representative_id }}">{% translate "Message business" %}</a>
+    {% endif %}
+
     {% if can_view_offers %}
     <section class="mt-4" aria-labelledby="business-offers">
         <h2 class="h5" id="business-offers">{% translate "Active offers" %}</h2>
