@@ -1,11 +1,13 @@
 from django.contrib import admin
+from pfc_core.admin_widgets import PermissionAwareAutocompleteMixin
 from django.utils.html import format_html
 from django.utils import timezone
 from .models import BillboardEntry, BillboardResponse, BillboardSettings
 
 
 @admin.register(BillboardEntry)
-class BillboardEntryAdmin(admin.ModelAdmin):
+class BillboardEntryAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court_complex',)
     list_display = ('codename', 'action_type_display', 'court_complex', 'scheduled_time', 'response_count', 'status_badge', 'created_at')
     list_filter = ('action_type', 'court_complex', 'is_active', 'created_at')
     search_fields = ('codename', 'opponent_team', 'message')
@@ -61,7 +63,8 @@ class BillboardEntryAdmin(admin.ModelAdmin):
 
 
 @admin.register(BillboardResponse)
-class BillboardResponseAdmin(admin.ModelAdmin):
+class BillboardResponseAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('entry',)
     list_display = ('codename', 'entry_summary', 'response_type_display', 'created_at')
     list_filter = ('response_type', 'created_at', 'entry__action_type', 'entry__court_complex')
     search_fields = ('codename', 'entry__codename', 'entry__court_complex__name')

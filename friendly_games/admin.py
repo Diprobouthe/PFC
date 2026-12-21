@@ -1,4 +1,5 @@
 from django.contrib import admin
+from pfc_core.admin_widgets import PermissionAwareAutocompleteMixin
 from .models import PlayerCodename, FriendlyGame, FriendlyGamePlayer, FriendlyGameStatistics, FriendlyGameResult
 
 
@@ -12,7 +13,8 @@ class PlayerCodenameAdmin(admin.ModelAdmin):
 
 
 @admin.register(FriendlyGame)
-class FriendlyGameAdmin(admin.ModelAdmin):
+class FriendlyGameAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court_complex', 'court')
     list_display = [
         'name', 'match_number', 'status', 'validation_status',
         'court_complex', 'court', 'is_timed', 'time_limit_minutes',

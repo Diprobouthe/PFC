@@ -202,32 +202,24 @@ class LifecycleSafeAdminTests(TestCase):
         self.assertFalse(court_admin.has_delete_permission(request, self.court))
 
     def test_stage_form_enforces_current_round_robin_semantics(self):
-        invalid = StageForm(
-            data={
-                "tournament": self.tournament.id,
-                "stage_number": 1,
-                "name": "Invalid Round Robin",
-                "format": "round_robin",
-                "num_rounds_in_stage": 2,
-                "num_qualifiers": 0,
-                "num_matches_per_team": "",
-            }
-        )
+        # Current Round Robin derives the count from the stable roster, rather
+        # than requiring staff to enter exactly one placeholder round.
+        base = {
+            "tournament": self.tournament.id,
+            "stage_number": 1,
+            "name": "Round Robin",
+            "format": "round_robin",
+            "num_qualifiers": 0,
+            "num_matches_per_team": "",
+        }
+        for entered_rounds in ("", 1, 2):
+            with self.subTest(entered_rounds=entered_rounds):
+                valid = StageForm(data={**base, "num_rounds_in_stage": entered_rounds})
+                self.assertTrue(valid.is_valid(), valid.errors)
+        # Sequential pairing formats still require a positive explicit count.
+        invalid = StageForm(data={**base, "format": "swiss", "num_rounds_in_stage": 0})
         self.assertFalse(invalid.is_valid())
         self.assertIn("num_rounds_in_stage", invalid.errors)
-
-        valid = StageForm(
-            data={
-                "tournament": self.tournament.id,
-                "stage_number": 1,
-                "name": "Round Robin",
-                "format": "round_robin",
-                "num_rounds_in_stage": 1,
-                "num_qualifiers": 0,
-                "num_matches_per_team": "",
-            }
-        )
-        self.assertTrue(valid.is_valid(), valid.errors)
 
     def test_generated_stage_rejects_destructive_admin_edit(self):
         stage = Stage.objects.create(

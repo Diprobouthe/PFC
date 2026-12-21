@@ -1,0 +1,65 @@
+{% extends "admin/index.html" %}
+{% load static i18n pfc_admin %}
+{% block extrastyle %}{{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/pfc_admin_controls.css' %}">
+{% endblock %}
+{% block content %}
+  {% if request.GET.classic == "1" %}
+    <p class="pfc-admin-switch"><a href="{% url 'admin:index' %}">Open PFC Control Center</a></p>
+    {{ block.super }}
+  {% else %}
+    {% control_center_groups app_list as groups %}
+    {% control_center_search_targets app_list as targets %}
+    <div id="content-main" class="pfc-control-center" data-pfc-control-center>
+      <div class="pfc-admin-toolbar">
+        <p>Manage PFC through the existing Django administration tools.</p>
+        <a href="?classic=1">Classic admin</a>
+      </div>
+      {% if groups %}
+        <div class="pfc-admin-searches" hidden data-pfc-searches>
+          <div class="pfc-admin-search-box">
+            <label for="pfc-admin-filter">Find a management section</label>
+            <input id="pfc-admin-filter" type="search" placeholder="Courts, vouchers, tournaments…" autocomplete="off">
+          </div>
+          {% if targets %}
+          <form id="pfc-admin-record-search" class="pfc-admin-search-box">
+            <label for="pfc-admin-search-target">Search records</label>
+            <select id="pfc-admin-search-target" required>
+              {% for target in targets %}<option value="{{ target.url }}">{{ target.label }}</option>{% endfor %}
+            </select>
+            <div class="pfc-admin-record-row">
+              <input id="pfc-admin-query" type="search" aria-label="Search terms" placeholder="Name, code or keyword" required>
+              <button type="submit">Search</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+        <p id="pfc-admin-no-results" role="status" hidden>No matching management sections.</p>
+        <div class="pfc-admin-groups">
+          {% for group in groups %}
+            <section class="pfc-admin-group" data-pfc-group>
+              <h2>{{ group.title }}</h2>
+              {% for app in group.apps %}
+                <div data-pfc-app>
+                  <h3><a href="{{ app.app_url }}">{{ app.name }}</a></h3>
+                  <ul>
+                    {% for model in app.models %}
+                    <li data-pfc-model>
+                      {% if model.admin_url %}<a class="pfc-admin-model-name" href="{{ model.admin_url }}">{{ model.name }}</a>
+                      {% else %}<span class="pfc-admin-model-name">{{ model.name }}</span>{% endif %}
+                      {% if model.add_url %}<a class="pfc-admin-add" href="{{ model.add_url }}" aria-label="{% translate 'Add' %} {{ model.name }}">{% translate "Add" %}</a>{% endif %}
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              {% endfor %}
+            </section>
+          {% endfor %}
+        </div>
+        <script src="{% static 'js/pfc_admin_controls.js' %}" defer></script>
+      {% else %}
+        <p>{% translate "You don’t have permission to view or edit anything." %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

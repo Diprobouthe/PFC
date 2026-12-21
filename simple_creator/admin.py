@@ -1,4 +1,5 @@
 from django.contrib import admin
+from pfc_core.admin_widgets import PermissionAwareAutocompleteMixin
 from django.utils.html import format_html
 from .models import (
     TournamentScenario,
@@ -26,7 +27,8 @@ class ScenarioStageInline(admin.TabularInline):
 
 
 @admin.register(TournamentScenario)
-class TournamentScenarioAdmin(admin.ModelAdmin):
+class TournamentScenarioAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('default_court_complex',)
     list_display = ['display_name', 'name', 'scenario_mode', 'is_free', 'tournament_type', 'draft_type', 'max_singles_players', 'max_doubles_players', 'max_triples_players']
     list_filter = ['is_free', 'scenario_mode', 'tournament_type', 'draft_type']
     search_fields = ['name', 'display_name']
@@ -147,7 +149,8 @@ class VoucherCodeAdmin(admin.ModelAdmin):
 
 
 @admin.register(VenueVoucher)
-class VenueVoucherAdmin(admin.ModelAdmin):
+class VenueVoucherAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court_complex',)
     list_display = ['code', 'court_complex', 'is_used', 'used_at', 'used_for_tournament']
     list_filter = ['court_complex', 'is_used']
     search_fields = ['code']
@@ -159,7 +162,8 @@ class VenueVoucherAdmin(admin.ModelAdmin):
 
 
 @admin.register(SimpleTournament)
-class SimpleTournamentAdmin(admin.ModelAdmin):
+class SimpleTournamentAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court_complex',)
     list_display = ['tournament_link', 'scenario', 'format_type', 'court_complex', 'is_completed', 'created_at']
     list_filter = ['scenario', 'format_type', 'is_completed', 'created_at']
     search_fields = ['tournament__name']

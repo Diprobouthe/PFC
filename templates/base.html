@@ -351,9 +351,11 @@
                             </li>
                         {% endif %}
                     </div>
+                    {% if request.user.is_authenticated and request.user.is_active and request.user.is_staff %}
                     <li class="nav-item">
-                        <a class="nav-link" href="/admin/"><i class="fas fa-user-shield me-1"></i> {% translate "Admin" %}</a>
+                        <a id="pfc-admin-link" class="nav-link" href="{% url 'admin:index' %}"><i class="fas fa-user-shield me-1"></i> {% translate "Admin" %}</a>
                     </li>
+                    {% endif %}
                 </ul>
             </div>
         </div>
@@ -408,10 +410,12 @@
                     </ul>
                 </div>
                 <div class="col-md-3">
-                    <h5 class="text-white mb-3">{% translate "Players & Admin" %}</h5>
+                    <h5 class="text-white mb-3">{% if request.user.is_authenticated and request.user.is_active and request.user.is_staff %}{% translate "Players & Admin" %}{% else %}{% translate "Players" %}{% endif %}</h5>
                     <ul class="list-unstyled">
                         <li><a href="{% url 'player_leaderboard' %}" class="text-light">{% translate "Player Leaderboard" %}</a></li>
-                        <li><a href="/admin/" class="text-light">{% translate "Admin Portal" %}</a></li>
+                        {% if request.user.is_authenticated and request.user.is_active and request.user.is_staff %}
+                        <li><a id="pfc-admin-footer-link" href="{% url 'admin:index' %}" class="text-light">{% translate "Admin Portal" %}</a></li>
+                        {% endif %}
                     </ul>
                 </div>
             </div>

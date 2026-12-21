@@ -4,6 +4,13 @@ on:
     branches: [main]
     paths:
       - 'templates/base.html'
+      - 'templates/admin/**'
+      - 'static/css/pfc_admin_controls.css'
+      - 'static/js/pfc_admin_controls.js'
+      - 'pfc_core/admin_widgets.py'
+      - 'pfc_core/templatetags/pfc_admin.py'
+      - 'pfc_core/tests/test_admin_control_center.py'
+      - '**/admin.py'
       - 'community/templates/community/wallet.html'
       - 'templates/home.html'
       - 'templates/partials/pwa_*.html'
@@ -76,7 +83,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check
-      - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_home_scale pfc_core.tests.test_lightweight_messages pfc_core.tests.test_public_docs --verbosity 2
+      - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_home_scale pfc_core.tests.test_lightweight_messages pfc_core.tests.test_public_docs pfc_core.tests.test_admin_control_center matches.test_admin_lifecycle_safety --verbosity 2
       - name: Collect production-versioned assets
         env:
           PFC_HASH_STATIC: '1'

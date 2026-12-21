@@ -292,9 +292,3 @@ class PracticeStatisticsAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         """Allow deletion for cleanup purposes"""
         return True
-
-
-# Customize admin site header
-admin.site.site_header = "PFC Practice Administration"
-admin.site.site_title = "PFC Practice Admin"
-admin.site.index_title = "Practice Module Management"

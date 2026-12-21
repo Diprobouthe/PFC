@@ -10,6 +10,12 @@ from . import smart_router
 from . import pwa_views
 from . import public_docs
 
+# Keep the standard AdminSite, authentication, routes and registered ModelAdmins.
+admin.site.site_header = "PFC Control Center"
+admin.site.site_title = "PFC Admin"
+admin.site.index_title = "Control Center"
+admin.site.index_template = "admin/pfc_control_center.html"
+
 urlpatterns = [
     # Standard Django language-cookie endpoint. Existing PFC URLs remain
     # unchanged; no language-prefixed routes are introduced.
