@@ -11,6 +11,7 @@
     </div>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     <div class="cb-nav">
+        <a class="btn btn-outline-primary" href="{% url 'community:business_directory' %}">{% translate "All partner businesses" %}</a>
         <a class="btn btn-outline-primary" href="{% url 'community:nearby_businesses' %}?locate=1"><i class="fas fa-store" aria-hidden="true"></i> {% translate "Find a business near me" %}</a>
         <a class="btn btn-outline-primary" href="{% url 'community:discount_privileges' %}"><i class="fas fa-ticket-alt"></i> {% translate "Discount privileges" %}</a>
         <a class="btn btn-outline-primary" href="{% url 'community:market_orders' %}">{% translate "My Purchases & Prizes" %}</a>
@@ -21,8 +22,15 @@
     </div>
     {% include "community/partials/treasury_card.html" %}
     <div class="cb-filters">
-        <a class="btn btn-sm {% if not category %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="{% url 'community:market' %}">{% translate "All" %}</a>
-        {% for key, name in categories %}<a class="btn btn-sm {% if category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?category={{ key }}">{{ name }}</a>{% endfor %}
+        <a class="btn btn-sm {% if not category %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?business_category={{ business_category }}">{% translate "All" %}</a>
+        {% for key, name in categories %}<a class="btn btn-sm {% if category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?category={{ key }}&amp;business_category={{ business_category }}">{{ name }}</a>{% endfor %}
+    </div>
+    <div class="mb-3">
+        <strong>{% translate "Business categories" %}</strong>
+        <div class="cb-filters">
+            <a class="btn btn-sm {% if not business_category %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?category={{ category }}">{% translate "All businesses" %}</a>
+            {% for key, name in business_categories %}<a class="btn btn-sm {% if business_category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?business_category={{ key }}&amp;category={{ category }}">{{ name }}</a>{% endfor %}
+        </div>
     </div>
     <div class="cb-grid">
         {% for row in rows %}
@@ -34,6 +42,7 @@
                     {% if row.offer.sponsor %}<div class="cb-meta">{% translate "Sponsor" %}: {{ row.offer.sponsor.name }}</div>{% endif %}
                     {% if row.offer.cb_purchase_enabled %}<div class="cb-price"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt="">{{ row.price|floatformat:"-3" }} CB</div>{% else %}<div class="cb-meta">{% translate "Not available for CB purchase" %}</div>{% endif %}
                     {% include "community/partials/discount_prices.html" with offer=row.offer %}
+                {% if row.offer.reservation_required %}<a class="btn btn-outline-primary mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>{% endif %}
                     {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
                     <div class="mt-auto pt-3">
                         <details>

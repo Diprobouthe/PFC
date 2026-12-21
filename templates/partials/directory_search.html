@@ -1,6 +1,7 @@
 {% load i18n %}
 <form method="get" class="d-flex flex-wrap gap-2 mb-3" role="search">
+    {% if business_category %}<input type="hidden" name="business_category" value="{{ business_category }}">{% endif %}
     <input type="search" name="q" class="form-control flex-grow-1" style="flex-basis:160px;width:auto;min-width:0;" maxlength="{{ directory_query_max_length }}" value="{{ directory_query }}" placeholder="{% translate 'Search by name or area' %}" aria-label="{% translate 'Search by name or area' %}">
     <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
-    {% if directory_query %}<a class="btn btn-outline-secondary" href="?">{% translate "Clear search" %}</a>{% endif %}
+    {% if directory_query %}<a class="btn btn-outline-secondary" href="?{% if business_category %}business_category={{ business_category|urlencode }}{% endif %}">{% translate "Clear search" %}</a>{% endif %}
 </form>

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Coupon reservation" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:680px">
+    <h1 class="h4">{% translate "Coupon reservation" %}: {{ item.offer.title }}</h1>
+    {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+    <p>{{ item.sponsor.name }}</p>
+    <p>{% translate "Status" %}: {% if state == "expired" %}{% translate "Expired" %}{% else %}{{ item.get_status_display }}{% endif %}</p>
+    <p>{% translate "Final offer price" %}: €{{ item.final_price|floatformat:2 }}</p>
+    <p class="text-break">{{ item.terms|linebreaksbr }}</p>
+    <p>{% translate "Valid until" %}: {{ item.expires_at|date:"d/m/Y H:i" }}</p>
+    {% if state == "pending" %}
+    <form method="post">{% csrf_token %}
+        {% if representative %}
+        <p>{% translate "Accept consumes one privilege use permanently. Confirm only when the reservation has been agreed." %}</p>
+        <button class="btn btn-success" name="action" value="accept">{% translate "Accept" %}</button>
+        <button class="btn btn-outline-danger" name="action" value="decline">{% translate "Decline" %}</button>
+        {% elif buyer %}
+        <button class="btn btn-outline-danger" name="action" value="cancel">{% translate "Cancel request" %}</button>
+        {% endif %}
+    </form>
+    {% elif state == "accepted" %}
+    <p>{% translate "Coupon use confirmed. Complete the booking and payment directly with the business outside PFC." %}</p>
+    {% else %}
+    <p>{% translate "No privilege use was consumed." %}</p>
+    {% endif %}
+    <a class="btn btn-outline-primary mt-3" href="{% url 'invites:hub' %}?peer={{ peer.pk }}">{% translate "Messages" %}</a>
+</div>
+{% endblock %}

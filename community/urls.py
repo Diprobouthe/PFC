@@ -1,7 +1,7 @@
 from django.urls import path
 from . import task_views, market_views, admin_grant_views, partner_views, treasury_views, prize_views, entry_views, collective_views, discount_views, inventory_views
 
-from . import business_views
+from . import business_views, remote_discount_views, representative_views
 
 app_name = "community"
 urlpatterns = [
@@ -13,6 +13,7 @@ urlpatterns = [
     path("partner/<uuid:link_id>/inventory/<uuid:item_id>/photo/", inventory_views.photo, name="partner_inventory_photo"),
     path("market/manage/inventory/", inventory_views.desk, name="inventory"),
     path("market/manage/inventory/<uuid:item_id>/photo/", inventory_views.photo, name="inventory_photo"),
+    path("representatives/<uuid:invitation_id>/respond/", representative_views.respond, name="representative_respond"),
     path("partner/<uuid:link_id>/", partner_views.desk, name="partner"),
     path("partner/<uuid:link_id>/preview/", partner_views.preview, name="partner_preview"),
     path("partner/<uuid:link_id>/confirm/", partner_views.confirm, name="partner_confirm"),
@@ -30,6 +31,8 @@ urlpatterns = [
     path("market/privileges/", discount_views.privileges, name="discount_privileges"),
     path("market/privileges/activate/", discount_views.activate, name="discount_activate"),
     path("market/privileges/<uuid:pass_id>/qr/", discount_views.generate_qr, name="discount_qr"),
+    path("market/offers/<uuid:offer_id>/reservation/", remote_discount_views.start, name="remote_discount_start"),
+    path("market/reservations/<uuid:request_id>/", remote_discount_views.detail, name="remote_discount_detail"),
     path("market/offers/<uuid:offer_id>/buy/", market_views.buy, name="market_buy"),
     path("market/collective/", collective_views.purchase_list, name="collective_list"),
     path("market/collective/<uuid:purchase_id>/", collective_views.purchase_detail, name="collective_detail"),

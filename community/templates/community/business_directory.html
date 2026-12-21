@@ -5,6 +5,10 @@
 <div class="container py-4" style="max-width:680px">
     <h1 class="h3 mb-3">{% translate "All partner businesses" %}</h1>
     <a class="btn btn-success w-100 mb-3" href="{% url 'community:nearby_businesses' %}?locate=1">{% translate "Find a business near me" %}</a>
+    <div class="d-flex flex-wrap gap-1 mb-3">
+        <a class="btn btn-sm btn-outline-secondary" href="?q={{ directory_query|urlencode }}">{% translate "All" %}</a>
+        {% for key, name in business_categories %}<a class="btn btn-sm {% if business_category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?business_category={{ key }}&amp;q={{ directory_query|urlencode }}">{{ name }}</a>{% endfor %}
+    </div>
     {% include 'partials/directory_search.html' %}
     <div class="list-group">
         {% for business in page_obj %}

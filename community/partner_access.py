@@ -50,6 +50,13 @@ def configure_access(sponsor, *, pin="", revoke=False, invalidate=False,
     if revoke or revoke_owner or not access.owner_pin_hash or not access.pin_hash:
         access.player_sponsorship_enabled = False
     access.save()
+    if revoke or revoke_owner or invalidate:
+        from .models import Sponsor
+        from .representative_services import clear_pending, change_representative
+        current = Sponsor.objects.select_for_update().get(pk=sponsor.pk)
+        now = timezone.now()
+        clear_pending(current.pk, now)
+        change_representative(current, None, now)
 
 
 @transaction.atomic

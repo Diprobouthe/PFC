@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from .discount_services import discount_offers
 from . import discount_rollout
-from .models import DiscountPass, DiscountQR, Sponsor
+from .models import DiscountPass, DiscountQR, Sponsor, RemoteDiscountRequest
 from .partner_access import require_partner_access
 from .services import EconomyError, require_enabled
 from .market_services import require_manager
@@ -51,6 +51,15 @@ def decode(token):
         raise EconomyError("Invalid privilege QR") from exc
 
 
+def pending_remote(privilege, now):
+    return privilege.remote_requests.filter(status="pending", expires_at__gt=now).exists()
+
+
+def require_no_remote(privilege, now):
+    if pending_remote(privilege, now):
+        raise EconomyError("A reservation request is pending; cancel it or wait for its response")
+
+
 @transaction.atomic
 def issue_qr(*, player_id, pass_id):
     require_gate(lock=True, player_id=player_id)
@@ -59,6 +68,7 @@ def issue_qr(*, player_id, pass_id):
     now = timezone.now()
     if not privilege or not privilege.issued_at <= now < privilege.expires_at:
         raise EconomyError("No valid privilege")
+    require_no_remote(privilege, now)
     if remaining(privilege)[0] == 0:
         raise EconomyError("No remaining uses")
     # Supersede any previous unredeemed QR. No usage is charged.
@@ -72,10 +82,11 @@ def _check(qr, privilege, sponsor, now):
             not qr.issued_at <= now < qr.expires_at or
             not privilege.issued_at <= now < privilege.expires_at):
         raise EconomyError("Invalid, expired or already used privilege QR")
+    require_no_remote(privilege, now)
     require_pilot(privilege.player_id)
     sponsor_id = sponsor.pk if sponsor is not None else None
     if (sponsor is not None and not sponsor.is_active) or not discount_offers(now).filter(
-            sponsor_id=sponsor_id, **{f"{privilege.tier}_price__isnull": False}).exists():
+            sponsor_id=sponsor_id, reservation_required=False, **{f"{privilege.tier}_price__isnull": False}).exists():
         raise EconomyError("This provider has no current offers for this privilege")
     total, partner = remaining(privilege, sponsor_id, internal=sponsor is None)
     if total == 0 or partner == 0:
@@ -125,11 +136,17 @@ def redeem(*, access_id, version, confirmation):
     now = timezone.now()
     _check(qr, privilege, sponsor, now)
     offer = check_discount_product(data.get("offer"), sponsor.pk, privilege.tier, lock=True)
-    if offer:
+    return commit_redemption(qr, sponsor=sponsor, offer=offer, now=now)
+
+
+def commit_redemption(qr, *, sponsor, offer, now, internal_actor_id=None):
+    """Common usage record; caller holds privilege and relevant provider/offer locks."""
+    if offer and offer.inventory_item_id:
         move_offer_stock(offer, -1, reason="discount", reference=qr.pk)
     qr.sponsor = sponsor
+    qr.internal_actor_id = internal_actor_id
     qr.redeemed_at = now
-    qr.save(update_fields=["sponsor", "redeemed_at"])
+    qr.save(update_fields=["sponsor", "internal_actor", "redeemed_at"])
     return qr
 
 
@@ -177,9 +194,4 @@ def redeem_internal(*, actor_id, confirmation):
     now = timezone.now()
     _check(qr, privilege, None, now)
     offer = check_discount_product(data.get("offer"), None, privilege.tier, lock=True)
-    if offer:
-        move_offer_stock(offer, -1, reason="discount", reference=qr.pk)
-    qr.internal_actor_id = actor_id
-    qr.redeemed_at = now
-    qr.save(update_fields=["internal_actor", "redeemed_at"])
-    return qr
+    return commit_redemption(qr, sponsor=None, offer=offer, now=now, internal_actor_id=actor_id)

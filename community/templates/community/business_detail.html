@@ -11,6 +11,7 @@
     <header class="venue-hero mb-3">
         {% include "partials/place_cover.html" with place_name=business.name place_location=business.public_address place_image=business.public_photo place_kind=partner_label place_icon="fa-store" only %}
     </header>
+    {% for category in business.categories.all %}<span class="badge text-bg-secondary">{{ category }}</span> {% endfor %}
     {% if business.public_description %}
     <div class="text-break">{{ business.public_description|linebreaks }}</div>
     {% endif %}
@@ -24,6 +25,10 @@
     </a>
     {% endif %}
 
+    {% if can_message_business %}
+    <a class="btn btn-primary" href="{% url 'invites:hub' %}?peer={{ business.messaging_representative_id }}">{% translate "Message business" %}</a>
+    {% endif %}
+
     {% if can_view_offers %}
     <section class="mt-4" aria-labelledby="business-offers">
         <h2 class="h5" id="business-offers">{% translate "Active offers" %}</h2>
@@ -34,6 +39,7 @@
                 <h3 class="h6">{{ row.offer.title }}</h3>
                 {% if row.offer.description %}<p>{{ row.offer.description }}</p>{% endif %}
                 {% include "community/partials/discount_prices.html" with offer=row.offer %}
+                {% if row.offer.reservation_required %}<a class="btn btn-outline-primary mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>{% endif %}
                 {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
             </div>
         </article>

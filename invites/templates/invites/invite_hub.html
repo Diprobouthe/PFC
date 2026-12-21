@@ -35,6 +35,7 @@
     {% blocktranslate with maximum=max_group_size|add:"-1" %}Invite 1–{{ maximum }} players. You are included. Each member must separately confirm their contribution; accepting an invitation does not spend CB.{% endblocktranslate %}<br>
     <a href="{% url 'community:market' %}">{% translate "Back to Market" %}</a></div>
     {% endif %}
+    {% if reservation_offer %}<a class="btn btn-outline-primary mb-2" href="{% url 'community:remote_discount_start' reservation_offer.pk %}">{% translate "Back to coupon reservation" %}</a>{% endif %}
     <!-- Type toggle -->
     <div class="ih-type-row ih-main-types" {% if task_build or purchase_offer %}style="display:none"{% endif %}>
       <button type="button" class="ih-type-btn ih-type-active" data-type="message" id="btn-type-message"><i class="fas fa-comment"></i> {% translate "Message" %}</button>
@@ -927,6 +928,13 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       const bubble = document.createElement("div");
       bubble.className = "ih-message-bubble" + (row.outgoing ? " outgoing" : "");
       bubble.textContent = row.message;
+      if (row.coupon_request) {
+        const link = document.createElement("a");
+        link.href = row.coupon_request.url;
+        link.className = "btn btn-sm btn-outline-secondary d-block my-1";
+        link.textContent = "{% translate 'View coupon request' %} · " + row.coupon_request.status_label;
+        bubble.appendChild(link);
+      }
       const stamp = document.createElement("span");
       stamp.className = "ih-message-time";
       stamp.textContent = fmtTime(row.created_at);
@@ -1095,12 +1103,54 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
     const allInvites = data.invites || [];
     renderUnreadContacts(allInvites);
     const invites = unreadWrap ? allInvites.filter(inv => inv.invite_type !== "message") : allInvites;
-    inboxCount.textContent = invites.length;
-    if (invites.length === 0) {
+    const representativeRequests = data.representative_requests || [];
+    inboxCount.textContent = invites.length + representativeRequests.length;
+    if (invites.length === 0 && representativeRequests.length === 0) {
       inboxList.innerHTML = '<div class="ih-empty">No pending invites.</div>';
       return;
     }
     inboxList.innerHTML = invites.map(inv => buildInviteCard(inv)).join("");
+    for (const grant of representativeRequests) {
+      const card = document.createElement("div");
+      card.className = "ih-invite-card";
+      const label = document.createElement("strong");
+      label.textContent = grant.business;
+      const detail = document.createElement("p");
+      {% translate "Invitation to represent this business in PFC Messaging and confirm its coupon requests." as representative_details %}
+      detail.textContent = "{{ representative_details|escapejs }}";
+      const expiry = document.createElement("p");
+      {% translate "Valid until" as representative_expiry %}
+      expiry.textContent = "{{ representative_expiry|escapejs }}: " + fmtTime(grant.expires_at);
+      const actions = document.createElement("div");
+      actions.className = "ih-invite-actions";
+      {% translate "Accept" as representative_accept %}{% translate "Decline" as representative_decline %}
+      for (const [action, title, css] of [
+        ["accept", "{{ representative_accept|escapejs }}", "ih-accept-btn"],
+        ["decline", "{{ representative_decline|escapejs }}", "ih-reject-btn"]
+      ]) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = css;
+        btn.textContent = title;
+        btn.addEventListener("click", async () => {
+          actions.querySelectorAll("button").forEach(b => b.disabled = true);
+          try {
+            const response = await fetch(grant.url, {method: "POST",
+              headers: {"X-CSRFToken": getCsrf(), "Content-Type": "application/x-www-form-urlencoded"},
+              body: new URLSearchParams({action})});
+            const data = await response.json();
+            if (!data.ok) alert(data.error || THREAD_ERROR);
+            loadInbox();
+          } catch (_) {
+            alert(THREAD_ERROR);
+            actions.querySelectorAll("button").forEach(b => b.disabled = false);
+          }
+        });
+        actions.appendChild(btn);
+      }
+      card.append(label, detail, expiry, actions);
+      inboxList.prepend(card);
+    }
     bindMessageActions(inboxList, invites);
     inboxList.querySelectorAll(".ih-accept-btn[data-token]").forEach(btn => {
       btn.addEventListener("click", () => respondInvite(btn.dataset.token, "accept", btn));
@@ -1436,6 +1486,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   resizeComposer();
   renderSelected();
   updateSendBtn();
+  {% if initial_peer %}addPlayer({id: {{ initial_peer.pk }}, name: "{{ initial_peer.name|escapejs }}"});{% endif %}
 })();
 </script>
 {% endblock %}
