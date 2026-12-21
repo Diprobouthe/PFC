@@ -52,6 +52,8 @@ class PWANavigationRenderingTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, 'class="pfc-bottom-nav pfc-bottom-nav-no-wallet"')
         self.assertContains(response, 'class="footer pfc-site-footer"')
+        self.assertContains(response, reverse("pfc_public_docs_root"))
+        self.assertContains(response, "Discover PFC")
         nav = response.content.decode().split('class="pfc-bottom-nav', 1)[1].split('</nav>', 1)[0]
         self.assertIn(reverse("practice:practice_home"), nav)
         self.assertIn(reverse("friendly_games:create_game"), nav)
