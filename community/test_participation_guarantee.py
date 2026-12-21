@@ -1,4 +1,6 @@
+from datetime import timedelta
 from django.db import transaction
+from django.utils import timezone
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from unittest.mock import patch
@@ -43,6 +45,8 @@ class GuaranteeTests(MarketFixture, TestCase):
         checkin = self.open()
         for player in self.players[:4]:
             self.manual(player)
+        self.t.start_date = timezone.now() - timedelta(seconds=1)
+        self.t.save(update_fields=["start_date"])
         absent = self.t.melee_players.get(player=self.players[4])
         mark_registration(tournament_id=self.t.pk, registration_id=absent.pk,
                           status="absent", operator_player_id=self.a.pk)
@@ -124,16 +128,26 @@ class GuaranteeTests(MarketFixture, TestCase):
         self.assertEqual(entry_escrow(self.plan).balance_units, 0)
         self.assertFalse(LedgerTransaction.objects.filter(reason="tournament_guarantee_forfeit").exists())
 
-    def test_guarantee_absence_cannot_be_removed_as_early_withdrawal(self):
+    def test_guarantee_cannot_forfeit_before_scheduled_start(self):
+        for player in self.players:
+            self.enroll(player)
+        self.open()
+        for player in self.players[:4]:
+            self.manual(player)
+        reg = self.t.melee_players.get(player=self.players[4])
+        mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
+                          status="absent", operator_player_id=self.a.pk)
+        with self.assertRaises(EconomyError):
+            with transaction.atomic():
+                prepare_checked_roster(self.t)
+        self.assertEqual(entry_escrow(self.plan).balance_units, 30000)
+        self.assertEqual(self.t.melee_players.count(), 5)
+
+    def test_guarantee_early_withdrawal_even_if_absence_marked_prematurely(self):
         reg = self.enroll(self.b)
         self.open()
         mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
                           status="absent", operator_player_id=self.a.pk)
-        with self.assertRaises(EconomyError):
-            withdraw_guarantee(self.t.pk, self.b.pk)
-        self.assertEqual(balance(self.b), 94000)
-        mark_registration(tournament_id=self.t.pk, registration_id=reg.pk,
-                          status="pending", operator_player_id=self.a.pk)
         withdraw_guarantee(self.t.pk, self.b.pk)
         self.assertEqual(balance(self.b), 100000)
 

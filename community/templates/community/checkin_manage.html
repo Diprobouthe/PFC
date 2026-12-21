@@ -14,7 +14,7 @@
 <div class="col"><strong class="text-danger fs-4">{{ absent_count }}</strong><br>Reported absent</div>
 </div>
 {% if not checkin.closed_at %}
-<p class="small text-muted">Silence is not absence. Manually accept anyone still pending, regardless of device. GPS-confirmed attendance is locked. Mark absent only after checking in person. {% if tournament.community_entry_plan.is_guarantee %}For this guarantee event, verified GPS releases CB immediately; manual attendance releases them at Confirm &amp; Start. Only confirmed absences stay reserved and transfer to Community Treasury on completion. Cancellation returns them.{% else %}No CB penalty is applied automatically.{% endif %}</p>
+<p class="small text-muted">Silence is not absence. Manually accept anyone still pending, regardless of device. GPS-confirmed attendance is locked. Mark absent only after checking in person. {% if tournament.community_entry_plan.is_guarantee %}For this guarantee event, verified GPS releases CB immediately; manual attendance releases them at Confirm &amp; Start. Only absences confirmed at the roster freeze at or after the scheduled start stay reserved and transfer to Community Treasury on completion. Cancellation returns them.{% else %}No CB penalty is applied automatically.{% endif %}</p>
 <div class="d-flex gap-2 mb-3">
 <form method="post" action="{% url 'tournament_checkin_open' tournament.id %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm">Resend to pending players</button></form>
 <a class="btn btn-outline-secondary btn-sm" href="{% url 'tournament_checkin_manage' tournament.id %}">Refresh</a>

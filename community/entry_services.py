@@ -129,6 +129,8 @@ def reserve_confirmed_absence(tournament, registration):
         tournament=tournament, mode=TournamentEntryPlan.Mode.GUARANTEE, status=S.OPEN).first()
     if not plan:
         return
+    if timezone.now() < tournament.start_date:
+        raise EconomyError("Wait until the scheduled start before confirming a guarantee absence")
     from .models import TournamentCheckInRecord
     if not TournamentCheckInRecord.objects.filter(checkin__tournament=tournament,
             checkin__closed_at__isnull=True, registration_id_snapshot=registration.pk,
@@ -144,7 +146,7 @@ def reserve_confirmed_absence(tournament, registration):
 
 @transaction.atomic
 def withdraw_guarantee(tournament_id, player_id):
-    """Self withdrawal before start and before explicit absence; no inferred penalty."""
+    """Self withdrawal before the scheduled start; no inferred penalty."""
     from tournaments.models import Tournament
     t = Tournament.objects.select_for_update().get(pk=tournament_id)
     plan = TournamentEntryPlan.objects.select_for_update().filter(tournament=t, status=S.OPEN,
@@ -169,7 +171,7 @@ def refund_removed_registration(registration):
         return
     if t.melee_teams_generated or t.matches.exists() or plan.status != S.OPEN:
         raise EconomyError("Cannot remove a paid registration after the tournament starts")
-    if plan.is_guarantee:
+    if plan.is_guarantee and timezone.now() >= t.start_date:
         from .models import TournamentCheckInRecord
         if TournamentCheckInRecord.objects.filter(checkin__tournament=t, checkin__closed_at__isnull=True,
                 registration_id_snapshot=registration.pk, player_id=registration.player_id,

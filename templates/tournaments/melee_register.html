@@ -290,7 +290,7 @@
     <div style="margin:0 16px 16px;padding:12px;border:1px solid #3b5280;border-radius:12px;color:#f9fafb;background:#17233a">
       <strong>{{ paid_entry.get_mode_display }}: {{ paid_entry.fee_credits|floatformat:"-3" }} CB</strong>
       {% if paid_entry.is_guarantee %}
-      <div style="font-size:13px">Not an entry fee. CB are reserved from your own Wallet and released on verified arrival (manual check-in at Confirm &amp; Start), early withdrawal before the scheduled start, or event cancellation. Only confirmed absence transfers the guarantee to Community Treasury after completion.</div>
+      <div style="font-size:13px">Not an entry fee. CB are reserved from your own Wallet and released on verified arrival (manual check-in at Confirm &amp; Start), early withdrawal before the scheduled start, or event cancellation. Only absence confirmed at or after the scheduled start transfers the guarantee to Community Treasury after completion.</div>
       {% else %}
       <div style="font-size:13px">Payment from your own Wallet. Held until completion; returned if the tournament is cancelled or you are removed before the start.</div>
       {% endif %}
