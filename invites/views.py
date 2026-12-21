@@ -15,6 +15,7 @@ Endpoints:
 Session auth: uses the existing codename session (session['player_codename']).
 """
 import json
+import uuid
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.http import JsonResponse
