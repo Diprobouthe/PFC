@@ -39,7 +39,8 @@ def discount_offers(at=None):
 
 def redeemable_discount_offers(at=None, *, rollout=None):
     """Internal Market Manager or an external provider with enabled Staff PIN."""
-    external = Q(sponsor__partner_access__isnull=False) & ~Q(sponsor__partner_access__pin_hash="")
+    external = Q(sponsor__partner_access__isnull=False) & ~Q(sponsor__partner_access__pin_hash="") & (
+        Q(reservation_required=False) | Q(sponsor__messaging_representative__isnull=False))
     internal = Q(sponsor__isnull=True)
     if rollout is not None and rollout.mode == discount_rollout.Mode.TESTING:
         external &= Q(sponsor_id__in=rollout.sponsor_ids)

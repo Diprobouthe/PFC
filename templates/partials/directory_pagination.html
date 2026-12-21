@@ -1,8 +1,8 @@
 {% load i18n %}
 {% if page_obj.has_other_pages %}
 <nav class="d-flex justify-content-between align-items-center mt-3 mb-3" aria-label="{% translate 'Directory pages' %}">
-    {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?q={{ directory_query|urlencode }}&amp;page={{ page_obj.previous_page_number }}" aria-label="{% translate 'Previous' %}">←</a>{% else %}<span></span>{% endif %}
+    {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?q={{ directory_query|urlencode }}{% if business_category %}&amp;business_category={{ business_category|urlencode }}{% endif %}&amp;page={{ page_obj.previous_page_number }}" aria-label="{% translate 'Previous' %}">←</a>{% else %}<span></span>{% endif %}
     <span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?q={{ directory_query|urlencode }}&amp;page={{ page_obj.next_page_number }}" aria-label="{% translate 'Next' %}">→</a>{% else %}<span></span>{% endif %}
+    {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?q={{ directory_query|urlencode }}{% if business_category %}&amp;business_category={{ business_category|urlencode }}{% endif %}&amp;page={{ page_obj.next_page_number }}" aria-label="{% translate 'Next' %}">→</a>{% else %}<span></span>{% endif %}
 </nav>
 {% endif %}

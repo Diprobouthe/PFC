@@ -22,7 +22,7 @@ from pfc_core.place_ratings import PLACE_STAR_CHOICES
 from . import discount_rollout
 from .discount_services import redeemable_discount_offers
 from .market_views import offer_rows
-from .models import BusinessRating, Sponsor
+from .models import BusinessRating, Sponsor, BusinessCategory
 from .task_views import _pilot_player
 
 
@@ -52,11 +52,16 @@ def nearby_businesses_search(request):
 
 @require_GET
 def business_directory(request):
+    category = request.GET.get("business_category", "")
+    businesses = _published_businesses()
+    if category in BusinessCategory.Key.values:
+        businesses = businesses.filter(categories__key=category)
     context = directory_context(
-        request, _published_businesses().only("id", "name", "public_address"),
+        request, businesses.only("id", "name", "public_address"),
         search_fields=("name", "public_address"),
         page_size=50,
     )
+    context.update(business_categories=BusinessCategory.Key.choices, business_category=category)
     return render(request, "community/business_directory.html", context)
 
 

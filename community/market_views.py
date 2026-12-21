@@ -24,7 +24,7 @@ from .integration import pilot_config, private_wallet_summary
 from .treasury_views import contribution_context
 from .market_services import (is_manager, require_manager, purchase, close_order,
                               burn_credits, treasury_summary, can_confirm_delivery)
-from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry, Sponsor
+from .models import MarketOffer, MarketOrder, Wallet, TreasuryBurn, LedgerEntry, Sponsor, BusinessCategory
 from .services import EconomyError, UNITS_PER_CREDIT
 from .task_views import _pilot_player
 from .market_redemption import (issue_collection_token, preview_collection,
@@ -83,6 +83,7 @@ class OfferForm(StyledForm):
     sponsor_credit = forms.DecimalField(label=gettext_lazy("Sponsor credit per delivered unit (CB)"),
         required=False, min_value=Decimal("0"), max_digits=12, decimal_places=3,
         help_text=gettext_lazy("Credited only on confirmed delivery, not purchase. Leave blank for zero. Changes apply to future purchases only."))
+    reservation_required = forms.BooleanField(required=False, label=gettext_lazy("Reservation required — use Messaging"))
     collective_enabled = forms.BooleanField(required=False, label=gettext_lazy("Allow collective purchase (2–6 players)"))
     quantity = forms.IntegerField(label=gettext_lazy("Available quantity"), min_value=0, max_value=100000)
     expiry = forms.DateField(required=False, label=gettext_lazy("Last available day"),
@@ -126,6 +127,8 @@ class OfferForm(StyledForm):
             previous = value
         if data.get("is_active") and not enabled and regular is None:
             self.add_error("euro_price", _("A published offer requires at least one purchase mode."))
+        if data.get("reservation_required") and (not data.get("sponsor") or not any(v is not None for _, v in tiers)):
+            self.add_error("reservation_required", _("Choose a business and at least one discount price."))
         if data.get("sponsor_credit") and not data.get("sponsor"):
             self.add_error("sponsor_credit", _("Choose a Sponsor before setting a credit."))
         return data
@@ -193,12 +196,16 @@ def market(request):
     category = request.GET.get("category", "")
     if category in MarketOffer.Category.values:
         offers = offers.filter(category=category)
+    business_category = request.GET.get("business_category", "")
+    if business_category in BusinessCategory.Key.values:
+        offers = offers.filter(sponsor__categories__key=business_category)
     balance = _balance(player)
     return render(request, "community/market.html", {
         "rows": offer_rows(offers), "balance": balance, "manager": is_manager(player.pk),
         **contribution_context(),
         "can_deliver": can_confirm_delivery(player.pk),
         "categories": MarketOffer.Category.choices, "category": category,
+        "business_categories": BusinessCategory.Key.choices, "business_category": business_category,
     })
 
 
@@ -310,7 +317,7 @@ def offer_editor(request, offer_id=None):
                    "cb_purchase_enabled": "yes" if offer.cb_purchase_enabled else "no",
                    **{field: getattr(offer, field) for field in ("euro_price", "bronze_price", "silver_price", "gold_price")},
                    "sponsor_credit": credits(offer.sponsor_credit_units),
-                   "collective_enabled": offer.collective_enabled,
+                   "collective_enabled": offer.collective_enabled, "reservation_required": offer.reservation_required,
                    "is_active": offer.is_active, "revision": offer.updated_at.isoformat(),
                    "old_quantity": offer.available_quantity,
                    "expiry": offer.expires_at.astimezone(zone).date() if offer.expires_at else None}
@@ -346,6 +353,7 @@ def offer_editor(request, offer_id=None):
                     setattr(offer, field, data[field])
                 offer.available_quantity = data["quantity"]
                 offer.collective_enabled = data["collective_enabled"]
+                offer.reservation_required = data["reservation_required"]
                 offer.is_active = data["is_active"]
                 offer.expires_at = datetime.combine(data["expiry"], time.max, tzinfo=zone) if data["expiry"] else None
                 offer.updated_by = player

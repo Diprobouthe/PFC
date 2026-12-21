@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Coupon reservation" %} — PFC{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:680px">
+    <h1 class="h4">{% translate "Coupon reservation" %}: {{ offer.title }}</h1>
+    <p>{{ offer.sponsor.name }}</p>
+    {% if representative %}
+    <a class="btn btn-outline-primary mb-3" href="{% url 'invites:hub' %}?peer={{ representative.pk }}">{% translate "Discuss reservation in Messages" %}</a>
+    {% endif %}
+    {% if price and representative %}
+    <p>{% translate "Final offer price" %}: €{{ price|floatformat:2 }}</p>
+    <p>{% translate "Send this request only after agreeing the reservation details. Your privilege is temporarily reserved until the business accepts, declines, you cancel, or the request expires (at most 24 hours)." %}</p>
+    <form method="post">{% csrf_token %}{{ form.as_p }}
+        <button class="btn btn-primary">{% translate "Send coupon request" %}</button>
+    </form>
+    {% else %}
+    <p>{% translate "An eligible active privilege and authorized business representative are required." %}</p>
+    <a href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
+    {% endif %}
+    <p class="mt-3 small">{% translate "Payment is agreed and made directly to the business, outside PFC. Sending a request does not complete the booking or initiate payment." %}</p>
+    <a href="{% url 'community:market' %}">{% translate "Back to Market" %}</a>
+</div>
+{% endblock %}

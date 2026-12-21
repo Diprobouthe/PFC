@@ -927,6 +927,13 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
       const bubble = document.createElement("div");
       bubble.className = "ih-message-bubble" + (row.outgoing ? " outgoing" : "");
       bubble.textContent = row.message;
+      if (row.coupon_request) {
+        const link = document.createElement("a");
+        link.href = row.coupon_request.url;
+        link.className = "btn btn-sm btn-outline-secondary d-block my-1";
+        link.textContent = "{% translate 'View coupon request' %} · " + row.coupon_request.status_label;
+        bubble.appendChild(link);
+      }
       const stamp = document.createElement("span");
       stamp.className = "ih-message-time";
       stamp.textContent = fmtTime(row.created_at);
@@ -1436,6 +1443,7 @@ button.ih-player-chip { border: 1px solid #c8d4e6; min-height: 36px; cursor: poi
   resizeComposer();
   renderSelected();
   updateSendBtn();
+  {% if initial_peer %}openConversation({id: {{ initial_peer.pk }}, name: "{{ initial_peer.name|escapejs }}"});{% endif %}
 })();
 </script>
 {% endblock %}

@@ -12,11 +12,31 @@ from pfc_core.media_uploads import business_photo_path
 from pfc_core.place_ratings import PLACE_STAR_CHOICES
 
 
+class BusinessCategory(models.Model):
+    class Key(models.TextChoices):
+        FOOD = "food", _("Food & Drink")
+        ACCOMMODATION = "accommodation", _("Accommodation")
+        TRANSPORT = "transport", _("Transport")
+        SPORTS = "sports", _("Sports")
+        SHOPPING = "shopping", _("Shopping")
+        HEALTH = "health", _("Health & Wellness")
+        ENTERTAINMENT = "entertainment", _("Entertainment & Culture")
+        SERVICES = "services", _("Services")
+
+    key = models.CharField(max_length=20, choices=Key.choices, primary_key=True)
+
+    def __str__(self):
+        return self.get_key_display()
+
+
 class Sponsor(models.Model):
     """External community partner; deliberately not a sporting identity."""
 
     name = models.CharField(max_length=200, unique=True)
     is_active = models.BooleanField(default=True)
+    categories = models.ManyToManyField(BusinessCategory, blank=True, related_name="businesses")
+    messaging_representative = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="represented_businesses", help_text=_("Authorized PFC Messaging representative for coupon requests."))
     public_address = models.CharField(max_length=250, blank=True)
     public_description = models.CharField(max_length=500, blank=True)
     public_url = models.URLField(max_length=500, blank=True,
@@ -348,6 +368,7 @@ class MarketOffer(models.Model):
     silver_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     gold_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     sponsor_credit_units = models.PositiveBigIntegerField(default=0)
+    reservation_required = models.BooleanField(default=False)
     collective_enabled = models.BooleanField(default=False)
     available_quantity = models.PositiveIntegerField()
     inventory_item = models.OneToOneField(InventoryItem, null=True, blank=True, on_delete=models.PROTECT,
@@ -819,6 +840,40 @@ class DiscountQR(models.Model):
         ]
         indexes = [models.Index(fields=["privilege", "sponsor", "redeemed_at"],
                                 name="discount_qr_usage_idx")]
+
+
+class RemoteDiscountRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        ACCEPTED = "accepted", _("Accepted")
+        DECLINED = "declined", _("Declined")
+        CANCELLED = "cancelled", _("Cancelled")
+        EXPIRED = "expired", _("Expired")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    privilege = models.ForeignKey(DiscountPass, on_delete=models.PROTECT, related_name="remote_requests")
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.PROTECT)
+    offer = models.ForeignKey(MarketOffer, on_delete=models.PROTECT)
+    invitation = models.OneToOneField("invites.Invitation", on_delete=models.PROTECT, related_name="remote_discount")
+    redemption = models.OneToOneField(DiscountQR, null=True, blank=True, on_delete=models.PROTECT)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    terms = models.CharField(max_length=500)
+    final_price = models.DecimalField(max_digits=10, decimal_places=2)
+    expires_at = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["privilege"], condition=Q(status="pending"),
+                                    name="remote_discount_one_pending"),
+            models.CheckConstraint(condition=(Q(status="accepted", redemption__isnull=False) |
+                (~Q(status="accepted") & Q(redemption__isnull=True))), name="remote_discount_redemption_pair"),
+        ]
+
+    @property
+    def effective_status(self):
+        from django.utils import timezone
+        return self.Status.EXPIRED if self.status == self.Status.PENDING and self.expires_at <= timezone.now() else self.status
 
 
 class DiscountRollout(models.Model):

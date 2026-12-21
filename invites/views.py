@@ -103,6 +103,10 @@ def invite_hub(request):
         "max_group_size": MAX_GROUP_SIZE,
         "max_recipients": MAX_RECIPIENTS,
     }
+    if player and request.GET.get("peer", "").isdigit():
+        peer_id = request.GET["peer"]
+        if len(peer_id) <= 10:
+            context["initial_peer"] = Player.objects.filter(pk=int(peer_id)).exclude(pk=player.pk).first()
     if request.GET.get("task"):
         from community.task_views import task_for_builder
         context["task_build"] = task_for_builder(request, player)
@@ -284,9 +288,24 @@ def _send_direct(sender, recipients, invite_type, message, *,
 
 
 def _conversation_item(inv, player_id):
-    return {"id": inv.pk, "sender_id": inv.sender_id,
+    result = {"id": inv.pk, "sender_id": inv.sender_id,
             "recipient_id": inv.recipient_id, "outgoing": inv.sender_id == player_id,
             "message": inv.message, "created_at": inv.created_at.isoformat()}
+    remote = getattr(inv, "remote_discount", None)
+    if remote:
+        from django.urls import reverse
+        state = remote.effective_status
+        from django.utils.translation import gettext as _
+        actions = []
+        if state == "pending":
+            if inv.sender_id == player_id:
+                actions = [{"value": "cancel", "label": _("Cancel request")}]
+            elif inv.recipient_id == player_id and remote.sponsor.messaging_representative_id == player_id:
+                actions = [{"value": "accept", "label": _("Accept")}, {"value": "decline", "label": _("Decline")}]
+        result["coupon_request"] = {"url": reverse("community:remote_discount_detail", kwargs={"request_id": remote.pk}),
+                                    "status": state, "status_label": _("Expired") if state == "expired" else remote.get_status_display(),
+                                    "actions": actions}
+    return result
 
 
 @require_POST
@@ -312,7 +331,7 @@ def conversation(request, peer_id):
             return JsonResponse({"error": "Invalid conversation cursor"}, status=400)
         thread = thread.filter(Q(created_at__lt=anchor.created_at) |
                                Q(created_at=anchor.created_at, pk__lt=anchor.pk))
-    rows = list(thread.order_by("-created_at", "-pk")[:21])
+    rows = list(thread.select_related("remote_discount__sponsor").order_by("-created_at", "-pk")[:21])
     has_more = len(rows) > 20
     rows = rows[:20]
     unread_ids = [inv.pk for inv in rows if inv.recipient_id == player.pk

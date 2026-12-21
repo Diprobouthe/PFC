@@ -94,6 +94,7 @@ def privileges(request):
         "issuance_enabled": issuance_enabled(player_id=player.pk, rollout=rollout),
         "testing_mode": rollout.mode == discount_rollout.Mode.TESTING and issuance_enabled(player_id=player.pk, rollout=rollout),
         "remaining_uses": discount_redemption.remaining(active)[0] if active else None,
+        "pending_remote": active.remote_requests.filter(status="pending", expires_at__gt=now).first() if active else None,
     })
 
 

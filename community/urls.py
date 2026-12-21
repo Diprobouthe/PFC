@@ -1,7 +1,7 @@
 from django.urls import path
 from . import task_views, market_views, admin_grant_views, partner_views, treasury_views, prize_views, entry_views, collective_views, discount_views, inventory_views
 
-from . import business_views
+from . import business_views, remote_discount_views
 
 app_name = "community"
 urlpatterns = [
@@ -30,6 +30,8 @@ urlpatterns = [
     path("market/privileges/", discount_views.privileges, name="discount_privileges"),
     path("market/privileges/activate/", discount_views.activate, name="discount_activate"),
     path("market/privileges/<uuid:pass_id>/qr/", discount_views.generate_qr, name="discount_qr"),
+    path("market/offers/<uuid:offer_id>/reservation/", remote_discount_views.start, name="remote_discount_start"),
+    path("market/reservations/<uuid:request_id>/", remote_discount_views.detail, name="remote_discount_detail"),
     path("market/offers/<uuid:offer_id>/buy/", market_views.buy, name="market_buy"),
     path("market/collective/", collective_views.purchase_list, name="collective_list"),
     path("market/collective/<uuid:purchase_id>/", collective_views.purchase_detail, name="collective_detail"),

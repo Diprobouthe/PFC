@@ -170,7 +170,7 @@ def move_offer_stock(offer, delta, *, reason, reference):
 
 def discount_product_offers(sponsor_id):
     from .discount_services import discount_offers
-    return discount_offers().filter(sponsor_id=sponsor_id, category=MarketOffer.Category.PRODUCT,
+    return discount_offers().filter(sponsor_id=sponsor_id, reservation_required=False, category=MarketOffer.Category.PRODUCT,
                                     inventory_item__isnull=False)
 
 
@@ -185,7 +185,7 @@ def check_discount_product(offer_id, sponsor_id, tier, *, lock=False):
     qs = MarketOffer.objects
     if lock:
         qs = qs.select_for_update()
-    offer = qs.filter(pk=offer_id, sponsor_id=sponsor_id, category=MarketOffer.Category.PRODUCT,
+    offer = qs.filter(pk=offer_id, sponsor_id=sponsor_id, reservation_required=False, category=MarketOffer.Category.PRODUCT,
                       inventory_item__isnull=False).first()
     now = timezone.now()
     if (not offer or not offer.is_active or not offer.available_quantity or offer.euro_price is None
