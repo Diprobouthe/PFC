@@ -1,14 +1,15 @@
 import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from threading import Barrier
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
 from django.db import close_old_connections, connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from . import discount_redemption as qr
 from .discount_services import issue_pass, publish_policy
@@ -250,6 +251,84 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
         self.assertEqual(staff.post(confirm_url, payload, secure=True,
             HTTP_ORIGIN=origin).status_code, 302)
         self.assertEqual(qr.remaining(self.privilege)[0], 2)
+
+
+    def test_staff_prices_for_selected_and_general_offers(self):
+        access = self.accesses[0]
+        staff = Client()
+        self.staff_login(staff)
+        desk = reverse("community:partner_discount", args=[access.link_id])
+        preview_url = reverse("community:partner_discount_preview", args=[access.link_id])
+        confirm_url = reverse("community:partner_discount_confirm", args=[access.link_id])
+        second = MarketOffer.objects.create(title="Another local service", description="Service",
+            category="service", price_units=40000, available_quantity=3, sponsor=self.sponsors[0],
+            euro_price=20, gold_price=15, created_by=self.a, updated_by=self.a)
+        bronze_only = MarketOffer.objects.create(title="Bronze only", description="Service",
+            category="service", price_units=40000, available_quantity=3, sponsor=self.sponsors[0],
+            euro_price=20, bronze_price=18, created_by=self.a, updated_by=self.a)
+        self.assertContains(staff.get(desk), second.title)
+        self.assertContains(staff.get(desk), 'id="qrStaffPriceList"')
+        token = self.issue()
+        body = {"token": qr.token_for(token)}
+        def preview(**extra):
+            return staff.post(preview_url, json.dumps({**body, **extra}),
+                content_type="application/json")
+        data = preview().json()
+        self.assertFalse(data["price_selected"])
+        self.assertEqual({row["offer_id"] for row in data["price_rows"]},
+            {str(self.offer.pk), str(second.pk)})
+        self.assertEqual(qr.remaining(self.privilege)[0], 3)
+        for invalid in (self.offer2.pk, bronze_only.pk, "not-a-uuid"):
+            self.assertEqual(preview(price_offer_id=str(invalid)).status_code, 400)
+        data = preview(price_offer_id=str(second.pk)).json()
+        self.assertTrue(data["price_selected"])
+        self.assertEqual(data["price_rows"], [{"title": second.title, "offer_id": str(second.pk),
+            "regular": "20.00", "saving": "5.00", "final": "15.00"}])
+        ledger = LedgerTransaction.objects.count()
+        response = staff.post(confirm_url, {"confirmation": data["confirmation"]}, follow=True)
+        self.assertContains(response, 'class="redemption-result success"')
+        self.assertContains(response, "Privilege use confirmed.")
+        self.assertEqual(qr.remaining(self.privilege)[0], 2)
+        second.refresh_from_db()
+        self.assertEqual(second.available_quantity, 3)
+        self.assertEqual(LedgerTransaction.objects.count(), ledger)
+        response = staff.post(confirm_url, {"confirmation": data["confirmation"]}, follow=True)
+        self.assertContains(response, 'class="redemption-result error"')
+        self.assertContains(response, "Invalid, expired or already used privilege QR.")
+        self.assertEqual(qr.remaining(self.privilege)[0], 2)
+
+    def test_staff_price_rows_use_actual_tier(self):
+        from .partner_views import _staff_price_row
+        self.offer.bronze_price = 9
+        self.offer.silver_price = 8
+        self.offer.save()
+        self.offer.refresh_from_db()
+        with translation.override("en"):
+            for tier, final, saving in (("bronze", "9.00", "1.00"),
+                    ("silver", "8.00", "2.00"), ("gold", "6.00", "4.00")):
+                with self.subTest(tier=tier):
+                    row = _staff_price_row(self.offer, tier)
+                    self.assertEqual((row["regular"], row["final"], row["saving"]),
+                        ("10.00", final, saving))
+
+    def test_partner_history_uses_business_timezone_or_labelled_device_fallback(self):
+        use = self.use()
+        instant = datetime(2026, 12, 21, 22, 30, tzinfo=dt_timezone.utc)
+        DiscountQR.objects.filter(pk=use.pk).update(redeemed_at=instant)
+        staff = Client()
+        self.staff_login(staff)
+        desk = reverse("community:partner_discount", args=[self.accesses[0].link_id])
+        self.assertContains(staff.get(desk), 'id="discountHistoryTimezone">UTC')
+        self.assertContains(staff.get(desk), "Device local time")
+        for zone, expected in (("Europe/Athens", "22/12/2026 00:30"),
+                ("Asia/Bangkok", "22/12/2026 05:30")):
+            Sponsor.objects.filter(pk=self.sponsors[0].pk).update(timezone_name=zone)
+            page = staff.get(desk)
+            self.assertContains(page, f'id="discountHistoryTimezone">{zone}')
+            self.assertContains(page, expected)
+        self.sponsors[0].timezone_name = "Not/AZone"
+        with self.assertRaises(ValidationError):
+            self.sponsors[0].clean()
 
 
 class UnlimitedDiscountRedemptionTests(RedemptionFixture, TestCase):

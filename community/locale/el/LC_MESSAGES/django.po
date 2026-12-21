@@ -1672,3 +1672,27 @@ msgstr "Επίσκεψη στην ιστοσελίδα"
 
 msgid "Businesses"
 msgstr "Επιχειρήσεις"
+
+msgid "Select offer (optional)"
+msgstr "Επιλογή προσφοράς (προαιρετικά)"
+
+msgid "Show all eligible prices (no stock movement)"
+msgstr "Όλες οι διαθέσιμες τιμές (χωρίς κίνηση αποθέματος)"
+
+msgid "Device local time"
+msgstr "Τοπική ώρα συσκευής"
+
+msgid "No price available for this privilege."
+msgstr "Δεν υπάρχει διαθέσιμη τιμή για αυτό το προνόμιο."
+
+msgid "Eligible offers — no product selected; no stock movement."
+msgstr "Διαθέσιμες προσφορές — χωρίς επιλογή προϊόντος ή κίνηση αποθέματος."
+
+msgid "Discount amount"
+msgstr "Ποσό έκπτωσης"
+
+msgid "Final price to pay"
+msgstr "Τελικό πληρωτέο ποσό"
+
+msgid "Enter a valid IANA timezone."
+msgstr "Εισαγάγετε έγκυρη ζώνη ώρας IANA."
