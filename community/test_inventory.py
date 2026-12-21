@@ -1,3 +1,4 @@
+import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -179,6 +180,23 @@ class InventoryDiscountTests(RedemptionFixture, TestCase):
         self.assertEqual((self.item.quantity, self.offer.available_quantity), (4, 1))
         self.assertEqual(LedgerTransaction.objects.count(), ledger)
         self.assertEqual(self.item.movements.filter(reason="discount").count(), 1)
+
+    def test_staff_price_selection_preserves_linked_stock_redemption(self):
+        staff = Client()
+        self.staff_login(staff)
+        access = self.accesses[0]
+        token = self.issue()
+        url = reverse("community:partner_discount_preview", args=[access.link_id])
+        response = staff.post(url, json.dumps({"token": qr.token_for(token),
+            "price_offer_id": str(self.offer.pk)}), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["price_selected"])
+        self.assertEqual(data["price_rows"][0]["final"], "6.00")
+        self.redeem(data["confirmation"])
+        self.item.refresh_from_db()
+        self.offer.refresh_from_db()
+        self.assertEqual((self.item.quantity, self.offer.available_quantity), (4, 1))
 
     def test_general_privilege_does_not_invent_sale(self):
         self.use()

@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.debug import sensitive_post_parameters
 from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy
-from django.utils import timezone
+from django.utils import formats, timezone
 from teams.models import Player
 from .integration import pilot_config
 from .sponsor_services import grant_player, impact_rows, owner_wallet
@@ -23,9 +23,8 @@ from .market_redemption import preview_partner_collection, redeem_partner_collec
 from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
-from .inventory_services import discount_product_offers
 from . import discount_redemption, representative_services
-from .discount_services import issuance_enabled
+from .discount_services import discount_offers, issuance_enabled
 from django.views.decorators.http import require_GET
 
 
@@ -212,6 +211,18 @@ def confirm(request, link_id):
     return redirect("community:partner", link_id=link_id)
 
 
+def _staff_discount_offers(sponsor_id):
+    return discount_offers().filter(sponsor_id=sponsor_id, reservation_required=False).order_by("title", "pk")
+
+
+def _staff_price_row(offer, tier):
+    price = getattr(offer, f"{tier}_price")
+    return {"title": offer.title, "offer_id": str(offer.pk),
+            "regular": formats.number_format(offer.euro_price, decimal_pos=2),
+            "saving": formats.number_format(offer.euro_price - price, decimal_pos=2),
+            "final": formats.number_format(price, decimal_pos=2)}
+
+
 @never_cache
 @require_GET
 def discount_desk(request, link_id):
@@ -222,7 +233,9 @@ def discount_desk(request, link_id):
         raise Http404
     response = render(request, "community/partner_discount_desk.html", {
         "sponsor": access.sponsor, "link_id": link_id,
-        "stock_offers": discount_product_offers(access.sponsor_id),
+        "price_offers": _staff_discount_offers(access.sponsor_id),
+        "business_timezone": access.sponsor.timezone_name or "UTC",
+        "use_device_timezone": not access.sponsor.timezone_name,
         "preview_url": reverse("community:partner_discount_preview", args=[link_id]),
         "confirm_url": reverse("community:partner_discount_confirm", args=[link_id]),
         "recent_uses": access.sponsor.discount_uses.filter(redeemed_at__isnull=False)
@@ -246,17 +259,38 @@ def discount_preview(request, link_id):
         payload = json.loads(request.body)
         if not isinstance(payload, dict):
             raise ValueError
+        # Preserve the old inventory-only offer_id API. The new selector can also
+        # identify ordinary offers for display, without inventing a stock movement.
+        selected_id = payload.get("price_offer_id") or payload.get("offer_id")
+        stock_id = payload.get("offer_id")
+        if payload.get("price_offer_id"):
+            if stock_id:
+                raise ValueError
+            selected = _staff_discount_offers(access.sponsor_id).filter(
+                pk=uuid.UUID(str(selected_id))).first()
+            if selected is None:
+                raise ValueError
+            stock_id = selected.pk if selected.inventory_item_id else None
         qr, total, partner, confirmation = discount_redemption.preview(
-            access_id=access.pk, version=access.version, token=payload.get("token"), offer_id=payload.get("offer_id"))
+            access_id=access.pk, version=access.version, token=payload.get("token"), offer_id=stock_id)
+        eligible = _staff_discount_offers(access.sponsor_id).filter(
+            **{f"{qr.privilege.tier}_price__isnull": False})
+        if selected_id:
+            product = eligible.filter(pk=uuid.UUID(str(selected_id))).first()
+            if product is None or bool(product.inventory_item_id) != bool(stock_id):
+                raise ValueError
+            rows = [_staff_price_row(product, qr.privilege.tier)]
+        else:
+            product = None
+            rows = [_staff_price_row(offer, qr.privilege.tier) for offer in eligible]
     except (EconomyError, ValueError, UnicodeDecodeError):
         return JsonResponse({"ok": False, "error": _("Invalid or unavailable privilege QR for this partner.")}, status=400)
     def count(value):
         return str(value) if value is not None else _("Unlimited")
-    product = discount_product_offers(access.sponsor_id).filter(pk=payload["offer_id"]).first() if payload.get("offer_id") else None
     product_label = f" · {product.title}" if product else ""
     return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
         "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · {_('Here')}: {count(partner)}{product_label}",
-        "confirmation": confirmation})
+        "confirmation": confirmation, "price_rows": rows, "price_selected": product is not None})
 
 
 @never_cache

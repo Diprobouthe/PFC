@@ -1,5 +1,6 @@
 """Internal, non-redeemable Community Credits (1 CC = 1000 units)."""
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -46,6 +47,8 @@ class Sponsor(models.Model):
                                    validators=[MinValueValidator(-90), MaxValueValidator(90)])
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
                                     validators=[MinValueValidator(-180), MaxValueValidator(180)])
+    timezone_name = models.CharField(max_length=100, blank=True,
+        help_text="IANA business timezone, e.g. Europe/Athens. Blank uses the staff device's local time.")
     discoverable = models.BooleanField(
         default=False,
         help_text="Publish the business name, address and location in the PFC directory.",
@@ -62,6 +65,11 @@ class Sponsor(models.Model):
 
     def clean(self):
         super().clean()
+        if self.timezone_name:
+            try:
+                ZoneInfo(self.timezone_name)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise ValidationError({"timezone_name": _("Enter a valid IANA timezone.")})
         if self.discoverable and (
             not (self.public_address or "").strip() or self.latitude is None or self.longitude is None
         ):

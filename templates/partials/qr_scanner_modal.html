@@ -32,7 +32,14 @@
     padding: 20px;
     width: min(92vw, 400px);
     text-align: center;
+    {% if qr_staff_prices %}max-height: 90vh; overflow-y: auto; box-sizing: border-box;{% endif %}
 }
+{% if qr_staff_prices %}
+.qr-price-list { width:100%; text-align:left; margin-bottom:12px; }
+.qr-price-row { border:1px solid #cbd5e1; border-radius:12px; padding:10px; margin:6px 0; }
+.qr-price-line { display:flex; justify-content:space-between; gap:8px; font-size:14px; }
+.qr-price-final { font-weight:800; color:#166534; font-size:20px; }
+{% endif %}
 .qr-modal-title {
     font-size: 16px;
     font-weight: 700;
@@ -198,6 +205,7 @@
             </div>
             <div class="qr-confirm-name" id="qrConfirmName">—</div>
             <div class="qr-confirm-team" id="qrConfirmTeamName"></div>
+            {% if qr_staff_prices %}<div id="qrStaffPriceList" class="qr-price-list" aria-live="polite"></div>{% endif %}
             <div class="qr-confirm-question">{% if qr_discount_mode %}{% translate "Confirm only when the discount has actually been provided." %}{% elif qr_market_mode %}{% translate "Confirm only when this order is being handed over." %}{% else %}{% translate "Is this the correct player?" %}{% endif %}</div>
             <button type="button" class="qr-confirm-btn confirm" id="qrConfirmYes">
                 <i class="fas fa-check-circle"></i> {% if qr_discount_mode %}{% translate "Confirm privilege use" %}{% elif qr_market_mode %}{% translate "Confirm delivery" %}{% else %}{% translate "Confirm Player" %}{% endif %}
@@ -284,6 +292,37 @@
         document.getElementById('qrConfirmName').textContent = data.player_name || '—';
         var teamEl = document.getElementById('qrConfirmTeamName');
         teamEl.textContent = data.team_name ? data.team_name : '';
+
+        {% if qr_staff_prices %}
+        var prices = document.getElementById('qrStaffPriceList');
+        prices.textContent = '';
+        var rows = Array.isArray(data.price_rows) ? data.price_rows : [];
+        var heading = document.createElement('p');
+        heading.textContent = !rows.length ? "{% translate 'No price available for this privilege.' as no_price %}{{ no_price|escapejs }}" :
+            (data.price_selected ? "" : "{% translate 'Eligible offers — no product selected; no stock movement.' as all_prices %}{{ all_prices|escapejs }}");
+        if (heading.textContent) prices.appendChild(heading);
+        rows.forEach(function(row) {
+            var card = document.createElement('div');
+            card.className = 'qr-price-row';
+            var name = document.createElement('strong');
+            name.textContent = row.title;
+            card.appendChild(name);
+            function priceLine(label, amount, final) {
+                var line = document.createElement('div');
+                line.className = 'qr-price-line' + (final ? ' qr-price-final' : '');
+                var title = document.createElement('span');
+                title.textContent = label;
+                var value = document.createElement('span');
+                value.textContent = amount + ' €';
+                line.append(title, value);
+                card.appendChild(line);
+            }
+            priceLine("{% translate 'Regular price' as regular_price %}{{ regular_price|escapejs }}", row.regular, false);
+            priceLine("{% translate 'Discount amount' as discount_amount %}{{ discount_amount|escapejs }}", row.saving, false);
+            priceLine("{% translate 'Final price to pay' as final_price %}{{ final_price|escapejs }}", row.final, true);
+            prices.appendChild(card);
+        });
+        {% endif %}
 
         // Wire up the Confirm button (replace any previous listener)
         var btn = document.getElementById('qrConfirmYes');
