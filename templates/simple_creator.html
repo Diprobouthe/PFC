@@ -307,10 +307,23 @@
                             <div class="form-text">The full budget and prize stock are reserved at creation. Unused amounts return to the funding source.</div>
                         </div>
                         <div id="entry-fee-fields" class="mt-3" hidden>
-                            <label class="form-label" for="entry-fee">Entry fee (CB per player)</label>
+                            <label class="form-label" for="participation-mode">Participation</label>
+                            <select class="form-select" id="participation-mode">
+                                <option value="free">Free registration</option>
+                                <option value="guarantee">Participation Guarantee (refundable)</option>
+                                <option value="fee">Entry Fee</option>
+                            </select>
+                            <div id="guarantee-fields" hidden>
+                            <label class="form-label mt-2" for="participation-guarantee">Guarantee (CB per player)</label>
+                            <input class="form-control" name="participation_guarantee" id="participation-guarantee" type="number" min="0.001" step="0.001" max="999999999.999" value="0.5" disabled>
+                            <div class="form-text">Reserved at registration; released on verified attendance or early withdrawal. Only confirmed absence transfers CB to Community Treasury after the event completes. Cancellation releases all reservations.</div>
+                            </div>
+                            <div id="fee-only-fields" hidden>
+                            <label class="form-label mt-2" for="entry-fee">Entry fee (CB per player)</label>
                             <input class="form-control" name="entry_fee" id="entry-fee" type="number" min="0" step="0.001" max="999999999.999" value="0" disabled>
                             <div class="form-text">0 = free entry. Players pay directly from their own Wallet when joining. No voucher required. Revenue stays reserved until the tournament completes.</div>
                             <div class="form-text" id="entry-beneficiary"></div>
+                            </div>
                         </div>
                     </section>
                     <script>
@@ -322,12 +335,18 @@
                         const scenario=document.getElementById('scenario-dropdown');
                         const fee=document.getElementById('entry-fee');
                         const feeFields=document.getElementById('entry-fee-fields');
+                        const participation=document.getElementById('participation-mode');
+                        const guarantee=document.getElementById('participation-guarantee');
                         function refresh(){
                             const selected=scenario && scenario.options[scenario.selectedIndex];
                             const mode=selected && selected.dataset.mode;
                             const paidSupported=mode==='melee'||mode==='super_melee';
-                            feeFields.hidden=!paidSupported;fee.disabled=!paidSupported;
-                            if(!paidSupported) fee.value='0';
+                            feeFields.hidden=!paidSupported;participation.disabled=!paidSupported;
+                            fee.disabled=!paidSupported||participation.value!=='fee';
+                            guarantee.disabled=!paidSupported||participation.value!=='guarantee';
+                            guarantee.required=!guarantee.disabled;
+                            document.getElementById('fee-only-fields').hidden=fee.disabled;
+                            document.getElementById('guarantee-fields').hidden=guarantee.disabled;
                             document.getElementById('entry-beneficiary').textContent=source.value==='treasury'?'Revenue returns to the Community Treasury.':'Revenue is credited to your Wallet on completion.';
                             if(mode==='vs_mode') source.value='free';
                             source.disabled=mode==='vs_mode';
@@ -338,7 +357,7 @@
                             const price=Number(offer.options[offer.selectedIndex].dataset.price||0);
                             document.getElementById('prize-total').textContent=((Number(pool.value)||0)+price).toFixed(3).replace(/\.?0+$/,'')+' CB';
                         }
-                        source.addEventListener('change',refresh);pool.addEventListener('input',refresh);offer.addEventListener('change',refresh);if(scenario) scenario.addEventListener('change',refresh);document.addEventListener('DOMContentLoaded',refresh);refresh();
+                        participation.addEventListener('change',refresh);source.addEventListener('change',refresh);pool.addEventListener('input',refresh);offer.addEventListener('change',refresh);if(scenario) scenario.addEventListener('change',refresh);document.addEventListener('DOMContentLoaded',refresh);refresh();
                     })();
                     </script>
                     {% endif %}

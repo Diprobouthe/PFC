@@ -829,6 +829,18 @@ def tournament_register_melee(request, tournament_id):
 
     # ── Handle POST (one-tap registration or QR registration) ───────────────────
     if request.method == 'POST':
+        if request.POST.get('action') == 'withdraw_guarantee':
+            from community.entry_services import withdraw_guarantee
+            from community.services import EconomyError
+            if not session_player or not paid_entry or not paid_entry.is_guarantee:
+                messages.error(request, 'Participation Guarantee withdrawal is not available.')
+            else:
+                try:
+                    withdraw_guarantee(tournament.pk, session_player.pk)
+                    messages.success(request, 'Registration cancelled and guarantee released.')
+                except EconomyError as exc:
+                    messages.error(request, str(exc))
+            return redirect('tournament_register_melee', tournament_id=tournament.id)
         voucher_code = request.POST.get('voucher_code', '')
         # ── QR branch: register a player whose QR card was just scanned ──────────
         _qr_player_id = request.session.pop('qr_resolved_melee_player_id', None)

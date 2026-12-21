@@ -88,6 +88,8 @@ def _confirm_from_presence(row, entry):
     row.gps_confirmed_at = entry.created_at
     row.status = S.GPS
     row.save(update_fields=["status", "self_confirmed_at", "gps_confirmed_at"])
+    from .entry_services import release_arrival_guarantee
+    release_arrival_guarantee(row.checkin.tournament_id, row.registration_id_snapshot, row.player_id)
 
 
 def _verified_presence(venue, codenames, now):
@@ -139,8 +141,8 @@ def confirm_from_billboard(entry_id):
         attendance_checkin__closed_at__isnull=True, attendance_checkin__isnull=False,
         is_melee=True, is_active=True, is_archived=False, melee_teams_generated=False,
         melee_players__player_id=player_id).order_by("pk").values_list("pk", flat=True))
-    for tid in ids:
-        t = Tournament.objects.select_for_update().get(pk=tid)
+    # Acquire all tournament locks before any guarantee ledger/issuer lock.
+    for t in Tournament.objects.select_for_update().filter(pk__in=ids).order_by("pk"):
         checkin = TournamentCheckIn.objects.filter(tournament=t, closed_at__isnull=True).first()
         reg = t.melee_players.filter(player_id=player_id).first()
         if not checkin or not reg or not t.is_active or t.is_archived or t.melee_teams_generated or t.matches.exists():
@@ -180,7 +182,8 @@ def prepare_checked_roster(tournament):
 
     No open check-in = exact legacy path. Never remove an unanswered entry.
     Explicitly reported absences are removed before the draw, with the
-    existing pre-start fee refund hook. No automatic financial sanction.
+    existing pre-start fee refund hook for fees. Guarantees are released
+    for attendance and only explicit absences remain reserved for settlement.
     """
     checkin = TournamentCheckIn.objects.filter(tournament=tournament).first()
     if not checkin:
@@ -198,6 +201,13 @@ def prepare_checked_roster(tournament):
     if any(row["record"] and row["record"].gps_confirmed_at
            and row["status"] != S.GPS for row in rows):
         raise EconomyError("GPS-confirmed attendance cannot be overridden")
+    from .entry_services import release_arrival_guarantee, reserve_confirmed_absence
+    for row in present:
+        reg = row["registration"]
+        release_arrival_guarantee(tournament.pk, reg.pk, reg.player_id)
+    for row in rows:
+        if row["status"] == S.ABSENT:
+            reserve_confirmed_absence(tournament, row["registration"])
     absent_ids = [row["registration"].pk for row in rows if row["status"] == S.ABSENT]
     if absent_ids:
         tournament.melee_players.filter(pk__in=absent_ids).delete()
