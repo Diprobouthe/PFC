@@ -55,6 +55,21 @@ class GuaranteeTests(MarketFixture, TestCase):
             close_checked_roster(prepare_checked_roster(self.t))
         return checkin
 
+    def test_registration_shows_one_guarantee_card_not_entry_fee(self):
+        from django.utils.translation import override
+        session = self.client.session
+        session["player_codename"] = self.cb
+        session.save()
+        with override("en"):
+            response = self.client.get(reverse("tournament_register_melee", args=[self.t.pk]))
+            self.assertContains(response, 'data-participation-mode="guarantee"', count=1)
+            self.assertContains(response, "Participation Guarantee:", count=1)
+            self.assertNotContains(response, "Entry fee:")
+            self.assertNotContains(response, 'data-participation-mode="fee"')
+            self.assertContains(response, "Community Treasury after completion")
+            self.assertContains(response, "confirmed_entry_units")
+        self.assertFalse(self.plan.payments.exists())
+
     def test_guarantee_requires_consent_and_funds(self):
         from tournaments.registration_services import TournamentRegistrationEligibilityError
         for units in (None, 500, 101000):
