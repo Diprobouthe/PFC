@@ -173,14 +173,16 @@ class CourtComplexAdmin(admin.ModelAdmin):
 
 
 @admin.register(CourtComplexRating)
-class CourtComplexRatingAdmin(admin.ModelAdmin):
+class CourtComplexRatingAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court_complex',)
     list_display = ("court_complex", "codename", "stars", "created_at")
     list_filter = ("stars", "created_at")
     search_fields = ("court_complex__name", "codename")
 
 
 @admin.register(CourtComplexPhoto)
-class CourtComplexPhotoAdmin(admin.ModelAdmin):
+class CourtComplexPhotoAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court_complex',)
     list_display = ("court_complex", "caption", "uploaded_at")
     list_filter = ("uploaded_at",)
     search_fields = ("court_complex__name", "caption")

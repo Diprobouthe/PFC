@@ -1,0 +1,19 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/pfc_admin_controls.css' %}">
+{% endblock %}
+{% block form_top %}{{ block.super }}
+  {% if add or has_change_permission %}
+    <aside class="pfc-stage-guide" aria-label="Multi-Stage setup">
+      {% if original.is_multi_stage %}
+        <strong>Multi-Stage · Step 2 — Configure stages</strong>
+        <p>Use the Multi-Stage configuration section below to add or edit stages in order, then save. Existing restrictions still apply once rounds have been generated.</p>
+      {% else %}
+        <strong>Creating a Multi-Stage tournament?</strong>
+        <p>1. Choose Multi-Stage as the format, complete the tournament details and select “Save and continue editing”.</p>
+        <p>2. After saving, the Multi-Stage configuration section becomes available on this form. Add the stages there and save again.</p>
+      {% endif %}
+    </aside>
+  {% endif %}
+{% endblock %}

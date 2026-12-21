@@ -3,6 +3,7 @@ from io import BytesIO
 
 from django import forms
 from django.contrib import admin
+from pfc_core.admin_widgets import PermissionAwareAutocompleteMixin
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
@@ -79,7 +80,8 @@ class TournamentTeamInline(ActiveTeamMixin, admin.TabularInline):
     autocomplete_fields = ["team"]
     fields = ("team", "seeding_position", "is_active", "current_stage_number") 
 
-class TournamentCourtInline(admin.TabularInline):
+class TournamentCourtInline(PermissionAwareAutocompleteMixin, admin.TabularInline):
+    autocomplete_fields = ('court',)
     model = TournamentCourt
     extra = 1
 
@@ -796,7 +798,8 @@ class TournamentRegistrationVoucherAdmin(admin.ModelAdmin):
 
 
 @admin.register(TournamentCourt)
-class TournamentCourtAdmin(admin.ModelAdmin):
+class TournamentCourtAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
+    autocomplete_fields = ('court',)
     list_display = ("tournament", "court")
     list_filter = ("tournament", "court")
     search_fields = ("tournament__name", "court__number")
