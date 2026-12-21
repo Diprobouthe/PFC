@@ -65,6 +65,18 @@ class EntryFeeTests(MarketFixture, TestCase):
         with self.assertRaises(EconomyError):
             reverse_transaction(transaction_id=debit.pk, reason="invalid")
 
+    def test_registration_shows_one_fee_card_not_guarantee(self):
+        from django.utils.translation import override
+        self.login(self.cb)
+        with override("en"):
+            response = self.client.get(reverse("tournament_register_melee", args=[self.t.pk]))
+            self.assertContains(response, 'data-participation-mode="fee"', count=1)
+            self.assertContains(response, "Entry fee:", count=1)
+            self.assertNotContains(response, "Participation Guarantee:")
+            self.assertNotContains(response, 'data-participation-mode="guarantee"')
+            self.assertContains(response, "confirmed_entry_units")
+        self.assertFalse(self.plan.payments.exists())
+
     def test_legacy_and_qr_routes_cannot_charge_other_wallet(self):
         self.login(self.cb)
         url = reverse("tournament_register_melee", args=[self.t.pk])
