@@ -203,6 +203,55 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
         self.assertEqual(staff.post(preview_url, body, content_type="application/json").status_code, 400)
 
 
+    def test_staff_browser_discount_confirmation_with_csrf(self):
+        # A partner follows the desk link and signs in with only the Staff PIN.
+        staff = Client(enforce_csrf_checks=True)
+        access = self.accesses[0]
+        login_url = reverse("community:partner", args=[access.link_id])
+        desk = reverse("community:partner_discount", args=[access.link_id])
+        preview_url = reverse("community:partner_discount_preview", args=[access.link_id])
+        confirm_url = reverse("community:partner_discount_confirm", args=[access.link_id])
+        origin = "https://testserver"
+
+        self.assertEqual(staff.get(login_url, secure=True).status_code, 200)
+        login = staff.post(login_url, {"action": "login", "pin": "12345678",
+            "csrfmiddlewaretoken": staff.cookies["csrftoken"].value},
+            secure=True, HTTP_ORIGIN=origin)
+        self.assertEqual(login.status_code, 302)
+        page = staff.get(desk, secure=True)
+        self.assertContains(page, "Scan discount privilege QR")
+        # Django's test client does not derive Origin from HTML policies.
+        # Assert both policy sources so real browser form submissions retain Origin.
+        self.assertEqual(page["Referrer-Policy"], "same-origin")
+        self.assertContains(page, 'name="referrer" content="same-origin"')
+        self.assertContains(page, 'name="csrfmiddlewaretoken"')
+        csrf = staff.cookies["csrftoken"].value
+        token = self.issue()
+        preview = staff.post(preview_url, json.dumps({"token": qr.token_for(token)}),
+            content_type="application/json", secure=True, HTTP_ORIGIN=origin,
+            HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(preview.status_code, 200)
+        self.assertTrue(preview.json()["ok"])
+        payload = {"confirmation": preview.json()["confirmation"], "csrfmiddlewaretoken": csrf}
+
+        for invalid_origin in ("null", "https://untrusted.example"):
+            with self.subTest(origin=invalid_origin):
+                self.assertEqual(staff.post(confirm_url, payload,
+                    secure=True, HTTP_ORIGIN=invalid_origin).status_code, 403)
+        self.assertEqual(staff.post(confirm_url, {"confirmation": payload["confirmation"]},
+            secure=True, HTTP_ORIGIN=origin).status_code, 403)
+        self.assertEqual(qr.remaining(self.privilege)[0], 3)
+
+        response = staff.post(confirm_url, payload, secure=True, HTTP_ORIGIN=origin)
+        self.assertRedirects(response, desk, fetch_redirect_response=False)
+        token.refresh_from_db()
+        self.assertIsNotNone(token.redeemed_at)
+        self.assertEqual(qr.remaining(self.privilege)[0], 2)
+        self.assertEqual(staff.post(confirm_url, payload, secure=True,
+            HTTP_ORIGIN=origin).status_code, 302)
+        self.assertEqual(qr.remaining(self.privilege)[0], 2)
+
+
 class UnlimitedDiscountRedemptionTests(RedemptionFixture, TestCase):
     def test_unlimited_total_and_per_partner(self):
         self.setup_redemption(total=None, per_partner=None)
