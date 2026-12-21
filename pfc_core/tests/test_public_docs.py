@@ -51,6 +51,14 @@ class PublicDocumentationTests(SimpleTestCase):
                 self.assertTrue(page["description"])
                 self.assertGreaterEqual(len(page["paragraphs"]), 2)
 
+    def test_community_workflow_is_available_in_every_language(self):
+        for lang in public_docs.LANGUAGES:
+            response = self.client.get(public_docs.doc_path(lang, "community"))
+            for paragraph in public_docs.CONTENT[lang]["pages"]["community"]["paragraphs"]:
+                self.assertContains(response, escape(paragraph))
+            for term in ("CB", "QR", "Bronze", "Silver", "Gold", "Wallet"):
+                self.assertContains(response, term)
+
     def test_entry_redirect_invalid_locale_topic_and_read_only(self):
         self.assertRedirects(self.client.get("/docs/"), "/docs/en/", status_code=301, fetch_redirect_response=False)
         self.assertRedirects(self.client.get("/docs/en/overview/"), "/docs/en/", status_code=301, fetch_redirect_response=False)
