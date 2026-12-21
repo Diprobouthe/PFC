@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import discount_redemption as qr, remote_discount as remote
-from .models import BusinessCategory, DiscountQR, LedgerTransaction, RemoteDiscountRequest
+from .models import BusinessCategory, DiscountQR, LedgerTransaction, RemoteDiscountRequest, RewardPolicy
 from .partner_access import configure_access
 from .services import EconomyError
 from .test_discount_redemption import RedemptionFixture
@@ -137,6 +137,11 @@ class RemoteDiscountTests(RemoteFixture, TestCase):
 
 class RemoteRaceTests(RemoteFixture, TransactionTestCase):
     def setUp(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL row locks")
+        # TransactionTestCase flushes data-migration seed rows between tests.
+        RewardPolicy.objects.get_or_create(version=1, defaults={
+            "effective_at": timezone.now() - timedelta(days=1)})
         self.setup_remote(total=1)
 
     def test_concurrent_accept_and_cancel(self):
