@@ -6,7 +6,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from .discount_services import discount_offers
+from .discount_services import discount_offers, remaining_total
 from . import discount_rollout
 from .models import DiscountPass, DiscountQR, Sponsor, RemoteDiscountRequest
 from .partner_access import require_partner_access
@@ -30,7 +30,7 @@ def require_gate(*, lock=False, player_id=None, sponsor_id=None):
 
 def remaining(privilege, sponsor_id=None, *, internal=False):
     uses = privilege.qr_tokens.filter(redeemed_at__isnull=False)
-    total = None if privilege.max_uses is None else max(0, privilege.max_uses - uses.count())
+    total = remaining_total(privilege, uses.count()) if privilege.max_uses is not None else None
     partner = None
     if (internal or sponsor_id is not None) and privilege.max_uses_per_partner is not None:
         provider_uses = uses.filter(internal_actor__isnull=False) if internal else uses.filter(sponsor_id=sponsor_id)

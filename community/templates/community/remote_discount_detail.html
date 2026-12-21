@@ -6,6 +6,7 @@
     <h1 class="h4">{% translate "Coupon reservation" %}: {{ item.offer.title }}</h1>
     {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
     <p>{{ item.sponsor.name }}</p>
+    <p>{{ item.privilege.get_tier_display }} · #{{ item.privilege.pk|stringformat:"s"|slice:":8" }}</p>
     <p>{% translate "Status" %}: {% if state == "expired" %}{% translate "Expired" %}{% else %}{{ item.get_status_display }}{% endif %}</p>
     <p>{% translate "Final offer price" %}: €{{ item.final_price|floatformat:2 }}</p>
     <p class="text-break">{{ item.terms|linebreaksbr }}</p>

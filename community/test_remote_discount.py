@@ -5,13 +5,14 @@ from decimal import Decimal
 from threading import Barrier
 
 from django.db import close_old_connections, connection
-from django.test import TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from . import discount_redemption as qr, remote_discount as remote
 from .models import BusinessCategory, DiscountQR, LedgerTransaction, RemoteDiscountRequest, RewardPolicy
 from .partner_access import configure_access
+from .discount_services import issue_pass
 from .services import EconomyError
 from .test_discount_redemption import RedemptionFixture
 
@@ -123,6 +124,39 @@ class RemoteDiscountTests(RemoteFixture, TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 404)
 
+    def test_explicit_pass_selection_and_independent_reservations(self):
+        other = issue_pass(player_id=self.b.pk, pass_id=uuid.uuid4(), policy_id=self.policy.pk)
+        self.player_login(self.client, self.cb)
+        url = reverse("community:remote_discount_start", args=[self.offer.pk])
+        page = self.client.get(url)
+        self.assertEqual({row["pass"].pk for row in page.context["choices"]},
+                         {self.privilege.pk, other.pk})
+        self.assertIsNone(page.context["selected"])
+        page = self.client.get(url, {"pass_id": other.pk})
+        self.assertEqual(page.context["selected"]["pass"].pk, other.pk)
+        data = {"request_id": uuid.uuid4(), "pass_id": other.pk,
+                "terms": "Agreed dates", "expected_price": "6.00"}
+        csrf_client = Client(enforce_csrf_checks=True)
+        self.player_login(csrf_client, self.cb)
+        self.assertEqual(csrf_client.post(url, data).status_code, 403)
+        self.client.post(url, {k: v for k, v in data.items() if k != "pass_id"})
+        self.assertFalse(RemoteDiscountRequest.objects.exists())
+        response = self.client.post(url, data)
+        item = RemoteDiscountRequest.objects.get()
+        self.assertEqual(item.privilege_id, other.pk)
+        self.assertRedirects(response, reverse("community:remote_discount_detail", args=[item.pk]))
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(RemoteDiscountRequest.objects.count(), 1)
+        self.client.post(url, dict(data, pass_id=self.privilege.pk))
+        self.assertEqual(RemoteDiscountRequest.objects.count(), 1)
+        self.player_login(self.client, self.cc)
+        self.client.post(url, dict(data, request_id=uuid.uuid4()))
+        self.assertEqual(RemoteDiscountRequest.objects.count(), 1)
+        self.issue()
+        self.respond(item)
+        self.assertEqual(qr.remaining(other)[0], 2)
+        self.assertEqual(qr.remaining(self.privilege)[0], 3)
+
     def test_multiple_business_categories_filter_market(self):
         for key in ("accommodation", "transport"):
             category, _ = BusinessCategory.objects.get_or_create(key=key)
@@ -132,6 +166,9 @@ class RemoteDiscountTests(RemoteFixture, TestCase):
         for key in ("accommodation", "transport"):
             response = self.client.get(url, {"business_category": key})
             self.assertEqual([row["offer"].pk for row in response.context["rows"]], [self.offer.pk])
+            self.assertContains(response, "cb-category-grid")
+            self.assertContains(response, "fa-bed")
+            self.assertContains(response, "fa-bus")
         self.assertFalse(self.client.get(url, {"business_category": "sports"}).context["rows"])
 
 

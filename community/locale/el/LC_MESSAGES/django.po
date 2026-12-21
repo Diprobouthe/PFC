@@ -1696,3 +1696,39 @@ msgstr "Τελικό πληρωτέο ποσό"
 
 msgid "Enter a valid IANA timezone."
 msgstr "Εισαγάγετε έγκυρη ζώνη ώρας IANA."
+
+msgid "Active privileges"
+msgstr "Ενεργά προνόμια"
+
+msgid "Activate a privilege"
+msgstr "Ενεργοποίηση προνομίου"
+
+msgid "Activated"
+msgstr "Ενεργοποιήθηκε"
+
+msgid "Exhausted"
+msgstr "Εξαντλημένο"
+
+msgid "Expired"
+msgstr "Ληγμένο"
+
+msgid "Choose a privilege"
+msgstr "Επιλέξτε προνόμιο"
+
+msgid "Previous"
+msgstr "Προηγούμενο"
+
+msgid "Next"
+msgstr "Επόμενο"
+
+msgid "Pending coupon request"
+msgstr "Εκκρεμές αίτημα κουπονιού"
+
+msgid "Request already submitted. Refresh the page."
+msgstr "Το αίτημα έχει ήδη υποβληθεί. Ανανεώστε τη σελίδα."
+
+msgid "Business categories"
+msgstr "Κατηγορίες επιχειρήσεων"
+
+msgid "All businesses"
+msgstr "Όλες οι επιχειρήσεις"

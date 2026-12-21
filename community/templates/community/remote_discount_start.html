@@ -1,20 +1,36 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Coupon reservation" %} — PFC{% endblock %}
 {% block content %}
-<div class="container py-4" style="max-width:680px">
+<link rel="stylesheet" href="{% static 'community/wallet.css' %}">
+<div class="cb-shell" style="max-width:680px">
     <h1 class="h4">{% translate "Coupon reservation" %}: {{ offer.title }}</h1>
     <p>{{ offer.sponsor.name }}</p>
     {% if representative %}
     <a class="btn btn-outline-primary mb-3" href="{% url 'invites:hub' %}?peer={{ representative.pk }}&amp;reservation={{ offer.pk }}">{% translate "Discuss reservation in Messages" %}</a>
     {% endif %}
-    {% if price and representative %}
-    <p>{% translate "Final offer price" %}: €{{ price|floatformat:2 }}</p>
+    {% if form.errors %}<div class="alert alert-danger" role="alert">{{ form.errors }}</div>{% endif %}
+    {% if choices %}
+    <h2 class="h5">{% translate "Choose a privilege" %}</h2>
+    <div class="cb-pass-grid mb-3">
+        {% for row in choices %}
+        <a href="?pass_id={{ row.pass.pk }}" class="cb-pass-card cb-tier-{{ row.pass.tier }} cb-pass-choice" {% if selected.pass.pk == row.pass.pk %}aria-current="true"{% endif %}>
+            <strong class="cb-pass-heading"><i class="fas fa-ticket-alt" aria-hidden="true"></i>{{ row.pass.get_tier_display }}</strong>
+            <span class="cb-pass-count">{{ row.price|floatformat:2 }} €</span>
+            <small>{% translate "Valid until" %}: {{ row.pass.expires_at|date:"d/m/Y H:i" }}</small>
+            {% translate "Unlimited" as unlimited_label %}
+            <small>{% translate "Remaining uses" %}: {{ row.remaining|default_if_none:unlimited_label }} · #{{ row.pass.pk|stringformat:"s"|slice:":8" }}</small>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if selected and form and representative %}
+    <p>{% translate "Final offer price" %}: <strong>{{ selected.price|floatformat:2 }} €</strong></p>
     <p>{% translate "Send this request only after agreeing the reservation details. Your privilege is temporarily reserved until the business accepts, declines, you cancel, or the request expires (at most 24 hours)." %}</p>
     <form method="post">{% csrf_token %}{{ form.as_p }}
         <button class="btn btn-primary">{% translate "Send coupon request" %}</button>
     </form>
-    {% else %}
+    {% elif not choices %}
     <p>{% translate "An eligible active privilege and authorized business representative are required." %}</p>
     <a href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
     {% endif %}
