@@ -181,7 +181,8 @@ def create_simple_tournament(request):
     try:
         funding = None
         if not (request.POST.get("prize_funding", "free") == "free"
-                and request.POST.get("entry_fee", "0") in ("", "0", "0.0", "0.00", "0.000")):
+                and request.POST.get("entry_fee", "0") in ("", "0", "0.0", "0.00", "0.000")
+                and request.POST.get("participation_guarantee", "0") in ("", "0", "0.0", "0.00", "0.000")):
             funding = parse(request)
         with transaction.atomic():
             response = _create_simple_tournament(request, funding=funding)
@@ -493,10 +494,12 @@ def _create_simple_tournament(request, funding=None):
             from community.entry_services import create_entry_plan
             fee_units = funding.get("fee_units", 0)
             if funding["funding"] != "free":
-                reserve_prize(tournament=tournament, **{k: v for k, v in funding.items() if k != "fee_units"})
-            if fee_units:
+                reserve_prize(tournament=tournament, **{k: v for k, v in funding.items() if k not in ("fee_units", "guarantee_units")})
+            guarantee_units = funding.get("guarantee_units", 0)
+            if fee_units or guarantee_units:
                 create_entry_plan(tournament=tournament, actor_id=funding["actor_id"],
-                                  fee_units=fee_units, treasury_funded=funding["funding"] == "treasury")
+                                  fee_units=fee_units or guarantee_units, guarantee=bool(guarantee_units),
+                                  treasury_funded=funding["funding"] == "treasury")
 
         # Consume only after successful creation; the outer transaction
         # rolls back both codes and all tournament/funding writes on failure.

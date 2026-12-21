@@ -612,7 +612,10 @@ class TournamentPrizePlan(models.Model):
 
 
 class TournamentEntryPlan(models.Model):
-    """Fixed fee, distinct from prize funding and legacy vouchers."""
+    """Entry fee or refundable participation guarantee, distinct from prizes."""
+    class Mode(models.TextChoices):
+        FEE = "fee", _("Entry fee")
+        GUARANTEE = "guarantee", _("Participation Guarantee")
     class Status(models.TextChoices):
         OPEN = "open", _("Collecting")
         SETTLED = "settled", _("Completed")
@@ -623,6 +626,7 @@ class TournamentEntryPlan(models.Model):
     organizer = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
     beneficiary = models.ForeignKey(Wallet, on_delete=models.PROTECT)
     fee_units = models.PositiveBigIntegerField()
+    mode = models.CharField(max_length=12, choices=Mode.choices, default=Mode.FEE)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
@@ -638,7 +642,20 @@ class TournamentEntryPlan(models.Model):
         return Decimal(self.fee_units) / 1000
 
     @property
+    def is_guarantee(self):
+        return self.mode == self.Mode.GUARANTEE
+
+    @property
+    def held_credits(self):
+        from decimal import Decimal
+        from django.db.models import Sum
+        units = self.payments.filter(status__in=("held", "absent")).aggregate(n=Sum("units"))["n"] or 0
+        return Decimal(units) / 1000
+
+    @property
     def revenue_credits(self):
+        if self.is_guarantee:
+            return 0
         from decimal import Decimal
         from django.db.models import Sum
         units = self.payments.filter(status="held").aggregate(n=Sum("units"))["n"] or 0
@@ -646,7 +663,7 @@ class TournamentEntryPlan(models.Model):
 
     @property
     def community_funded(self):
-        return self.beneficiary.kind == Wallet.Kind.TREASURY
+        return not self.is_guarantee and self.beneficiary.kind == Wallet.Kind.TREASURY
 
 
 class TournamentEntryPayment(models.Model):
@@ -655,6 +672,8 @@ class TournamentEntryPayment(models.Model):
         HELD = "held", _("Reserved")
         SETTLED = "settled", _("Paid to organizer")
         REFUNDED = "refunded", _("Refunded")
+        ABSENT = "absent", _("Confirmed absence — reserved")
+        FORFEITED = "forfeited", _("Transferred to Community Treasury")
 
     plan = models.ForeignKey(TournamentEntryPlan, on_delete=models.PROTECT, related_name="payments")
     registration = models.OneToOneField("tournaments.MeleePlayer", on_delete=models.SET_NULL,

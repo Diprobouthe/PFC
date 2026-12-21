@@ -288,8 +288,12 @@
   {% endif %}
   {% if paid_entry %}
     <div style="margin:0 16px 16px;padding:12px;border:1px solid #3b5280;border-radius:12px;color:#f9fafb;background:#17233a">
-      <strong>Entry fee: {{ paid_entry.fee_credits|floatformat:"-3" }} CB</strong>
+      <strong>{{ paid_entry.get_mode_display }}: {{ paid_entry.fee_credits|floatformat:"-3" }} CB</strong>
+      {% if paid_entry.is_guarantee %}
+      <div style="font-size:13px">Not an entry fee. CB are reserved from your own Wallet and released on verified arrival (manual check-in at Confirm &amp; Start), early withdrawal before the scheduled start, or event cancellation. Only confirmed absence transfers the guarantee to Community Treasury after completion.</div>
+      {% else %}
       <div style="font-size:13px">Payment from your own Wallet. Held until completion; returned if the tournament is cancelled or you are removed before the start.</div>
+      {% endif %}
     </div>
   {% endif %}
 
@@ -389,7 +393,9 @@
   <a href="{% url 'tournament_detail' tournament.id %}" class="mr-btn-back">&#8592;</a>
 
   {% if already_registered %}
-    <button class="mr-btn-register done" disabled>✓ Registered</button>
+    {% if paid_entry.is_guarantee %}
+    <form method="post" style="flex:1">{% csrf_token %}<button class="mr-btn-register active" style="width:100%" name="action" value="withdraw_guarantee" onclick="return confirm('Withdraw before the start and release your guarantee?')">Withdraw registration</button></form>
+    {% else %}<button class="mr-btn-register done" disabled>✓ Registered</button>{% endif %}
 
   {% elif is_full %}
     <button class="mr-btn-register full" disabled>Tournament Full</button>
@@ -400,7 +406,7 @@
       {% csrf_token %}
       <input type="hidden" name="voucher_code" id="mrSelfVoucherCode">
       {% if paid_entry %}<input type="hidden" name="confirmed_entry_units" value="{{ paid_entry.fee_units|slugify }}">{% endif %}
-      <button type="submit" class="mr-btn-register active" style="width:100%;" {% if paid_entry %}onclick="return confirm('Pay the displayed entry fee from your Wallet and join this tournament?')"{% endif %}>
+      <button type="submit" class="mr-btn-register active" style="width:100%;" {% if paid_entry.is_guarantee %}onclick="return confirm('Reserve the displayed CB guarantee from your Wallet? Confirmed attendance returns it in full.')"{% elif paid_entry %}onclick="return confirm('Pay the displayed entry fee from your Wallet and join this tournament?')"{% endif %}>
         {% if paid_entry %}Join · {{ paid_entry.fee_credits|floatformat:"-3" }} CB{% else %}&#43; Register for {% if is_singles %}Tête-à-tête{% else %}Mêlée{% endif %}{% endif %}
       </button>
     </form>

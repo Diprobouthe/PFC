@@ -1,4 +1,4 @@
-"""CB entry fee escrow, separate from prize escrow and sporting results.
+"""CB entry fee and participation guarantee escrow, separate from prizes and results.
 
 Every writer locks Tournament -> EntryPlan -> issuer. Only authenticated
 self-registration with the displayed amount can debit a player Wallet.
@@ -22,7 +22,7 @@ def entry_escrow(plan):
 
 
 @transaction.atomic
-def create_entry_plan(*, tournament, actor_id, fee_units, treasury_funded=False):
+def create_entry_plan(*, tournament, actor_id, fee_units, treasury_funded=False, guarantee=False):
     from tournaments.models import Tournament
     require_pilot(actor_id)
     _amount(fee_units)
@@ -33,14 +33,15 @@ def create_entry_plan(*, tournament, actor_id, fee_units, treasury_funded=False)
         raise EconomyError("CB entry fees require a new individual-registration tournament")
     from .models import TournamentPrizePlan
     prize = TournamentPrizePlan.objects.filter(tournament=t).first()
-    if treasury_funded != bool(prize and prize.community_funded):
+    if not guarantee and treasury_funded != bool(prize and prize.community_funded):
         raise EconomyError("Entry revenue must follow the approved prize funding source")
     if treasury_funded and not is_manager(actor_id):
         raise EconomyError("Community treasury authorization required")
     _lock_issuer()
-    beneficiary = treasury_wallet() if treasury_funded else player_wallet(actor_id)
+    beneficiary = treasury_wallet() if treasury_funded or guarantee else player_wallet(actor_id)
     return TournamentEntryPlan.objects.create(
-        tournament=t, organizer_id=actor_id, beneficiary=beneficiary, fee_units=fee_units)
+        tournament=t, organizer_id=actor_id, beneficiary=beneficiary, fee_units=fee_units,
+        mode=TournamentEntryPlan.Mode.GUARANTEE if guarantee else TournamentEntryPlan.Mode.FEE)
 
 
 def entry_plan(tournament):
@@ -65,12 +66,13 @@ def collect_entry(*, tournament, registration, actor_id, confirmed_units):
         raise EconomyError("Paid registration is closed")
     if (registration.tournament_id != t.pk or registration.player_id != actor_id or
             type(confirmed_units) is not int or confirmed_units != plan.fee_units):
-        raise EconomyError("Confirm the displayed entry fee using your own signed-in Wallet")
+        raise EconomyError("Confirm the displayed CB amount using your own signed-in Wallet")
     require_pilot(actor_id)
     _lock_issuer()
     payment = TournamentEntryPayment.objects.create(plan=plan, registration=registration,
                                                       player_id=actor_id, units=plan.fee_units)
-    _post_payment(payment, "reserve", K.RESERVE, "tournament_entry_fee",
+    _post_payment(payment, "reserve", K.RESERVE,
+                  "tournament_guarantee_reserve" if plan.is_guarantee else "tournament_entry_fee",
                   [(player_wallet(actor_id), -payment.units), (entry_escrow(plan), payment.units)])
     return payment
 
@@ -83,18 +85,75 @@ def verify_paid_roster(tournament):
     if plan.status != S.OPEN or not tournament.is_active or tournament.is_archived:
         raise EconomyError("Paid tournament is closed")
     registered = set(tournament.melee_players.values_list("pk", "player_id"))
-    paid = set(plan.payments.filter(status=P.HELD, units=plan.fee_units)
-               .values_list("registration_id", "player_id"))
+    statuses = (P.HELD, P.REFUNDED) if plan.is_guarantee else (P.HELD,)
+    payments = plan.payments.filter(status__in=statuses, units=plan.fee_units)
+    if plan.is_guarantee:
+        payments = payments.filter(registration__isnull=False)
+    paid = set(payments.values_list("registration_id", "player_id"))
+    if plan.is_guarantee:
+        from .models import TournamentCheckIn
+        if not TournamentCheckIn.objects.filter(tournament=tournament, closed_at__isnull=True).exists():
+            raise EconomyError("Open and resolve tournament check-in before starting a Participation Guarantee event")
     if registered != paid:
         raise EconomyError("Every registered player must have a valid confirmed entry payment")
 
 
 def _refund(payment, plan):
-    _post_payment(payment, "refund", K.REFUND, "tournament_entry_refund",
+    _post_payment(payment, "refund", K.REFUND,
+                  "tournament_guarantee_release" if plan.is_guarantee else "tournament_entry_refund",
                   [(entry_escrow(plan), -payment.units), (player_wallet(payment.player_id), payment.units)])
     payment.status = P.REFUNDED
     payment.closed_at = timezone.now()
     payment.save(update_fields=["status", "closed_at"])
+
+
+@transaction.atomic
+def release_arrival_guarantee(tournament_id, registration_id, player_id):
+    """Release only from the authoritative GPS or frozen manual check-in path."""
+    from tournaments.models import Tournament
+    Tournament.objects.select_for_update().get(pk=tournament_id)
+    plan = TournamentEntryPlan.objects.select_for_update().filter(
+        tournament_id=tournament_id, mode=TournamentEntryPlan.Mode.GUARANTEE, status=S.OPEN).first()
+    if not plan:
+        return
+    payment = plan.payments.select_for_update().filter(
+        registration_id=registration_id, player_id=player_id, status=P.HELD).first()
+    if payment:
+        _lock_issuer()
+        _refund(payment, plan)
+
+
+def reserve_confirmed_absence(tournament, registration):
+    """Called only during atomic roster freeze; keep escrow refundable on event cancellation."""
+    plan = TournamentEntryPlan.objects.select_for_update().filter(
+        tournament=tournament, mode=TournamentEntryPlan.Mode.GUARANTEE, status=S.OPEN).first()
+    if not plan:
+        return
+    from .models import TournamentCheckInRecord
+    if not TournamentCheckInRecord.objects.filter(checkin__tournament=tournament,
+            checkin__closed_at__isnull=True, registration_id_snapshot=registration.pk,
+            player_id=registration.player_id, status=TournamentCheckInRecord.Status.ABSENT,
+            gps_confirmed_at__isnull=True).exists():
+        raise EconomyError("Absence must be explicitly confirmed at check-in")
+    payment = plan.payments.select_for_update().filter(registration=registration, status=P.HELD).first()
+    if not payment:
+        raise EconomyError("Missing held guarantee for confirmed absence")
+    payment.status = P.ABSENT
+    payment.save(update_fields=["status"])
+
+
+@transaction.atomic
+def withdraw_guarantee(tournament_id, player_id):
+    """Self withdrawal before start and before explicit absence; no inferred penalty."""
+    from tournaments.models import Tournament
+    t = Tournament.objects.select_for_update().get(pk=tournament_id)
+    plan = TournamentEntryPlan.objects.select_for_update().filter(tournament=t, status=S.OPEN,
+        mode=TournamentEntryPlan.Mode.GUARANTEE).first()
+    if not plan or not t.is_active or t.is_archived or t.melee_teams_generated or t.matches.exists() or timezone.now() >= t.start_date:
+        raise EconomyError("Early withdrawal is closed")
+    reg = t.melee_players.filter(player_id=player_id).first()
+    if reg:
+        reg.delete()
 
 
 @transaction.atomic
@@ -110,6 +169,12 @@ def refund_removed_registration(registration):
         return
     if t.melee_teams_generated or t.matches.exists() or plan.status != S.OPEN:
         raise EconomyError("Cannot remove a paid registration after the tournament starts")
+    if plan.is_guarantee:
+        from .models import TournamentCheckInRecord
+        if TournamentCheckInRecord.objects.filter(checkin__tournament=t, checkin__closed_at__isnull=True,
+                registration_id_snapshot=registration.pk, player_id=registration.player_id,
+                status=TournamentCheckInRecord.Status.ABSENT).exists():
+            raise EconomyError("Resolve the reported absence in check-in before removing this registration")
     _lock_issuer()
     _refund(payment, plan)
 
@@ -126,6 +191,20 @@ def settle_entries(tournament_id):
         return plan
     if t.automation_status != "completed" or not _is_finalized_for_history(t):
         return None
+    if plan.is_guarantee:
+        if plan.payments.filter(status=P.HELD).exists():
+            raise EconomyError("Unresolved participation guarantees; review check-in")
+        _lock_issuer()
+        for payment in plan.payments.select_for_update().filter(status=P.ABSENT).order_by("pk"):
+            _post_payment(payment, "forfeit", K.SETTLE, "tournament_guarantee_forfeit",
+                          [(entry_escrow(plan), -payment.units), (treasury_wallet(), payment.units)])
+            payment.status = P.FORFEITED
+            payment.closed_at = timezone.now()
+            payment.save(update_fields=["status", "closed_at"])
+        plan.status = S.SETTLED
+        plan.closed_at = timezone.now()
+        plan.save(update_fields=["status", "closed_at"])
+        return plan
     payments = list(plan.payments.select_for_update().filter(status=P.HELD).order_by("pk"))
     if set(t.melee_players.values_list("pk", "player_id")) != {
             (p.registration_id, p.player_id) for p in payments}:
@@ -176,7 +255,7 @@ def cancel_entries(*, tournament_id, actor_id):
             or t.matches.exclude(status__in=("completed", "cancelled")).exists()):
         raise EconomyError("Archive the cancelled tournament and close pending matches first")
     _lock_issuer()
-    for payment in plan.payments.select_for_update().filter(status=P.HELD).order_by("pk"):
+    for payment in plan.payments.select_for_update().filter(status__in=(P.HELD, P.ABSENT)).order_by("pk"):
         _refund(payment, plan)
     plan.status = S.CANCELLED
     plan.closed_at = timezone.now()
