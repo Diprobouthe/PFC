@@ -33,7 +33,15 @@ class PublicDocumentationTests(SimpleTestCase):
                         self.assertContains(response, f'hreflang="{alt_lang}" href="{public_docs.doc_url(alt_lang, topic)}"')
                     self.assertContains(response, f'hreflang="x-default" href="{public_docs.doc_url("en", topic)}"')
                     payload = response.content.decode().split('<script type="application/ld+json">', 1)[1].split('</script>', 1)[0]
-                    self.assertEqual(json.loads(payload)["inLanguage"], lang)
+                    schema = json.loads(payload)
+                    page = public_docs.CONTENT[lang]["pages"][topic]
+                    summary = public_docs.CONTENT[lang]["pages"]["overview"]["description"]
+                    self.assertEqual(schema["inLanguage"], lang)
+                    self.assertEqual(schema["description"], page["description"])
+                    self.assertEqual(schema["mainEntity"]["applicationCategory"], "SportsApplication")
+                    self.assertEqual(schema["mainEntity"]["description"], summary)
+                    self.assertContains(response, f'<meta name="description" content="{escape(page["description"])}">')
+                    self.assertContains(response, f'<meta property="og:description" content="{escape(page["description"])}">')
                     self.assertNotContains(response, "noindex")
                     self.assertNotContains(response, "csrfmiddlewaretoken")
 
@@ -80,6 +88,34 @@ class PublicDocumentationTests(SimpleTestCase):
         self.assertEqual(self.client.post("/docs/en/").status_code, 405)
         self.assertEqual(self.client.head("/docs/th/").status_code, 200)
 
+    def test_social_mission_and_single_future_sports_reference_per_locale(self):
+        terms = {
+            "en": ("AI-powered sports", "pétanque", "Community Benefits", "local commerce", "KAPI",
+                   "other sports", "does not rule out"),
+            "fr": ("intelligence artificielle", "pétanque", "Community Benefits", "commerce local", "KAPI",
+                   "d’autres sports", "n’exclut pas"),
+            "el": ("τεχνητή νοημοσύνη", "πετάνκ", "Community Benefits", "τοπική αγορά", "ΚΑΠΗ",
+                   "άλλα αθλήματα", "δεν αποκλείει"),
+            "th": ("ปัญญาประดิษฐ์", "เปตอง", "Community Benefits", "ธุรกิจท้องถิ่น", "KAPI",
+                   "กีฬาอื่น", "ไม่ปิดกั้น"),
+        }
+        for lang, words in terms.items():
+            mission, sport, rewards, commerce, seniors, expansion, caveat = words
+            pages = public_docs.CONTENT[lang]["pages"]
+            overview = pages["overview"]
+            response = self.client.get(public_docs.doc_path(lang))
+            for term in (mission, sport, rewards, commerce, seniors):
+                self.assertContains(response, term)
+            for paragraph in overview["paragraphs"]:
+                self.assertContains(response, escape(paragraph))
+            appearances = [
+                topic for topic, page in pages.items()
+                for value in (page["title"], page["description"], *page["paragraphs"])
+                if expansion in value
+            ]
+            self.assertEqual(appearances, ["development"])
+            self.assertIn(caveat, pages["development"]["paragraphs"][-1])
+
     def test_sitemap_and_machine_readable_content(self):
         response = self.client.get(reverse("pfc_public_sitemap"))
         self.assertEqual(response.status_code, 200)
@@ -97,3 +133,11 @@ class PublicDocumentationTests(SimpleTestCase):
             self.assertContains(index, public_docs.doc_url("en", topic))
             self.assertContains(full, public_docs.CONTENT["en"]["pages"][topic]["paragraphs"][0])
         self.assertContains(index, public_docs.doc_url("th"))
+        overview = public_docs.CONTENT["en"]["pages"]["overview"]
+        self.assertContains(index, overview["description"])
+        for paragraph in overview["paragraphs"][:3]:
+            self.assertContains(index, paragraph)
+        for paragraph in overview["paragraphs"]:
+            self.assertContains(full, paragraph)
+        self.assertNotContains(index, "other sports")
+        self.assertContains(full, "other sports", count=1)
