@@ -228,7 +228,9 @@ def discount_desk(request, link_id):
         "recent_uses": access.sponsor.discount_uses.filter(redeemed_at__isnull=False)
             .select_related("privilege").order_by("-redeemed_at")[:20],
     })
-    response["Referrer-Policy"] = "no-referrer"
+    # Keep the private partner link out of cross-origin referrers without
+    # suppressing Origin on the same-origin confirmation form POST.
+    response["Referrer-Policy"] = "same-origin"
     return response
 
 
