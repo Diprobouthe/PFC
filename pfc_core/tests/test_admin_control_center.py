@@ -60,7 +60,7 @@ class ControlCenterTests(TestCase):
             assertion(response, 'id="pfc-admin-footer-link"')
         assert_links(False)
         player = Player.objects.create(name="Control player", team=Team.objects.create(name="Control team"))
-        code = PlayerCodename.objects.create(player=player, codename="CTLTEST")
+        code = PlayerCodename.objects.create(player=player, codename="CTL123")
         session = self.client.session
         session["player_codename"] = code.codename
         session["session_active"] = True
