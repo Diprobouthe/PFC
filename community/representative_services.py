@@ -1,5 +1,6 @@
 """Business-controlled Messaging delegation; no wallet or player privilege changes."""
 from datetime import timedelta
+import logging
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -22,9 +23,21 @@ def pending_invitations():
     ).exclude(sponsor__partner_access__pin_hash="").exclude(sponsor__partner_access__owner_pin_hash="")
 
 
+def _notify(player_id):
+    # The existing authenticated socket merely requests a fresh inbox snapshot.
+    try:
+        from invites.views import _push
+        _push(f"player_{player_id}", "representative.changed", {})
+    except Exception:
+        logging.getLogger(__name__).exception("Could not refresh representative inbox")
+
+
 def clear_pending(sponsor_id, now):
-    RepresentativeInvitation.objects.filter(sponsor_id=sponsor_id, status="pending").update(
-        status="cancelled", resolved_at=now)
+    pending = RepresentativeInvitation.objects.filter(sponsor_id=sponsor_id, status="pending")
+    recipients = list(pending.values_list("player_id", flat=True))
+    pending.update(status="cancelled", resolved_at=now)
+    for player_id in recipients:
+        transaction.on_commit(lambda player_id=player_id: _notify(player_id))
 
 
 def change_representative(sponsor, player_id, now):
@@ -50,8 +63,10 @@ def owner_action(*, access_id, version, owner_version, action, player_id=None):
         if existing:
             return existing
         clear_pending(sponsor.pk, now)
-        return RepresentativeInvitation.objects.create(sponsor=sponsor, player_id=player_id,
+        invitation = RepresentativeInvitation.objects.create(sponsor=sponsor, player_id=player_id,
             access_version=access.version, owner_version=access.owner_version, expires_at=now+timedelta(days=7))
+        transaction.on_commit(lambda: _notify(player_id))
+        return invitation
     if action not in ("revoke", "cancel"):
         raise EconomyError("Invalid representative action")
     clear_pending(sponsor.pk, now)
@@ -81,4 +96,5 @@ def respond(*, invitation_id, player_id, action):
     invitation.status = "accepted" if action == "accept" else "declined"
     invitation.resolved_at = now
     invitation.save(update_fields=["status", "resolved_at"])
+    transaction.on_commit(lambda: _notify(player_id))
     return invitation

@@ -1,9 +1,12 @@
 from datetime import timedelta
-from django.test import Client, TestCase
+from django.test import Client, TestCase, TransactionTestCase
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from django.db import close_old_connections, connection
 from django.urls import reverse
 from django.utils import timezone
 from . import discount_redemption as qr, representative_services as reps
-from .models import RepresentativeInvitation, DiscountQR, LedgerTransaction
+from .models import RepresentativeInvitation, DiscountQR, LedgerTransaction, RewardPolicy
 from .partner_access import configure_access
 from .services import EconomyError
 from .test_remote_discount import RemoteFixture
@@ -117,3 +120,46 @@ class RepresentativeTests(RemoteFixture, TestCase):
         self.player_login(client, self.cc)
         url = reverse("community:representative_respond", args=[grant.pk])
         self.assertEqual(client.post(url, {"action":"accept"}).status_code, 403)
+
+
+class RepresentativeRaceTests(RemoteFixture, TransactionTestCase):
+    def setUp(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL row locks")
+        RewardPolicy.objects.get_or_create(version=1, defaults={
+            "effective_at": timezone.now()-timedelta(days=1)})
+        self.setup_remote(total=1)
+        configure_access(self.sponsors[0], owner_pin="13579246")
+        self.access = self.sponsors[0].partner_access
+        self.access.refresh_from_db()
+
+    def test_owner_revoke_races_coupon_accept(self):
+        item = self.create()
+        barrier = Barrier(2)
+
+        def run(action):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                if action == "revoke":
+                    reps.owner_action(access_id=self.access.pk, version=self.access.version,
+                        owner_version=self.access.owner_version, action="revoke")
+                    return "revoked"
+                return self.respond(item).status
+            except EconomyError:
+                return "rejected"
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            revoke = pool.submit(run, "revoke")
+            accept = pool.submit(run, "accept")
+            self.assertEqual(revoke.result(timeout=30), "revoked")
+            outcome = accept.result(timeout=30)
+        item.refresh_from_db()
+        self.assertIn(item.status, ("accepted", "cancelled"))
+        self.assertEqual(outcome, "accepted" if item.status == "accepted" else "rejected")
+        self.assertEqual(DiscountQR.objects.filter(redeemed_at__isnull=False).count(),
+                         int(item.status == "accepted"))
+        self.sponsors[0].refresh_from_db()
+        self.assertIsNone(self.sponsors[0].messaging_representative_id)

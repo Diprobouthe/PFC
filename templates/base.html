@@ -816,7 +816,7 @@
                     .then(function(r){return r.ok?r.json():null;})
                     .then(function(data){
                         if (!data || revision !== inboxRevision) return;
-                        setBadge(data.invites && data.invites.length > 0);
+                        setBadge((data.invites && data.invites.length > 0) || (data.representative_requests && data.representative_requests.length > 0));
                         document.dispatchEvent(new CustomEvent('pfc:inbox.snapshot', {detail:data}));
                     }).catch(function(){})
             ]).finally(function(){
@@ -828,7 +828,7 @@
         document.addEventListener('pfc:inbox.loaded', function(event) {
             inboxRevision++;
             var data = event.detail;
-            if (data) setBadge(data.invites && data.invites.length > 0);
+            if (data) setBadge((data.invites && data.invites.length > 0) || (data.representative_requests && data.representative_requests.length > 0));
         });
 
         function startFallback() {
@@ -920,6 +920,9 @@
                     // If the invite hub is open on this page, tell it to
                     // refresh its inbox without coupling to its internals.
                     document.dispatchEvent(new CustomEvent('pfc:invite.received', { detail: msg }));
+                } else if (msg.type === 'representative.changed') {
+                    inboxRevision++;
+                    syncNotifications();
                 } else if (msg.type === 'tournament.checkin_requested') {
                     promptTournamentCheckin({id:msg.tournament_id,name:msg.name,url:msg.url},true);
                 } else if (msg.type === 'match.action_required') {

@@ -138,6 +138,9 @@ class InviteConsumer(AsyncWebsocketConsumer):
             "target_size":  event.get("target_size"),
         }))
 
+    async def representative_changed(self, event):
+        await self.send(text_data=json.dumps({"type": "representative.changed"}))
+
     async def invite_accepted(self, event):
         """Push acceptance notification to the original sender."""
         await self.send(text_data=json.dumps({
