@@ -28,6 +28,14 @@ LLM-oriented text representations use this same reviewed material.
   project policy; do not present legacy CB product-purchase code as a current
   offering. Other countries may adapt to local requirements. Do not infer a
   specific legal conclusion from this product policy.
+- Describe operational and social decentralization, not distributed infrastructure.
+  Verify Smart and delegated card flows in pfc_core/smart_router.py,
+  pfc_core/qr_action_auth.py and teams/templates/teams/player_qr_card.html;
+  automated organizing in pfc_core/simple_creator.py, tournaments/models.py,
+  tournaments/random_melee.py, tournaments/snake_draft.py; venue activation
+  in courts/models.py; CB entry and prize accounting in community/README.md.
+  The KAPI physical-card trial is project-reported social history, not a
+  measured accessibility study; do not invent dates, outcomes or participant counts.
 - Review user-facing sporting terms in the four localized texts. Thai and French
   initial translations should receive native-language editorial review.
 - Use feature-specific evidence: tournaments/urls.py, friendly_games/urls.py,

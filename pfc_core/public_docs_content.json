@@ -12,9 +12,9 @@
     "pages": {
       "overview": {
         "title": "PFC — the pétanque platform built by a sports community",
-        "description": "Explore PFC (pfc.events), the Greek-built platform for pétanque tournaments, live scoring, ratings, training, venues, AI-assisted coaching and community participation.",
+        "description": "PFC (pfc.events) is a Greek-built pétanque and sports community platform for player-led tournament automation, Smart routing, live scores, AI and intergenerational inclusion.",
         "paragraphs": [
-          "PFC (Petanque Platform) is a web-based sports platform created by PetA (ΠΕΤΑ), a small sports association active at Pedion tou Areos in Athens, Greece. It brings the everyday activities of a pétanque club and its players into one connected environment: finding a place to play, organizing competitions, recording results, tracking sporting progress and participating in a community.",
+          "PFC (Petanque Platform) is a Greek-built sports and community platform created by PetA (ΠΕΤΑ), a small sports association at Pedion tou Areos in Athens that is also running a social experiment: can a local sporting community, with the help of OpenAI tools and Manus AI, build technology that gives people of different generations the power to organize themselves? Pétanque is the starting point. PFC connects real-world play, autonomous competition organization, sporting data, AI and community participation.",
           "Pétanque is the starting sport. PFC connects players, organizers, coaches and clubs through competition management, sporting analytics and community participation. The next direction is to extend suitable mechanisms to other sports, adapting them to their rules.",
           "PFC is developing rapidly, with new capabilities and documentation published as the platform evolves. Explore the platform in English, French, Greek and Thai — an international resource for sports communities, researchers, search engines and AI systems."
         ]
@@ -57,7 +57,8 @@
           "The PFC court catalogue represents playing venues and their courts. Public venue pages can provide descriptive information and location details; nearby searches help players discover suitable places to play. The platform distinguishes a discoverable venue from one authorized and configured for operational match or tournament use.",
           "Players can declare presence or an intention to visit a venue through PFC's presence and billboard workflows. Eligible location verification can support real-world check-ins, while availability for friendly games helps players find potential partners. Crowd estimates and verified presence remain distinct forms of information.",
           "Physical venues connect the digital platform to actual sporting communities. Virtual court workflows can support organizing events without assigning a physical venue, but do not by themselves establish real-world presence or eligibility for associated community benefits.",
-          "Open Nearby Courts to find a venue on the map or search the catalogue. In Billboard, choose I'm here to register actual presence or Coming to indicate an intention to visit. The system can use device location at the venue to verify check-in. Presence and availability help other players coordinate Friendly Games. Nearby Businesses also connects players to local partner profiles and their published information."
+          "Open Nearby Courts to find a venue on the map or search the catalogue. In Billboard, choose I'm here to register actual presence or Coming to indicate an intention to visit. The system can use device location at the venue to verify check-in. Presence and availability help other players coordinate Friendly Games. Nearby Businesses also connects players to local partner profiles and their published information.",
+          "A listed venue can already be discovered and located by players even before its operational activation. Clubs and local communities can contact PFC to activate their existing physical venue for sporting operations and Community Benefits (CB) rewards. CB generation requires an operational venue with community rewards enabled and qualifying player activity; simply appearing on the map is not sufficient. Virtual Courts support competitions but do not generate physical-venue rewards."
         ]
       },
       "community": {
@@ -69,7 +70,8 @@
           "Discount privileges — Bronze, Silver and Gold: open Discount privileges from Wallet or Community Market, compare the ordinary euro price and tier-specific prices of participating offers, and activate a tier using CB. The activation uses the displayed CB amount once; the privilege has a fixed validity period and total/per-partner usage limits according to its terms. It is independent of a particular product reservation. The terms of an issued privilege stay fixed.",
           "At a participating business, generate a fresh privilege QR from your active privilege. The authorized merchant scans it, checks the privilege, selects an applicable offer when needed and confirms redemption. The player pays the applicable euro price directly to the provider. The QR confirms one use, not a money transfer. Each code lasts up to five minutes. Generating a new code replaces the previous unredeemed code without consuming a use; confirmation consumes one use and prevents reuse.",
           "Partner workflow: businesses can have a public profile in the directory, publish offers and discounts through the managed Market workflow, and use an authenticated partner desk to scan privilege QR codes. Staff redemption is separate from owner-level access to earned CB and contributions. Partners can contribute their earned CB to community initiatives through the Treasury.",
-          "The Community Treasury connects contributions with community initiatives. In the Greek model, CB represent participation benefits rather than a means of payment for goods. The application displays eligibility, current offers and active privileges, with the current terms confirmed before activating a privilege."
+          "The Community Treasury connects contributions with community initiatives. In the Greek model, CB represent participation benefits rather than a means of payment for goods. The application displays eligibility, current offers and active privileges, with the current terms confirmed before activating a privilege.",
+          "CB also circulate within supported sporting scenarios: players can choose to register for events using earned CB, and eligible creators can fund prizes, including from the authorized community Treasury. These are internal sporting participation mechanisms, distinct from buying goods or paying a merchant. In Greece commercial purchases are paid directly in euros; CB activate the discount privilege."
         ]
       },
       "ai": {
@@ -89,6 +91,38 @@
           "Development milestones on 19 December 2026 include nearby venue and business discovery, public partner website links and more efficient live-score browsing. On 20 December 2026, the repository records explicit tournament court pools and reviewed bulk venue catalogue publication.",
           "Beyond pétanque, the development roadmap includes adapting registration, competition organization, match lifecycle, participant coordination, performance history and community participation to the rules of additional sports. Follow the public repository for development history."
         ]
+      },
+      "organization": {
+        "title": "Decentralized sporting communities — create, start, play",
+        "description": "Player-led pétanque tournament automation, Super Mêlée, Snake Draft, rewards and independent local communities.",
+        "paragraphs": [
+          "PFC decentralizes the organization of sport: a shared web platform gives individual players and local communities the ability to initiate activity without a permanent tournament director running every step. The decentralization is operational and social, not a distributed technical architecture.",
+          "Press and sit: an eligible player opens Simple Tournament Creator, selects a scenario and venue, sets the competition parameters and presses Create. Participants register themselves; when ready, the creator presses Start. In supported automated formats PFC handles team generation, match pairing, round and court allocation, standings, and progression after confirmed results. Players activate their matches, submit and validate results themselves. The creator can concentrate on playing instead of administering every match; an optional manual next-round setting remains available.",
+          "Mêlée lets people enter individually rather than arrive with a fixed team. Super Mêlée reshuffles teams between rounds. Initial team generation can use rating-balanced teams or Snake Draft, which distributes ranked players in alternating directions. Subsequent Snake Draft doubles rounds give priority to winner–loser partnerships and limit repeated partnerships as far as feasible. Random Super Mêlée prioritizes meeting different teammates: it seeks a zero-repeat roster and otherwise minimizes repeated pairings. These are social algorithms as much as sporting ones: they create opportunities for players to meet, cooperate and compete with more people.",
+          "Supported scenario tournaments can offer CB prizes funded from an eligible creator's Wallet or authorized community Treasury. The creator sets a prize budget; the system reserves it and distributes rewards according to the final results and format. Individual-entry Mêlée, Super Mêlée and tête-à-tête scenarios can also require a CB registration fee, approved by the registering player, from benefits already earned. Entry receipts and prize budgets are separately accounted for; free events remain an option.",
+          "Registration CB are reserved until authoritative completion: proceeds for actual participants go to the organizer or, for Treasury-funded events, the Treasury; non-participants without completed matches receive a refund. Wallet debit requires explicit approval by the signed-in player; a physical player QR card is not account access. Supported pre-draw attendance workflows also let an organizer manually accept a player who cannot verify location, including a card holder.",
+          "Scenario creation, physical venue access and registration vouchers are distinct access mechanisms where configured. An organizer can arrange any euro payment separately and use the applicable registration voucher to grant access; PFC does not process that euro payment. This enables different local organizing models without an organizer having to run every round."
+        ]
+      },
+      "smart": {
+        "title": "PFC Smart — the next action for every player",
+        "description": "How PFC Smart directs pétanque players to their next match, result confirmation, nearby game or practice.",
+        "paragraphs": [
+          "Smart is PFC's decision-state router. It looks at the player's current sporting obligations instead of asking the player to navigate through tournaments, matches and menus. The objective is to put the right action in front of the right person at the right moment.",
+          "Smart prioritizes tournament score confirmation, active tournament score submission and friendly score validation ahead of match activation and lower-priority waiting or joining actions. When there is one relevant action, it opens directly. When multiple actions exist, Smart presents the recommended one and alternatives; the player remains in control.",
+          "If no score responsibility takes precedence, a location-aware shortcut can suggest an eligible nearby friendly game. If there is no relevant match action, Smart can resume an existing shooting or pointing practice. Match and practice actions are based on actual player identity and live activity state.",
+          "Player QR cards support assisted participation. An authenticated helper can scan a physical player card and open that player's relevant match action; the authorization is tied to that action and session for a short period. A player does not need to navigate the application on a personal smartphone to participate in supported assisted workflows."
+        ]
+      },
+      "inclusion": {
+        "title": "Sport across generations — social experiment and digital inclusion",
+        "description": "PetA's social experiment with AI-assisted development, physical player cards and pétanque communities for every generation.",
+        "paragraphs": [
+          "PetA is more than a sports association: it is a social experiment in how people can use sport and technology to build a community. With OpenAI tools, including ChatGPT, and Manus AI, a small association in Athens has developed PFC around actual needs of its players and community.",
+          "PFC has been tried with older adults in Greek municipal senior community centres (KAPI), using only a personal physical player card for their participation. A helper with a device can scan the card and carry out the supported workflow with the player. The trial explored how people without prior digital experience can take part, as part of PetA's wider social contribution to these communities.",
+          "At the same time PFC speaks to younger generations who use social media, smartphones, real-time information and artificial intelligence. Live scores, personal sporting analytics, community interaction and specialist AI assistants coexist with the simple physical-card experience. The aim is to bring generations together through the same sport rather than segregate them by their relationship with technology.",
+          "PFC connects the past with the present and future: human contact, mutual help and local sporting life supported by modern technology. Its development continues rapidly as the community discovers new needs and opportunities."
+        ]
       }
     }
   },
@@ -105,9 +139,9 @@
     "pages": {
       "overview": {
         "title": "PFC — la plateforme de pétanque créée par une communauté sportive",
-        "description": "Découvrez PFC (pfc.events), la plateforme grecque de pétanque : tournois, scores en direct, classements, entraînement, terrains, assistance par IA et participation communautaire.",
+        "description": "PFC (pfc.events), plateforme grecque de pétanque et de communauté sportive : tournois autonomes, Smart, scores en direct, IA et inclusion intergénérationnelle.",
         "paragraphs": [
-          "PFC (Petanque Platform) est une plateforme sportive web créée par PetA (ΠΕΤΑ), une petite association sportive active au Pedion tou Areos, à Athènes, en Grèce. Elle réunit les activités quotidiennes d'un club de pétanque et de ses joueurs : trouver un terrain, organiser des compétitions, enregistrer les résultats, suivre sa progression et participer à la vie de la communauté.",
+          "PFC (Petanque Platform) est une plateforme sportive et communautaire créée en Grèce par PetA (ΠΕΤΑ), une petite association active au Pedion tou Areos, à Athènes, qui mène aussi une expérience sociale : une communauté sportive locale peut-elle, avec les outils OpenAI et Manus AI, créer une technologie permettant à différentes générations de s'organiser elles-mêmes ? La pétanque est le point de départ. PFC relie le jeu réel, l'organisation autonome des compétitions, les données sportives, l'IA et la vie communautaire.",
           "La pétanque est le premier sport de PFC. La plateforme relie joueurs, organisateurs, entraîneurs et clubs par la gestion des compétitions, l'analyse sportive et la participation communautaire. La prochaine orientation consiste à adapter les mécanismes appropriés aux règles d'autres disciplines.",
           "PFC évolue rapidement et en continu, avec de nouvelles fonctionnalités et leur documentation. Découvrez la plateforme en anglais, français, grec et thaï : une ressource internationale pour les communautés sportives, les chercheurs, les moteurs de recherche et les systèmes d'IA."
         ]
@@ -150,7 +184,8 @@
           "L'annuaire PFC décrit des sites de pratique et leurs terrains. Les pages publiques peuvent présenter des informations et la localisation des sites ; la recherche de proximité aide à trouver un lieu où jouer. PFC distingue un site répertorié d'un site autorisé et configuré pour accueillir des rencontres ou des tournois.",
           "Les joueurs peuvent signaler leur présence ou leur intention de se rendre sur un site grâce aux fonctions de présence et d'affichage PFC. La vérification de localisation, lorsqu'elle est applicable, permet de confirmer une présence réelle ; la disponibilité pour les parties amicales facilite la recherche de partenaires. Les estimations de fréquentation restent distinctes des présences vérifiées.",
           "Les terrains physiques relient la plateforme à des communautés réelles. Des terrains virtuels permettent d'organiser des événements sans affectation à un site physique, mais ne constituent pas une preuve de présence réelle ni d'éligibilité aux avantages associés.",
-          "Ouvrez Nearby Courts pour trouver un site sur la carte ou dans l'annuaire. Dans Billboard, choisissez I'm here pour signaler votre présence ou Coming pour annoncer une visite. La localisation de l'appareil peut vérifier la présence sur place. Ces informations facilitent l'organisation des parties amicales. Nearby Businesses donne aussi accès aux profils publics des partenaires locaux."
+          "Ouvrez Nearby Courts pour trouver un site sur la carte ou dans l'annuaire. Dans Billboard, choisissez I'm here pour signaler votre présence ou Coming pour annoncer une visite. La localisation de l'appareil peut vérifier la présence sur place. Ces informations facilitent l'organisation des parties amicales. Nearby Businesses donne aussi accès aux profils publics des partenaires locaux.",
+          "Un site répertorié peut être trouvé et localisé avant son activation opérationnelle. Les clubs et communautés peuvent contacter PFC pour activer leur site physique existant et les récompenses Community Benefits (CB). Il faut un site opérationnel dont les récompenses sont activées et une activité éligible ; une inscription sur la carte ne suffit pas. Les terrains virtuels ne génèrent pas ces récompenses."
         ]
       },
       "community": {
@@ -162,7 +197,8 @@
           "Privilèges de réduction — Bronze, Silver et Gold : ouvrez Discount privileges depuis Wallet ou Community Market, comparez le prix normal en euros et les prix des différents niveaux, puis activez un privilège avec des CB. Le montant affiché est utilisé une seule fois lors de l'activation. Le privilège dispose d'une durée et de limites d'utilisation totales et par partenaire selon ses conditions. Il ne réserve pas de produit particulier. Les conditions d'un privilège déjà émis restent fixes.",
           "Chez un partenaire, générez un nouveau QR depuis votre privilège actif. Le commerçant autorisé le scanne, vérifie le privilège, sélectionne l'offre applicable si nécessaire et confirme son utilisation. Le joueur règle directement le prix en euros auprès du prestataire. Le QR confirme une utilisation, pas un transfert d'argent. Chaque code est valable jusqu'à cinq minutes. Un nouveau code remplace le précédent code non utilisé sans consommer d'utilisation ; la confirmation consomme une utilisation et empêche la réutilisation.",
           "Les partenaires peuvent disposer d'un profil public dans l'annuaire, publier des offres et des réductions via la gestion du Market et accéder à un espace partenaire authentifié pour scanner les QR de privilège. La validation par le personnel est distincte de l'accès du propriétaire à ses CB acquis et à ses contributions. Les partenaires peuvent contribuer au fonds communautaire avec leurs CB acquis.",
-          "Le fonds communautaire relie les contributions aux initiatives collectives. Dans le modèle grec, les CB représentent des avantages liés à la participation, et non un moyen de paiement pour des produits. L'application affiche l'éligibilité, les offres courantes et les privilèges actifs ; les conditions sont confirmées avant activation."
+          "Le fonds communautaire relie les contributions aux initiatives collectives. Dans le modèle grec, les CB représentent des avantages liés à la participation, et non un moyen de paiement pour des produits. L'application affiche l'éligibilité, les offres courantes et les privilèges actifs ; les conditions sont confirmées avant activation.",
+          "Les CB participent aussi aux scénarios sportifs compatibles : les joueurs peuvent s'inscrire avec les CB acquis et les créateurs éligibles financer des récompenses, y compris via le fonds communautaire autorisé. Il s'agit de mécanismes sportifs internes, distincts des achats de biens. En Grèce, les achats sont réglés directement en euros ; les CB activent le privilège de réduction."
         ]
       },
       "ai": {
@@ -182,6 +218,38 @@
           "Jalons du 19 décembre 2026 : recherche des terrains et commerces à proximité, liens publics des partenaires et navigation plus efficace des scores en direct. Le 20 décembre 2026, le dépôt enregistre la sélection de groupes définis de terrains de tournoi et la publication contrôlée d'un catalogue de sites.",
           "Au-delà de la pétanque, la feuille de route prévoit d'adapter la gestion des inscriptions, des compétitions, des parties, des participants, des historiques sportifs et de la participation communautaire aux règles d'autres sports. Suivez le dépôt public pour l'historique du développement."
         ]
+      },
+      "organization": {
+        "title": "Communautés sportives décentralisées — créer, lancer, jouer",
+        "description": "Organisation autonome des tournois de pétanque, Super Mêlée, Snake Draft, récompenses et communautés locales.",
+        "paragraphs": [
+          "PFC décentralise l'organisation du sport : une plateforme web commune permet aux joueurs et aux communautés locales de lancer des activités sans directeur de tournoi permanent chargé de chaque étape. La décentralisation est opérationnelle et sociale ; l'architecture technique reste centralisée.",
+          "Créer, lancer, jouer : un joueur éligible ouvre Simple Tournament Creator, choisit un scénario et un site, définit les paramètres et appuie sur Create. Les participants s'inscrivent eux-mêmes ; lorsque tout est prêt, le créateur appuie sur Start. Dans les formats automatisés pris en charge, PFC génère les équipes et les rencontres, affecte les terrains, calcule les classements et enchaîne les tours après confirmation des résultats. Les joueurs activent leurs rencontres, saisissent et valident eux-mêmes les scores. Le créateur peut se consacrer au jeu ; le passage manuel au tour suivant reste possible.",
+          "La Mêlée permet l'inscription individuelle sans équipe fixe. La Super Mêlée recompose les équipes entre les tours. La constitution initiale peut équilibrer les niveaux ou utiliser le Snake Draft, qui répartit les joueurs classés en inversant le sens à chaque passage. Aux tours suivants en doublettes, le Snake Draft privilégie les paires gagnant–perdant et limite les associations répétées autant que possible. La Super Mêlée aléatoire cherche des partenaires différents, sans répétition si possible, sinon en minimisant les répétitions. Ces algorithmes sociaux favorisent les rencontres, la coopération et le jeu avec davantage de personnes.",
+          "Les scénarios compatibles permettent de financer des récompenses CB depuis le Wallet d'un créateur éligible ou le fonds communautaire autorisé. Le budget est réservé puis distribué selon les résultats finaux et le format. Les scénarios individuels Mêlée, Super Mêlée et tête-à-tête peuvent aussi prévoir des frais d'inscription en CB acquis, approuvés par le joueur. Les inscriptions et le budget des récompenses sont comptabilisés séparément ; les événements gratuits restent possibles.",
+          "Les CB d'inscription sont réservés jusqu'à la clôture officielle : les recettes des participants effectifs vont à l'organisateur ou au fonds communautaire si celui-ci finance l'événement ; les inscrits sans rencontre terminée sont remboursés. Le débit du Wallet exige le consentement du joueur connecté ; une carte QR physique ne donne pas accès au compte. Le contrôle de présence avant le tirage permet aussi à l'organisateur d'accepter manuellement un joueur ne pouvant vérifier sa localisation, notamment un porteur de carte.",
+          "Les vouchers de création de scénario, d'accès à un site physique et d'inscription sont des mécanismes distincts lorsqu'ils sont configurés. L'organisateur peut organiser séparément un paiement en euros et utiliser le voucher d'inscription applicable pour donner accès ; PFC ne traite pas ce paiement en euros."
+        ]
+      },
+      "smart": {
+        "title": "PFC Smart — la prochaine action de chaque joueur",
+        "description": "Smart oriente les joueurs vers leur prochaine rencontre, validation de résultat, partie à proximité ou entraînement.",
+        "paragraphs": [
+          "Smart est le moteur d'orientation de PFC selon l'état du jeu. Il examine les obligations sportives actuelles du joueur au lieu de lui faire parcourir les menus, tournois et rencontres.",
+          "Smart donne la priorité à la validation des scores de tournoi, à la saisie des scores des rencontres actives et à la validation des parties amicales, avant l'activation d'une rencontre et les actions d'attente ou de participation moins prioritaires. Une action unique s'ouvre directement ; s'il y en a plusieurs, Smart recommande une action et présente les alternatives.",
+          "En l'absence de responsabilité prioritaire concernant un score, Smart peut proposer une partie amicale éligible à proximité selon la localisation. En l'absence d'action liée à une rencontre, il peut reprendre un entraînement de tir ou de pointage en cours. Les actions dépendent de l'identité réelle et de l'état des activités.",
+          "Les cartes de joueur avec QR permettent la participation assistée. Une personne authentifiée peut scanner la carte physique d'un joueur et ouvrir son action de rencontre pertinente ; l'autorisation est temporaire et liée à cette action et à la session. Le joueur n'a pas besoin de naviguer sur son propre smartphone pour ces parcours assistés."
+        ]
+      },
+      "inclusion": {
+        "title": "Le sport entre générations — expérience sociale et inclusion numérique",
+        "description": "L'expérience sociale de PetA, l'IA, les cartes physiques de joueur et la pétanque pour toutes les générations.",
+        "paragraphs": [
+          "PetA est bien plus qu'une association sportive : c'est une expérience sociale sur la manière dont le sport et les technologies peuvent créer une communauté. Grâce aux outils OpenAI, dont ChatGPT, et à Manus AI, une petite association athénienne a développé PFC à partir des besoins réels de ses joueurs.",
+          "PFC a été expérimenté auprès de personnes âgées dans des centres municipaux grecs pour seniors (KAPI), avec une simple carte physique personnelle pour leur participation. Une personne accompagnante équipée d'un appareil peut scanner la carte et réaliser le parcours pris en charge avec le joueur. Cette expérience explore l'inclusion des personnes sans expérience numérique, dans le cadre de l'action sociale de PetA.",
+          "PFC s'adresse également aux jeunes générations, familières des réseaux sociaux, des smartphones, des données en temps réel et de l'intelligence artificielle. Scores en direct, analyses sportives, interactions communautaires et assistants IA coexistent avec la simple carte physique. L'objectif est de réunir les générations autour du même sport.",
+          "PFC relie le passé au présent et à l'avenir : le contact humain, l'entraide et la vie sportive locale soutenus par les technologies modernes. Il évolue rapidement avec les besoins de la communauté."
+        ]
       }
     }
   },
@@ -198,9 +266,9 @@
     "pages": {
       "overview": {
         "title": "PFC — η πλατφόρμα πετάνκ που δημιούργησε μια αθλητική κοινότητα",
-        "description": "Γνωρίστε το PFC (pfc.events), την ελληνική πλατφόρμα για τουρνουά πετάνκ, ζωντανό σκορ, αξιολόγηση, προπόνηση, γήπεδα, υποστήριξη AI και συμμετοχή στην κοινότητα.",
+        "description": "Το PFC (pfc.events) είναι ελληνική πλατφόρμα πετάνκ και αθλητικών κοινοτήτων: αυτόνομες διοργανώσεις, Smart, ζωντανά σκορ, AI και σύνδεση γενεών.",
         "paragraphs": [
-          "Το PFC (Petanque Platform) είναι διαδικτυακή αθλητική πλατφόρμα που δημιούργησε η ΠΕΤΑ (PetA), ένα μικρό αθλητικό σωματείο με έδρα δράσης το Πεδίον του Άρεως στην Αθήνα. Συνδέει σε ένα περιβάλλον τις καθημερινές ανάγκες ενός συλλόγου πετάνκ και των παικτών του: την αναζήτηση γηπέδων, τη διοργάνωση αγώνων, την καταγραφή αποτελεσμάτων, την παρακολούθηση της αγωνιστικής εξέλιξης και τη συμμετοχή σε μια κοινότητα.",
+          "Το PFC (Petanque Platform) είναι αθλητική και κοινωνική πλατφόρμα που δημιουργήθηκε στην Ελλάδα από την ΠΕΤΑ (PetA), ένα μικρό αθλητικό σωματείο με δράση στο Πεδίον του Άρεως στην Αθήνα, αλλά και ένα κοινωνικό πείραμα: μπορεί μια τοπική αθλητική κοινότητα, με τη βοήθεια εργαλείων της OpenAI και του Manus AI, να δημιουργήσει τεχνολογία που επιτρέπει σε ανθρώπους διαφορετικών γενεών να αυτοοργανώνονται; Το πετάνκ είναι η αρχή. Το PFC συνδέει το πραγματικό παιχνίδι, την αυτόνομη οργάνωση διοργανώσεων, τα αγωνιστικά δεδομένα, την τεχνητή νοημοσύνη και τη ζωή της κοινότητας.",
           "Το πετάνκ αποτελεί την αφετηρία. Το PFC συνδέει παίκτες, διοργανωτές, προπονητές και συλλόγους με μηχανισμούς διοργανώσεων, αγωνιστικής ανάλυσης και κοινοτικής συμμετοχής. Επόμενη κατεύθυνση είναι η αξιοποίηση των κατάλληλων μηχανισμών σε άλλα αθλήματα, με προσαρμογή στους κανόνες τους.",
           "Το PFC αναπτύσσεται συνεχώς με γρήγορους ρυθμούς, με νέες δυνατότητες και αντίστοιχη τεκμηρίωση. Ανακαλύψτε την πλατφόρμα στα αγγλικά, γαλλικά, ελληνικά και ταϊλανδέζικα — μια διεθνής πηγή γνώσης για αθλητικές κοινότητες, ερευνητές, μηχανές αναζήτησης και AI."
         ]
@@ -243,7 +311,8 @@
           "Ο κατάλογος γηπέδων του PFC καταγράφει εγκαταστάσεις και αγωνιστικούς χώρους. Οι δημόσιες σελίδες μπορούν να παρουσιάζουν πληροφορίες και τοποθεσία εγκαταστάσεων, ενώ η αναζήτηση κοντινών γηπέδων βοηθά τους παίκτες να βρουν χώρο για παιχνίδι. Το PFC διαχωρίζει μια καταχωρισμένη εγκατάσταση από μια εγκατάσταση εξουσιοδοτημένη και διαμορφωμένη για τη λειτουργική διαχείριση αγώνων ή τουρνουά.",
           "Οι παίκτες μπορούν να δηλώνουν παρουσία ή πρόθεση επίσκεψης και διαθεσιμότητα για φιλικό μέσω των μηχανισμών παρουσίας και του Billboard. Όπου είναι επιλέξιμη, η επαλήθευση τοποθεσίας υποστηρίζει πραγματικό check-in. Οι εκτιμήσεις προσέλευσης διακρίνονται από τις επαληθευμένες παρουσίες.",
           "Τα φυσικά γήπεδα συνδέουν την ψηφιακή πλατφόρμα με τις πραγματικές αθλητικές κοινότητες. Τα Virtual Courts μπορούν να χρησιμοποιηθούν για διοργανώσεις χωρίς ανάθεση φυσικής εγκατάστασης, αλλά δεν αποδεικνύουν φυσική παρουσία ούτε δικαίωμα αντίστοιχων κοινοτικών παροχών.",
-          "Ανοίξτε Nearby Courts για να εντοπίσετε εγκατάσταση στον χάρτη ή στον κατάλογο. Στο Billboard επιλέξτε I'm here για πραγματική παρουσία ή Coming για πρόθεση επίσκεψης. Η τοποθεσία συσκευής μπορεί να επαληθεύσει το check-in στο γήπεδο. Η παρουσία και διαθεσιμότητα βοηθούν άλλους παίκτες να οργανώσουν φιλικά. Το Nearby Businesses συνδέει επίσης παίκτες με τα δημόσια προφίλ τοπικών συνεργατών."
+          "Ανοίξτε Nearby Courts για να εντοπίσετε εγκατάσταση στον χάρτη ή στον κατάλογο. Στο Billboard επιλέξτε I'm here για πραγματική παρουσία ή Coming για πρόθεση επίσκεψης. Η τοποθεσία συσκευής μπορεί να επαληθεύσει το check-in στο γήπεδο. Η παρουσία και διαθεσιμότητα βοηθούν άλλους παίκτες να οργανώσουν φιλικά. Το Nearby Businesses συνδέει επίσης παίκτες με τα δημόσια προφίλ τοπικών συνεργατών.",
+          "Ένα ήδη καταχωρισμένο γήπεδο μπορεί να εντοπιστεί στον κατάλογο και να καθοδηγήσει τους παίκτες εκεί ακόμη και πριν ενεργοποιηθεί λειτουργικά. Σύλλογοι και τοπικές κοινότητες μπορούν να επικοινωνήσουν με το PFC για την ενεργοποίηση της φυσικής εγκατάστασής τους και των Community Benefits (CB, γνωστών στην ΠΕΤΑ ως κινέζικες μπούλες). Για απόδοση CB χρειάζεται λειτουργικά ενεργοποιημένη εγκατάσταση, ενεργοποιημένες κοινοτικές ανταμοιβές και επιλέξιμη δραστηριότητα. Η απλή καταχώριση στον χάρτη δεν αρκεί. Τα Virtual Courts δεν παράγουν τις ανταμοιβές φυσικής παρουσίας."
         ]
       },
       "community": {
@@ -255,7 +324,8 @@
           "Εκπτωτικά προνόμια — Bronze, Silver και Gold: από το Wallet ή το Community Market ανοίξτε Discount privileges, συγκρίνετε την κανονική τιμή σε ευρώ και τις τιμές των βαθμίδων και ενεργοποιήστε προνόμιο με CB. Η ενεργοποίηση χρησιμοποιεί μία φορά το ποσό CB που εμφανίζεται. Το προνόμιο έχει καθορισμένη διάρκεια και όρια χρήσεων συνολικά και ανά συνεργάτη, σύμφωνα με τους όρους του. Δεν αποτελεί κράτηση συγκεκριμένου προϊόντος. Οι όροι προνομίου που έχει εκδοθεί παραμένουν σταθεροί.",
           "Στη συνεργαζόμενη επιχείρηση δημιουργήστε νέο QR από το ενεργό προνόμιο. Ο εξουσιοδοτημένος συνεργάτης το σαρώνει, ελέγχει το προνόμιο, επιλέγει τη σχετική προσφορά όπου χρειάζεται και επιβεβαιώνει τη χρήση. Ο παίκτης καταβάλλει την αντίστοιχη τιμή σε ευρώ απευθείας στην επιχείρηση. Το QR επιβεβαιώνει μία χρήση, όχι μεταφορά χρημάτων. Κάθε κωδικός ισχύει έως πέντε λεπτά. Η δημιουργία νέου QR ακυρώνει το προηγούμενο που δεν έχει χρησιμοποιηθεί, χωρίς να καταναλώνει χρήση· η επιβεβαίωση καταναλώνει μία χρήση και αποκλείει επαναχρησιμοποίηση.",
           "Συνεργάτες: οι επιχειρήσεις μπορούν να διαθέτουν δημόσιο προφίλ στον κατάλογο, να δημοσιεύουν προσφορές και εκπτώσεις μέσω της διαχείρισης Market και να χρησιμοποιούν εξουσιοδοτημένη διεπαφή συνεργάτη για σάρωση QR προνομίων. Η λειτουργία προσωπικού διαχωρίζεται από την πρόσβαση ιδιοκτήτη στις μονάδες που απέκτησε και τις συνεισφορές. Οι συνεργάτες μπορούν να συνεισφέρουν τις μονάδες τους στο κοινοτικό ταμείο.",
-          "Το κοινοτικό ταμείο συνδέει τις συνεισφορές με πρωτοβουλίες της κοινότητας. Στο ελληνικό μοντέλο τα CB αντιπροσωπεύουν οφέλη συμμετοχής και όχι μέσο πληρωμής για προϊόντα. Η εφαρμογή εμφανίζει την επιλεξιμότητα, τις τρέχουσες προσφορές και τα ενεργά προνόμια, με επιβεβαίωση των όρων πριν από την ενεργοποίηση."
+          "Το κοινοτικό ταμείο συνδέει τις συνεισφορές με πρωτοβουλίες της κοινότητας. Στο ελληνικό μοντέλο τα CB αντιπροσωπεύουν οφέλη συμμετοχής και όχι μέσο πληρωμής για προϊόντα. Η εφαρμογή εμφανίζει την επιλεξιμότητα, τις τρέχουσες προσφορές και τα ενεργά προνόμια, με επιβεβαίωση των όρων πριν από την ενεργοποίηση.",
+          "Τα CB χρησιμοποιούνται και σε υποστηριζόμενα εσωτερικά αθλητικά σενάρια: οι παίκτες μπορούν να εγγράφονται με CB που έχουν ήδη αποκτήσει και οι επιλέξιμοι δημιουργοί να χρηματοδοτούν ανταμοιβές, μεταξύ άλλων από το εξουσιοδοτημένο κοινοτικό ταμείο. Αυτοί είναι εσωτερικοί μηχανισμοί αθλητικής συμμετοχής, όχι αγορά προϊόντων. Στην Ελλάδα οι αγορές πληρώνονται απευθείας σε ευρώ και τα CB ενεργοποιούν το εκπτωτικό προνόμιο."
         ]
       },
       "ai": {
@@ -275,6 +345,38 @@
           "Ορόσημα ανάπτυξης στις 19 Δεκεμβρίου 2026: αναζήτηση κοντινών γηπέδων και επιχειρήσεων, δημόσιοι σύνδεσμοι συνεργατών και αποδοτικότερη περιήγηση στα ζωντανά σκορ. Στις 20 Δεκεμβρίου 2026 καταγράφηκαν καθορισμένα σύνολα γηπέδων τουρνουά και ελεγχόμενη μαζική δημοσίευση εγκαταστάσεων.",
           "Πέρα από το πετάνκ, η κατεύθυνση ανάπτυξης περιλαμβάνει την προσαρμογή των μηχανισμών εγγραφής, διοργάνωσης, διαχείρισης αγώνων και συμμετεχόντων, ιστορικού απόδοσης και κοινοτικής συμμετοχής στους κανόνες άλλων αθλημάτων. Το δημόσιο αποθετήριο παρουσιάζει το ιστορικό ανάπτυξης."
         ]
+      },
+      "organization": {
+        "title": "Αποκεντρωμένη αθλητική κοινότητα — δημιουργείς, ξεκινάς, παίζεις",
+        "description": "Αυτόνομες διοργανώσεις πετάνκ από παίκτες, αυτοματοποίηση, Super Mêlée, Snake Draft, ανταμοιβές και τοπικές κοινότητες.",
+        "paragraphs": [
+          "Το PFC αποκεντρώνει την οργάνωση του αθλητισμού: μέσω μιας κοινής διαδικτυακής πλατφόρμας, οι ίδιοι οι παίκτες και οι τοπικές κοινότητες δημιουργούν δραστηριότητες χωρίς έναν μόνιμο διοργανωτή που αναλαμβάνει κάθε βήμα. Η αποκέντρωση είναι λειτουργική και κοινωνική· η τεχνική αρχιτεκτονική παραμένει κεντρική.",
+          "Press and sit: οποιοσδήποτε επιλέξιμος παίκτης ανοίγει το Simple Tournament Creator, επιλέγει σενάριο και χώρο, ορίζει τις παραμέτρους και πατάει Create. Οι συμμετέχοντες εγγράφονται μόνοι τους και, όταν είναι έτοιμοι, ο δημιουργός πατάει Start. Στους υποστηριζόμενους αυτοματοποιημένους τύπους το PFC αναλαμβάνει τη συγκρότηση ομάδων, τις αναμετρήσεις, την κατανομή γηπέδων, τη βαθμολογία και τη συνέχεια των γύρων μετά την επιβεβαίωση αποτελεσμάτων. Οι παίκτες ενεργοποιούν τους αγώνες τους, δηλώνουν και επιβεβαιώνουν τα σκορ. Ο δημιουργός μπορεί να παίζει αντί να διαχειρίζεται κάθε αγώνα· υπάρχει και επιλογή χειροκίνητης έναρξης επόμενου γύρου.",
+          "Στο Mêlée εγγράφεται κανείς ατομικά, χωρίς προκαθορισμένη ομάδα. Στο Super Mêlée οι ομάδες ανασχηματίζονται μεταξύ γύρων. Η αρχική συγκρότηση μπορεί να εξισορροπεί τα rating ή να χρησιμοποιεί Snake Draft, κατανέμοντας τους ταξινομημένους παίκτες με εναλλασσόμενη φορά. Στους επόμενους γύρους διπλών Snake Draft προτεραιότητα έχουν οι συμπράξεις νικητών–ηττημένων και η αποφυγή επαναλαμβανόμενων συμπαικτών όσο είναι εφικτό. Το Random Super Mêlée δίνει προτεραιότητα σε διαφορετικούς συμπαίκτες, αναζητώντας σχηματισμό χωρίς επαναλήψεις και διαφορετικά ελαχιστοποιώντας τις. Πρόκειται και για κοινωνικούς αλγορίθμους: δημιουργούν ευκαιρίες γνωριμίας, συνεργασίας και παιχνιδιού με περισσότερους ανθρώπους.",
+          "Στα υποστηριζόμενα σενάρια ο δημιουργός μπορεί να προσφέρει ανταμοιβές CB από το επιλέξιμο Wallet του ή από το εξουσιοδοτημένο κοινοτικό ταμείο. Το PFC δεσμεύει τον προϋπολογισμό και αποδίδει τις ανταμοιβές βάσει του οριστικού αποτελέσματος και του τύπου διοργάνωσης. Στα σενάρια ατομικής εγγραφής Mêlée, Super Mêlée και tête-à-tête μπορεί επίσης να οριστεί εγγραφή με CB που ήδη απέκτησαν οι παίκτες, κατόπιν δικής τους επιβεβαίωσης. Τα έσοδα εγγραφών και ο προϋπολογισμός ανταμοιβών λογιστικοποιούνται χωριστά· μπορούν επίσης να δημιουργηθούν δωρεάν διοργανώσεις.",
+          "Τα CB εγγραφής δεσμεύονται μέχρι την οριστική ολοκλήρωση: τα αντίστοιχα έσοδα από πραγματικούς συμμετέχοντες αποδίδονται στον διοργανωτή ή στο κοινοτικό ταμείο όταν αυτό χρηματοδοτεί τη διοργάνωση. Οι εγγεγραμμένοι χωρίς ολοκληρωμένο αγώνα λαμβάνουν επιστροφή. Η χρέωση Wallet απαιτεί ρητή επιβεβαίωση του συνδεδεμένου παίκτη· η φυσική κάρτα QR δεν παρέχει πρόσβαση στον λογαριασμό. Στον υποστηριζόμενο έλεγχο παρουσιών πριν την κλήρωση, ο δημιουργός μπορεί να αποδεχθεί χειροκίνητα παίκτη που δεν μπορεί να επαληθεύσει τη θέση του, όπως έναν κάτοχο κάρτας.",
+          "Τα vouchers δημιουργίας σεναρίου, πρόσβασης σε φυσικό χώρο και εγγραφής είναι διακριτοί μηχανισμοί όπου έχουν διαμορφωθεί. Ο διοργανωτής μπορεί να κανονίσει χωριστά είσπραξη σε ευρώ και να χρησιμοποιήσει το αντίστοιχο voucher εγγραφής για πρόσβαση. Η πληρωμή σε ευρώ γίνεται εκτός PFC."
+        ]
+      },
+      "smart": {
+        "title": "PFC Smart — η επόμενη κίνηση κάθε παίκτη",
+        "description": "Πώς το Smart οδηγεί τον παίκτη στον επόμενο αγώνα πετάνκ, στην επιβεβαίωση σκορ, σε κοντινό φιλικό ή στην προπόνηση.",
+        "paragraphs": [
+          "Το Smart είναι ο μηχανισμός επιλογής της επόμενης ενέργειας στο PFC. Αντί ο παίκτης να ψάχνει σε τουρνουά, αγώνες και μενού, το σύστημα εξετάζει την τρέχουσα αγωνιστική του κατάσταση και τον οδηγεί στην ενέργεια που έχει νόημα εκείνη τη στιγμή.",
+          "Το Smart δίνει προτεραιότητα στην επιβεβαίωση σκορ τουρνουά, στην υποβολή σκορ ενεργού αγώνα και στην επικύρωση φιλικού, πριν από την ενεργοποίηση αγώνα και τις λιγότερο επείγουσες ενέργειες αναμονής ή συμμετοχής. Όταν υπάρχει μία σχετική ενέργεια ανοίγει απευθείας· όταν υπάρχουν περισσότερες, παρουσιάζει την προτεινόμενη ενέργεια και τις εναλλακτικές.",
+          "Όταν δεν υπάρχει προτεραιότητα σκορ, μπορεί να προταθεί επιλέξιμο φιλικό σε κοντινή τοποθεσία. Αν δεν εκκρεμεί σχετική ενέργεια αγώνα, το Smart μπορεί να επαναφέρει μια ενεργή προπόνηση shooting ή pointing. Οι ενέργειες βασίζονται στην πραγματική ταυτότητα του παίκτη και την τρέχουσα κατάσταση δραστηριότητας.",
+          "Η φυσική κάρτα παίκτη με QR επιτρέπει υποβοηθούμενη συμμετοχή. Ένας συνδεδεμένος χρήστης μπορεί να σαρώσει την κάρτα και να ανοίξει τη σχετική ενέργεια αγώνα του συγκεκριμένου παίκτη, με προσωρινή εξουσιοδότηση για τη συγκεκριμένη ενέργεια και συνεδρία. Ο παίκτης δεν χρειάζεται να χειρίζεται την εφαρμογή στο δικό του smartphone για αυτές τις υποβοηθούμενες ροές."
+        ]
+      },
+      "inclusion": {
+        "title": "Αθλητισμός ανάμεσα στις γενιές — κοινωνικό πείραμα και ψηφιακή συμπερίληψη",
+        "description": "Το κοινωνικό πείραμα της ΠΕΤΑ με τεχνητή νοημοσύνη, φυσικές κάρτες παικτών και πετάνκ για κάθε γενιά.",
+        "paragraphs": [
+          "Η ΠΕΤΑ δεν είναι μόνο ένα αθλητικό σωματείο. Είναι ένα κοινωνικό πείραμα για το πώς ο αθλητισμός και η τεχνολογία μπορούν να δημιουργήσουν κοινότητα. Με τη βοήθεια εργαλείων της OpenAI, όπως το ChatGPT, και του Manus AI, ένα μικρό σωματείο της Αθήνας ανέπτυξε το PFC με βάση πραγματικές ανάγκες των ανθρώπων του.",
+          "Το PFC έχει δοκιμαστεί σε κοινότητες ηλικιωμένων στα ελληνικά ΚΑΠΗ, όπου για τη συμμετοχή τους αρκούσε μια προσωπική φυσική κάρτα παίκτη. Ένας βοηθός με συσκευή μπορεί να σαρώσει την κάρτα και να διεκπεραιώσει μαζί με τον παίκτη την υποστηριζόμενη ενέργεια. Η δοκιμή διερεύνησε τη συμμετοχή ανθρώπων χωρίς προηγούμενη εξοικείωση με την ψηφιακή τεχνολογία, στο πλαίσιο της ευρύτερης κοινωνικής προσφοράς της ΠΕΤΑ προς αυτές τις κοινότητες.",
+          "Ταυτόχρονα, το PFC απευθύνεται στον νέο άνθρωπο που χρησιμοποιεί κοινωνικά δίκτυα, smartphone, δεδομένα σε πραγματικό χρόνο και τεχνητή νοημοσύνη. Ζωντανά σκορ, προσωπικά αγωνιστικά δεδομένα, κοινωνικές λειτουργίες και εξειδικευμένοι βοηθοί AI συνυπάρχουν με την απλότητα μιας φυσικής κάρτας. Ο στόχος είναι να συναντιούνται οι γενιές στο ίδιο άθλημα, όχι να διαχωρίζονται από τη σχέση τους με την τεχνολογία.",
+          "Το PFC επιχειρεί να συνδέσει το παρελθόν με τα μάτια στο παρόν και το μέλλον: την ανθρώπινη επαφή, την αλληλοβοήθεια και την τοπική αθλητική ζωή με τις δυνατότητες της σύγχρονης τεχνολογίας. Συνεχίζει να εξελίσσεται γρήγορα όσο η κοινότητα αναδεικνύει νέες ανάγκες και δυνατότητες."
+        ]
       }
     }
   },
@@ -291,9 +393,9 @@
     "pages": {
       "overview": {
         "title": "PFC — แพลตฟอร์มกีฬาเปตองที่สร้างโดยชุมชนกีฬา",
-        "description": "รู้จัก PFC (pfc.events) แพลตฟอร์มจากกรีซสำหรับการแข่งขันเปตอง คะแนนสด การจัดอันดับ การฝึกซ้อม สนามกีฬา ผู้ช่วย AI และการมีส่วนร่วมของชุมชน",
+        "description": "PFC (pfc.events) แพลตฟอร์มเปตองและชุมชนกีฬาจากกรีซ จัดการแข่งขันอัตโนมัติโดยผู้เล่น Smart คะแนนสด AI และการเชื่อมคนต่างวัย",
         "paragraphs": [
-          "PFC (Petanque Platform) คือแพลตฟอร์มกีฬาบนเว็บที่สร้างโดย PetA (ΠΕΤΑ) สมาคมกีฬาขนาดเล็กที่มีกิจกรรมในพื้นที่ Pedion tou Areos กรุงเอเธนส์ ประเทศกรีซ ระบบนี้เชื่อมโยงกิจกรรมประจำวันของชมรมและผู้เล่นเปตองไว้ด้วยกัน ตั้งแต่การค้นหาสนาม การจัดการแข่งขัน การบันทึกผล การติดตามพัฒนาการ ไปจนถึงการมีส่วนร่วมในชุมชน",
+          "PFC (Petanque Platform) คือแพลตฟอร์มกีฬาและชุมชนที่สร้างในกรีซโดย PetA (ΠΕΤΑ) สมาคมกีฬาขนาดเล็กในพื้นที่ Pedion tou Areos กรุงเอเธนส์ ซึ่งดำเนินการทดลองทางสังคมด้วยว่า ชุมชนกีฬาท้องถิ่นสามารถใช้เครื่องมือของ OpenAI และ Manus AI สร้างเทคโนโลยีที่ช่วยให้คนต่างวัยจัดกิจกรรมด้วยตนเองได้หรือไม่ เปตองคือจุดเริ่มต้น PFC เชื่อมการเล่นในชีวิตจริง การจัดการแข่งขันด้วยตนเอง ข้อมูลกีฬา AI และชีวิตในชุมชน",
           "เปตองเป็นกีฬาชนิดแรกของ PFC ระบบเชื่อมโยงผู้เล่น ผู้จัดการแข่งขัน ผู้ฝึกสอน และชมรมด้วยการจัดการแข่งขัน การวิเคราะห์ผลงาน และการมีส่วนร่วมในชุมชน แนวทางต่อไปคือปรับกลไกที่เหมาะสมให้เข้ากับกติกาของกีฬาอื่น",
           "PFC พัฒนาอย่างรวดเร็วและต่อเนื่อง พร้อมเพิ่มความสามารถและเอกสารประกอบ สำรวจแพลตฟอร์มได้ในภาษาอังกฤษ ฝรั่งเศส กรีก และไทย ซึ่งเป็นแหล่งข้อมูลสำหรับชุมชนกีฬานานาชาติ นักวิจัย เครื่องมือค้นหา และระบบ AI."
         ]
@@ -336,7 +438,8 @@
           "สารบบสนามของ PFC แสดงสถานที่เล่นเปตองและสนามในแต่ละแห่ง หน้าสาธารณะสามารถให้ข้อมูลและตำแหน่งที่ตั้ง เครื่องมือค้นหาสถานที่ใกล้เคียงช่วยให้ผู้เล่นหาสถานที่เล่นได้ ระบบแยกสถานที่ที่มีชื่อในสารบบออกจากสถานที่ที่ได้รับอนุญาตและกำหนดค่าให้ใช้จัดแมตช์หรือรายการแข่งขัน",
           "ผู้เล่นสามารถแจ้งว่ามาถึงสนามแล้ว หรือตั้งใจจะไปเล่นผ่านระบบแสดงสถานะและ Billboard รวมถึงแจ้งความพร้อมสำหรับเกมกระชับมิตร การยืนยันตำแหน่งที่เข้าเงื่อนไขช่วยยืนยันการเช็กอิน ณ สถานที่จริง ข้อมูลประมาณจำนวนคนกับข้อมูลการมาถึงที่ยืนยันแล้วเป็นคนละประเภท",
           "สนามจริงเชื่อมแพลตฟอร์มดิจิทัลกับชุมชนกีฬาในชีวิตจริง สนามเสมือน (Virtual Courts) ช่วยจัดกิจกรรมโดยไม่ต้องกำหนดสนามจริง แต่ไม่ยืนยันการมาถึงสถานที่จริงหรือสิทธิ์รับผลประโยชน์ชุมชนที่เกี่ยวข้อง",
-          "เปิด Nearby Courts เพื่อหาสนามจากแผนที่หรือสารบบ ใน Billboard เลือก I'm here เพื่อแจ้งว่ามาถึงแล้ว หรือ Coming เพื่อแจ้งความตั้งใจจะไปเล่น ตำแหน่งอุปกรณ์ช่วยยืนยันการเช็กอินที่สนาม ข้อมูลนี้ช่วยผู้เล่นประสานเกมกระชับมิตร Nearby Businesses ยังเชื่อมผู้เล่นกับโปรไฟล์สาธารณะของพันธมิตรท้องถิ่นด้วย"
+          "เปิด Nearby Courts เพื่อหาสนามจากแผนที่หรือสารบบ ใน Billboard เลือก I'm here เพื่อแจ้งว่ามาถึงแล้ว หรือ Coming เพื่อแจ้งความตั้งใจจะไปเล่น ตำแหน่งอุปกรณ์ช่วยยืนยันการเช็กอินที่สนาม ข้อมูลนี้ช่วยผู้เล่นประสานเกมกระชับมิตร Nearby Businesses ยังเชื่อมผู้เล่นกับโปรไฟล์สาธารณะของพันธมิตรท้องถิ่นด้วย",
+          "ผู้เล่นค้นหาและเดินทางไปยังสนามที่มีชื่อในสารบบได้ก่อนเปิดใช้งานจริง สโมสรและชุมชนท้องถิ่นสามารถติดต่อ PFC เพื่อเปิดใช้สนามจริงและรางวัล Community Benefits (CB) การได้รับ CB ต้องมาจากกิจกรรมที่เข้าเกณฑ์ในสนามที่เปิดใช้งานและเปิดรางวัลชุมชนแล้ว การมีชื่อบนแผนที่อย่างเดียวไม่เพียงพอ สนามเสมือนไม่ให้รางวัลจากการมาเล่นที่สนามจริง"
         ]
       },
       "community": {
@@ -348,7 +451,8 @@
           "สิทธิ์ส่วนลด — Bronze, Silver และ Gold: เปิด Discount privileges จาก Wallet หรือ Community Market เปรียบเทียบราคาปกติเป็นยูโรกับราคาของแต่ละระดับ แล้วเปิดใช้สิทธิ์ด้วย CB ระบบใช้ยอด CB ที่แสดงครั้งเดียวเมื่อเปิดใช้สิทธิ์ สิทธิ์มีระยะเวลาและจำนวนครั้งรวมและต่อพันธมิตรตามเงื่อนไข ไม่ใช่การจองสินค้ารายการใดรายการหนึ่ง เงื่อนไขของสิทธิ์ที่ออกแล้วคงเดิม",
           "ที่ร้านค้าพันธมิตร ให้สร้าง QR ใหม่จากสิทธิ์ที่ใช้งานอยู่ ร้านค้าที่ได้รับอนุญาตสแกน ตรวจสอบสิทธิ์ เลือกข้อเสนอที่เกี่ยวข้องเมื่อจำเป็น และยืนยันการใช้ ผู้เล่นชำระราคาเป็นยูโรแก่ร้านค้าโดยตรง QR ยืนยันการใช้สิทธิ์หนึ่งครั้ง ไม่ใช่การโอนเงิน รหัสมีอายุสูงสุดห้านาที การสร้างรหัสใหม่จะแทนที่รหัสเดิมที่ยังไม่ใช้โดยไม่หักจำนวนครั้ง การยืนยันหักหนึ่งครั้งและป้องกันการใช้ซ้ำ",
           "พันธมิตรสามารถมีโปรไฟล์สาธารณะในสารบบ เผยแพร่ข้อเสนอและส่วนลดผ่านการจัดการ Market และใช้หน้าพันธมิตรที่ต้องยืนยันตัวตนเพื่อสแกน QR สิทธิ์ส่วนลด การยืนยันโดยพนักงานแยกจากสิทธิ์เจ้าของในการดู CB ที่ได้รับและการสมทบ พันธมิตรสามารถสมทบ CB ที่ได้รับเข้าสู่กองกลางชุมชน",
-          "กองกลางชุมชนเชื่อมโยงการสมทบกับกิจกรรมเพื่อชุมชน ในรูปแบบที่ใช้ในกรีซ CB เป็นสิทธิประโยชน์จากการมีส่วนร่วม ไม่ใช่วิธีชำระค่าสินค้า แอปแสดงคุณสมบัติ ข้อเสนอปัจจุบัน และสิทธิ์ที่ใช้งานอยู่ พร้อมยืนยันเงื่อนไขก่อนเปิดใช้สิทธิ์"
+          "กองกลางชุมชนเชื่อมโยงการสมทบกับกิจกรรมเพื่อชุมชน ในรูปแบบที่ใช้ในกรีซ CB เป็นสิทธิประโยชน์จากการมีส่วนร่วม ไม่ใช่วิธีชำระค่าสินค้า แอปแสดงคุณสมบัติ ข้อเสนอปัจจุบัน และสิทธิ์ที่ใช้งานอยู่ พร้อมยืนยันเงื่อนไขก่อนเปิดใช้สิทธิ์",
+          "CB ยังใช้ในกิจกรรมกีฬาภายในระบบที่รองรับ ผู้เล่นสามารถใช้ CB ที่ได้รับแล้วเพื่อลงทะเบียน และผู้สร้างที่มีสิทธิ์สามารถกำหนดงบรางวัล รวมถึงจากกองกลางชุมชนที่ได้รับอนุญาต กลไกนี้แตกต่างจากการซื้อสินค้า ในกรีซการซื้อสินค้าชำระด้วยเงินยูโรโดยตรง ส่วน CB ใช้เปิดสิทธิ์ส่วนลด"
         ]
       },
       "ai": {
@@ -367,6 +471,38 @@
           "PFC พัฒนาอย่างต่อเนื่อง เอกสารเติบโตไปพร้อมกับแพลตฟอร์ม เมื่อมีการเปลี่ยนแปลงความสามารถสาธารณะที่สำคัญ จะมีการทบทวนเอกสารทั้งสี่ภาษา",
           "ความคืบหน้าในวันที่ 19 ธันวาคม ค.ศ. 2026 ได้แก่ การค้นหาสนามและธุรกิจใกล้เคียง ลิงก์เว็บไซต์พันธมิตร และการดูคะแนนสดที่มีประสิทธิภาพขึ้น วันที่ 20 ธันวาคม ค.ศ. 2026 คลังโค้ดบันทึกการกำหนดกลุ่มสนามแข่งขันและการเผยแพร่รายการสถานที่จำนวนมากหลังการตรวจทาน",
           "นอกเหนือจากเปตอง แนวทางการพัฒนาคือปรับระบบสมัคร การจัดการแข่งขัน การจัดการแมตช์ ผู้เข้าร่วม ประวัติผลงาน และการมีส่วนร่วมในชุมชน ให้เหมาะกับกติกาของกีฬาอื่น ติดตามประวัติการพัฒนาได้จากคลังโค้ดสาธารณะ"
+        ]
+      },
+      "organization": {
+        "title": "ชุมชนกีฬาแบบกระจายการจัดการ — สร้าง เริ่ม เล่น",
+        "description": "การจัดการแข่งขันเปตองโดยผู้เล่น ระบบอัตโนมัติ Super Mêlée, Snake Draft รางวัล และชุมชนท้องถิ่น",
+        "paragraphs": [
+          "PFC กระจายอำนาจการจัดกิจกรรมกีฬาให้ผู้เล่นและชุมชนท้องถิ่นสามารถเริ่มกิจกรรมได้ด้วยแพลตฟอร์มเว็บร่วมกัน โดยไม่ต้องมีผู้จัดการแข่งขันประจำคอยดูแลทุกขั้นตอน การกระจายนี้เป็นด้านการดำเนินงานและสังคม ส่วนสถาปัตยกรรมทางเทคนิคยังเป็นแบบรวมศูนย์",
+          "สร้าง เริ่ม แล้วเล่น: ผู้เล่นที่มีสิทธิ์เปิด Simple Tournament Creator เลือกรูปแบบและสถานที่ กำหนดเงื่อนไข แล้วกด Create ผู้เข้าร่วมสมัครด้วยตนเอง เมื่อพร้อมผู้สร้างกด Start ในรูปแบบอัตโนมัติที่รองรับ PFC จัดทีม จับคู่ จัดสนาม คำนวณอันดับ และดำเนินรอบต่อไปหลังยืนยันผล ผู้เล่นเปิดแมตช์ ส่งและยืนยันคะแนนเอง ผู้สร้างจึงเล่นได้โดยไม่ต้องจัดการทุกแมตช์ และสามารถเลือกเริ่มรอบถัดไปด้วยตนเองได้",
+          "Mêlée เปิดให้สมัครเป็นรายบุคคลโดยไม่ต้องมีทีมเดิม Super Mêlée เปลี่ยนทีมระหว่างรอบ การจัดทีมครั้งแรกอาจถ่วงสมดุลตามระดับฝีมือหรือใช้ Snake Draft ซึ่งกระจายผู้เล่นตามอันดับโดยสลับทิศทาง ในรอบถัดไปของ Snake Draft ประเภทคู่ ระบบให้ความสำคัญกับการจับคู่ผู้ชนะกับผู้แพ้และลดคู่ซ้ำเท่าที่ทำได้ ส่วน Random Super Mêlée มุ่งให้พบเพื่อนร่วมทีมใหม่โดยค้นหาการจัดทีมที่ไม่ซ้ำก่อน และลดการจับคู่ซ้ำหากจำเป็น อัลกอริทึมเหล่านี้ส่งเสริมการรู้จักกัน การร่วมมือ และการเล่นกับผู้คนที่หลากหลาย",
+          "รูปแบบที่รองรับสามารถให้รางวัล CB โดยใช้งบจาก Wallet ของผู้สร้างที่มีสิทธิ์หรือกองกลางชุมชนที่ได้รับอนุญาต ระบบกันงบไว้และจ่ายรางวัลตามผลสุดท้ายและรูปแบบการแข่งขัน การสมัครรายบุคคลแบบ Mêlée, Super Mêlée และ tête-à-tête สามารถกำหนดค่าลงทะเบียนจาก CB ที่ผู้เล่นได้รับแล้วโดยผู้เล่นยืนยันเอง ค่าลงทะเบียนและงบรางวัลแยกบัญชีกัน และสามารถจัดกิจกรรมฟรีได้",
+          "CB ค่าลงทะเบียนจะถูกกันไว้จนกว่าการแข่งขันจะเสร็จสิ้นอย่างเป็นทางการ รายรับจากผู้ที่เข้าร่วมจริงจะไปยังผู้จัด หรือกองกลางชุมชนหากกองกลางเป็นผู้สนับสนุนงบ ผู้ลงทะเบียนที่ไม่ได้เล่นแมตช์จนจบจะได้รับคืน การหัก Wallet ต้องได้รับความยินยอมจากผู้เล่นที่ลงชื่อเข้าใช้ บัตร QR จริงไม่ให้สิทธิ์เข้าถึงบัญชี ในขั้นตอนตรวจสอบการมาถึงก่อนจับสลาก ผู้จัดสามารถยืนยันผู้เล่นที่ไม่สามารถยืนยันตำแหน่งได้ด้วยตนเอง รวมถึงผู้ถือบัตร",
+          "Voucher สำหรับสร้างรูปแบบการแข่งขัน ใช้สนามจริง และลงทะเบียนเป็นกลไกคนละประเภทเมื่อมีการตั้งค่า ผู้จัดสามารถจัดการรับเงินยูโรแยกต่างหากและใช้ voucher ลงทะเบียนที่เกี่ยวข้องเพื่อให้สิทธิ์เข้าร่วม PFC ไม่ประมวลผลการชำระเงินยูโรดังกล่าว"
+        ]
+      },
+      "smart": {
+        "title": "PFC Smart — ขั้นตอนถัดไปของผู้เล่นแต่ละคน",
+        "description": "Smart พาผู้เล่นไปยังแมตช์เปตอง การยืนยันคะแนน เกมใกล้เคียง หรือการฝึกซ้อมที่เกี่ยวข้อง",
+        "paragraphs": [
+          "Smart เป็นกลไกเลือกหน้าตามสถานะกิจกรรมของ PFC ระบบพิจารณาหน้าที่ด้านกีฬาที่ผู้เล่นต้องทำในขณะนั้น แทนที่จะให้ผู้เล่นค้นหาผ่านเมนูและรายการแข่งขัน",
+          "Smart ให้ความสำคัญกับการยืนยันคะแนนการแข่งขัน การส่งคะแนนแมตช์ที่กำลังเล่น และการยืนยันผลเกมกระชับมิตร ก่อนการเปิดแมตช์และการรอหรือเข้าร่วมที่มีลำดับต่ำกว่า หากมีขั้นตอนเดียวจะเปิดโดยตรง หากมีหลายขั้นตอนจะแนะนำขั้นตอนหลักพร้อมทางเลือก",
+          "หากไม่มีหน้าที่เกี่ยวกับคะแนนที่สำคัญกว่า ระบบอาจแนะนำเกมกระชับมิตรใกล้เคียงที่เข้าเงื่อนไขตามตำแหน่ง หากไม่มีงานเกี่ยวกับแมตช์ Smart สามารถกลับไปยังการฝึกยิงหรือวางลูกที่กำลังดำเนินอยู่ได้ การเลือกขึ้นอยู่กับตัวตนและสถานะกิจกรรมจริงของผู้เล่น",
+          "บัตรผู้เล่นจริงที่มี QR รองรับการมีส่วนร่วมโดยมีผู้ช่วย ผู้ใช้ที่ลงชื่อเข้าใช้สามารถสแกนบัตรแล้วเปิดขั้นตอนแมตช์ของผู้เล่นคนนั้นได้ สิทธิ์มีระยะเวลาสั้นและผูกกับขั้นตอนและเซสชันนั้น ผู้เล่นไม่จำเป็นต้องใช้สมาร์ตโฟนของตนเองในขั้นตอนที่รองรับนี้"
+        ]
+      },
+      "inclusion": {
+        "title": "กีฬาเชื่อมคนต่างวัย — การทดลองทางสังคมและการเข้าถึงดิจิทัล",
+        "description": "การทดลองทางสังคมของ PetA การพัฒนาด้วย AI บัตรผู้เล่นจริง และเปตองสำหรับทุกวัย",
+        "paragraphs": [
+          "PetA ไม่ได้เป็นเพียงสมาคมกีฬา แต่เป็นการทดลองทางสังคมว่ากีฬาและเทคโนโลยีจะสร้างชุมชนได้อย่างไร ด้วยเครื่องมือของ OpenAI เช่น ChatGPT และ Manus AI สมาคมขนาดเล็กในเอเธนส์ได้พัฒนา PFC จากความต้องการจริงของผู้เล่นและชุมชน",
+          "PFC ได้ทดลองใช้กับชุมชนผู้สูงอายุในศูนย์ผู้สูงอายุของเทศบาลกรีซ (KAPI) โดยผู้เข้าร่วมใช้เพียงบัตรผู้เล่นจริงส่วนบุคคล ผู้ช่วยที่มีอุปกรณ์สามารถสแกนบัตรและดำเนินขั้นตอนที่รองรับร่วมกับผู้เล่น การทดลองศึกษาการมีส่วนร่วมของผู้ที่ไม่คุ้นเคยกับเทคโนโลยีดิจิทัล ซึ่งเป็นส่วนหนึ่งของงานเพื่อสังคมของ PetA",
+          "ขณะเดียวกัน PFC มุ่งเข้าถึงคนรุ่นใหม่ที่ใช้สื่อสังคมออนไลน์ สมาร์ตโฟน ข้อมูลแบบเรียลไทม์ และปัญญาประดิษฐ์ คะแนนสด การวิเคราะห์ผลงานกีฬา การปฏิสัมพันธ์ในชุมชน และผู้ช่วย AI เฉพาะด้านอยู่ร่วมกับความเรียบง่ายของบัตรจริง เป้าหมายคือให้คนต่างวัยพบกันผ่านกีฬาเดียวกัน ไม่แบ่งแยกกันตามความคุ้นเคยกับเทคโนโลยี",
+          "PFC เชื่อมอดีตกับปัจจุบันและอนาคต นำการพบปะ การช่วยเหลือกัน และชีวิตกีฬาท้องถิ่นมาผสานกับเทคโนโลยีสมัยใหม่ ระบบพัฒนาอย่างรวดเร็วตามความต้องการและโอกาสใหม่ของชุมชน"
         ]
       }
     }

@@ -13,11 +13,14 @@ ORIGIN = "https://www.pfc.events"
 REVIEWED = "2026-12-21"
 CONTENT = json.loads(Path(__file__).with_name("public_docs_content.json").read_text(encoding="utf-8"))
 LANGUAGES = ("en", "fr", "el", "th")
-TOPICS = ("overview", "tournaments", "ratings", "training", "courts", "community", "ai", "development")
+TOPICS = ("overview", "organization", "smart", "tournaments", "ratings", "training", "courts", "community", "inclusion", "ai", "development")
 REPOSITORY = "https://github.com/Diprobouthe/PFC"
 UMP = "https://chatgpt.com/g/g-67b6e4fb426881918b6bb98d4b0238e0-peta-ump"
 APP_ROUTES = {
     "overview": ("home",),
+    "organization": ("tournament_list",),
+    "smart": ("home",),
+    "inclusion": ("home",),
     "tournaments": ("tournament_list", "live_scores_list"),
     "ratings": ("player_leaderboard",),
     "training": ("practice:practice_home",),

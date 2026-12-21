@@ -59,6 +59,19 @@ class PublicDocumentationTests(SimpleTestCase):
             for term in ("CB", "QR", "Bronze", "Silver", "Gold", "Wallet"):
                 self.assertContains(response, term)
 
+    def test_autonomy_smart_and_inclusion_are_public_in_every_language(self):
+        for lang in public_docs.LANGUAGES:
+            for topic, terms in (
+                ("organization", ("Super Mêlée", "Snake Draft", "CB", "Create", "Start")),
+                ("smart", ("Smart", "QR")),
+                ("inclusion", ("ΚΑΠΗ" if lang == "el" else "KAPI", "OpenAI", "Manus AI")),
+            ):
+                response = self.client.get(public_docs.doc_path(lang, topic))
+                for term in terms:
+                    self.assertContains(response, term)
+                for paragraph in public_docs.CONTENT[lang]["pages"][topic]["paragraphs"]:
+                    self.assertContains(response, escape(paragraph))
+
     def test_entry_redirect_invalid_locale_topic_and_read_only(self):
         self.assertRedirects(self.client.get("/docs/"), "/docs/en/", status_code=301, fetch_redirect_response=False)
         self.assertRedirects(self.client.get("/docs/en/overview/"), "/docs/en/", status_code=301, fetch_redirect_response=False)
