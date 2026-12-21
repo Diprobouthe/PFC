@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "All partner businesses" %} — PFC{% endblock %}
 {% block content %}
-<div class="container py-4" style="max-width:680px">
+<link rel="stylesheet" href="{% static 'community/wallet.css' %}">
+<div class="cb-shell" style="max-width:680px">
     <h1 class="h3 mb-3">{% translate "All partner businesses" %}</h1>
-    <a class="btn btn-success w-100 mb-3" href="{% url 'community:nearby_businesses' %}?locate=1">{% translate "Find a business near me" %}</a>
-    <div class="d-flex flex-wrap gap-1 mb-3">
-        <a class="btn btn-sm btn-outline-secondary" href="?q={{ directory_query|urlencode }}">{% translate "All" %}</a>
-        {% for key, name in business_categories %}<a class="btn btn-sm {% if business_category == key %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?business_category={{ key }}&amp;q={{ directory_query|urlencode }}">{{ name }}</a>{% endfor %}
-    </div>
+    <a class="btn btn-success w-100 mb-3" href="{% url 'community:nearby_businesses' %}?locate=1"><i class="fas fa-location-arrow" aria-hidden="true"></i> {% translate "Find a business near me" %}</a>
+    <nav class="cb-category-grid mb-3" aria-label="{% translate 'Business categories' %}">
+        <a class="cb-category cb-cat-all" {% if not business_category %}aria-current="true"{% endif %} href="?q={{ directory_query|urlencode }}"><i class="fas fa-th-large" aria-hidden="true"></i><span>{% translate "All" %}</span></a>
+        {% for key, name in business_categories %}<a class="cb-category cb-cat-{{ key }}" {% if business_category == key %}aria-current="true"{% endif %} href="?business_category={{ key }}&amp;q={{ directory_query|urlencode }}">{% include "community/partials/category_icon.html" with key=key only %}<span>{{ name }}</span></a>{% endfor %}
+    </nav>
     {% include 'partials/directory_search.html' %}
     <div class="list-group">
         {% for business in page_obj %}

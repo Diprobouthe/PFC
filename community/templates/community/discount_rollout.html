@@ -10,7 +10,7 @@
 <h2 class="h5">{% translate "Current mode" %}: {{ rollout.get_mode_display }}</h2>
 <p>{% translate "Disabled: no activation or QR use. Testing: only selected players and partners. Live: all eligible community players and authorized partners." %}</p>
 <p class="text-warning-emphasis">{% translate "Testing is real: activating a privilege burns real CB. Changing mode does not refund CB or extend existing expiry dates. Restricted players and partners cannot use the service while excluded." %}</p>
-<p>{% translate "Unexpired privileges" %}: {{ active_count }}</p>
+<p>{% translate "Active privileges" %}: {{ active_count }}</p>
 <p class="small">{% translate "Changing mode or test participants invalidates outstanding QR codes without consuming any use." %}</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}
 <button class="btn btn-primary w-100">{% translate "Save service mode" %}</button>

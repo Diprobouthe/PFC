@@ -7,6 +7,7 @@ from django.utils import timezone
 from invites.models import Invitation
 
 from . import discount_redemption as qr, discount_rollout
+from .discount_services import active_passes
 from .models import DiscountPass, DiscountQR, MarketOffer, RemoteDiscountRequest, Sponsor, SponsorAccess
 from .services import EconomyError
 from .task_services import require_pilot
@@ -44,6 +45,25 @@ def _check_offer(offer, privilege, sponsor, now):
     if 0 in qr.remaining(privilege, sponsor.pk):
         raise EconomyError("No remaining uses at this partner")
     return price
+
+
+def available_pass_options(*, player_id, offer, now):
+    """Read-only choice list; create_request revalidates the selected pass under locks."""
+    sponsor = offer.sponsor
+    rollout = discount_rollout.state()
+    if (not sponsor.messaging_representative_id or sponsor.messaging_representative_id == player_id
+            or not discount_rollout.allowed(rollout, player_id=player_id, sponsor_id=sponsor.pk)
+            or not SponsorAccess.objects.filter(sponsor=sponsor).exclude(pin_hash="").exists()):
+        return []
+    choices = []
+    for privilege in active_passes(DiscountPass.objects.filter(player_id=player_id), now):
+        try:
+            price = _check_offer(offer, privilege, sponsor, now)
+            qr.require_no_remote(privilege, now)
+        except EconomyError:
+            continue
+        choices.append({"pass": privilege, "price": price, "remaining": qr.remaining(privilege, sponsor.pk)[0]})
+    return choices
 
 
 def _access(sponsor_id):

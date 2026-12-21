@@ -11,7 +11,7 @@
     <header class="venue-hero mb-3">
         {% include "partials/place_cover.html" with place_name=business.name place_location=business.public_address place_image=business.public_photo place_kind=partner_label place_icon="fa-store" only %}
     </header>
-    {% for category in business.categories.all %}<span class="badge text-bg-secondary">{{ category }}</span> {% endfor %}
+    {% for category in business.categories.all %}<span class="badge text-bg-secondary">{% include "community/partials/category_icon.html" with key=category.key only %} {{ category }}</span> {% endfor %}
     {% if business.public_description %}
     <div class="text-break">{{ business.public_description|linebreaks }}</div>
     {% endif %}

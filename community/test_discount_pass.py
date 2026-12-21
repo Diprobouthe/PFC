@@ -3,12 +3,16 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings, Client
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from django.db import close_old_connections, connection
+from django.test import TestCase, TransactionTestCase, override_settings, Client
 from django.urls import reverse
 from django.utils import timezone
 
 from .test_market import MarketFixture
-from .models import DiscountRollout
+from .models import DiscountRollout, RewardPolicy
+from . import discount_redemption as qr
 from contextlib import contextmanager
 
 
@@ -27,8 +31,8 @@ from .discount_services import issue_pass, publish_policy
 from .services import EconomyError, EventConflict, InsufficientFunds, reverse_transaction
 
 
-class DiscountPassTests(MarketFixture, TestCase):
-    def setUp(self):
+class DiscountPassFixture(MarketFixture):
+    def setup_passes(self):
         self.setup_market()
         DiscountRollout.objects.update_or_create(pk=1, defaults={"mode": "live"})
         sponsor = Sponsor.objects.create(name="Privilege test partner")
@@ -57,6 +61,10 @@ class DiscountPassTests(MarketFixture, TestCase):
         session = client.session
         session["player_codename"] = code
         session.save()
+
+class DiscountPassTests(DiscountPassFixture, TestCase):
+    def setUp(self):
+        self.setup_passes()
 
     def test_issue_burn_and_exact_retry(self):
         award(self.b)
@@ -132,16 +140,51 @@ class DiscountPassTests(MarketFixture, TestCase):
         self.assertEqual(balance(self.b), 100000)
         self.assertFalse(DiscountPass.objects.exists())
 
-    def test_one_active_pass_and_new_pass_after_expiry(self):
+    def test_multiple_active_passes_same_and_different_tiers(self):
         award(self.b)
         first = self.issue()
+        second = self.issue()
+        bronze = self.publish(tier="bronze", cost_units=10000)
+        third = self.issue(policy_id=bronze.pk)
+        self.assertEqual(len({first.pk, second.pk, third.pk}), 3)
+        self.assertEqual(self.issue(pass_id=second.pk).pk, second.pk)
+        self.assertEqual(balance(self.b), 50000)
+        self.assertEqual(LedgerTransaction.objects.filter(source_type="discount_pass").count(), 3)
+        with self.assertRaises(EventConflict):
+            self.issue(pass_id=second.pk, policy_id=bronze.pk)
+        self.login(self.cb)
+        page = self.client.get(reverse("community:discount_privileges"))
+        self.assertEqual({row["pass"].pk for row in page.context["active_rows"]},
+                         {first.pk, second.pk, third.pk})
+        self.assertContains(page, reverse("community:discount_qr", args=[first.pk]))
+        self.assertContains(page, reverse("community:discount_qr", args=[second.pk]))
+
+    def test_independent_qr_and_history(self):
+        award(self.b)
+        policy = self.publish(max_uses=1, max_uses_per_partner=1)
+        first, second, expired = [self.issue(policy_id=policy.pk) for _ in range(3)]
+        now = timezone.now()
+        DiscountPass.objects.filter(pk=expired.pk).update(
+            issued_at=now-timedelta(days=8), expires_at=now-timedelta(days=1))
+        one = qr.issue_qr(player_id=self.b.pk, pass_id=first.pk)
+        two = qr.issue_qr(player_id=self.b.pk, pass_id=second.pk)
+        access = self.offer.sponsor.partner_access
+        confirmation = qr.preview(access_id=access.pk, version=access.version, token=qr.token_for(one))[3]
+        qr.redeem(access_id=access.pk, version=access.version, confirmation=confirmation)
+        two.refresh_from_db()
+        self.assertIsNone(two.invalidated_at)
+        self.assertEqual(qr.remaining(first)[0], 0)
+        self.assertEqual(qr.remaining(second)[0], 1)
         with self.assertRaises(EconomyError):
-            self.issue()
-        self.assertEqual(balance(self.b), 80000)
-        with patch("community.discount_services.timezone.now", return_value=first.expires_at+timedelta(seconds=1)):
-            second = self.issue()
-        self.assertNotEqual(first.pk, second.pk)
-        self.assertEqual(balance(self.b), 60000)
+            qr.redeem(access_id=access.pk, version=access.version, confirmation=confirmation)
+        with self.assertRaises(EconomyError):
+            qr.issue_qr(player_id=self.c.pk, pass_id=second.pk)
+        self.login(self.cb)
+        page = self.client.get(reverse("community:discount_privileges"))
+        self.assertEqual([row["pass"].pk for row in page.context["active_rows"]], [second.pk])
+        self.assertEqual({row["pass"].pk: row["exhausted"] for row in page.context["history"]},
+                         {first.pk: True, expired.pk: False})
+        self.assertEqual(balance(self.b), 40000)
 
     def test_personal_preview_post_confirmation_and_gate(self):
         preview = reverse("community:discount_privileges")
@@ -174,3 +217,41 @@ class DiscountPassTests(MarketFixture, TestCase):
         self.assertEqual(DiscountPass.objects.get().player_id, self.b.pk)
         with self.assertRaises(EconomyError):
             self.publish(actor_id=self.b.pk)
+
+
+class DiscountPassConcurrencyTests(DiscountPassFixture, TransactionTestCase):
+    def setUp(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL row locks")
+        RewardPolicy.objects.get_or_create(version=1, defaults={
+            "effective_at": timezone.now() - timedelta(days=1)})
+        self.setup_passes()
+        award(self.b)
+
+    def test_parallel_retries_and_independent_activations_respect_balance(self):
+        def race(references):
+            barrier = Barrier(2)
+            def run(reference):
+                close_old_connections()
+                try:
+                    barrier.wait(timeout=10)
+                    return self.issue(pass_id=reference).pk
+                except InsufficientFunds:
+                    return "insufficient"
+                finally:
+                    close_old_connections()
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(run, ref) for ref in references]
+                return [future.result(timeout=30) for future in futures]
+
+        ref = uuid.uuid4()
+        self.assertEqual(race([ref, ref]), [ref, ref])
+        for _ in range(3):
+            self.issue()
+        refs = [uuid.uuid4(), uuid.uuid4()]
+        outcomes = race(refs)
+        self.assertIn("insufficient", outcomes)
+        self.assertEqual(sum(outcome in refs for outcome in outcomes), 1)
+        self.assertEqual(balance(self.b), 0)
+        self.assertEqual(DiscountPass.objects.count(), 5)
+        self.assertEqual(LedgerTransaction.objects.filter(source_type="discount_pass").count(), 5)

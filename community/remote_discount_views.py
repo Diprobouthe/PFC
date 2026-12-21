@@ -12,13 +12,14 @@ from django.views.decorators.http import require_http_methods
 from invites.views import _get_current_player
 
 from . import remote_discount
-from .models import DiscountPass, MarketOffer, RemoteDiscountRequest
+from .models import MarketOffer, RemoteDiscountRequest
 from .services import EconomyError
 from .task_views import _pilot_player
 
 
 class RequestForm(forms.Form):
     request_id = forms.UUIDField(widget=forms.HiddenInput)
+    pass_id = forms.UUIDField(widget=forms.HiddenInput)
     expected_price = forms.DecimalField(max_digits=10, decimal_places=2, widget=forms.HiddenInput)
     terms = forms.CharField(max_length=500, label=_("Agreed reservation details"),
                             widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}))
@@ -31,21 +32,27 @@ def start(request, offer_id):
     player = _pilot_player(request)
     offer = get_object_or_404(MarketOffer.objects.select_related("sponsor__messaging_representative"),
         pk=offer_id, reservation_required=True, is_active=True, sponsor__is_active=True)
-    privilege = DiscountPass.objects.filter(player=player, expires_at__gt=timezone.now()).first()
-    price = getattr(offer, f"{privilege.tier}_price") if privilege else None
+    form = None
     if request.method == "POST":
         form = RequestForm(request.POST)
-        if privilege and form.is_valid():
+        if form.is_valid():
             try:
-                result = remote_discount.create_request(player_id=player.pk, pass_id=privilege.pk,
+                # The service validates ownership, price, availability and exact retries.
+                result = remote_discount.create_request(player_id=player.pk,
                     offer_id=offer.pk, **form.cleaned_data)
                 return redirect("community:remote_discount_detail", request_id=result.pk)
             except (EconomyError, IntegrityError) as exc:
                 form.add_error(None, str(exc) if isinstance(exc, EconomyError) else _("Request already submitted. Refresh the page."))
-    else:
-        form = RequestForm(initial={"request_id": uuid.uuid4(), "expected_price": price})
+    choices = remote_discount.available_pass_options(player_id=player.pk, offer=offer, now=timezone.now())
+    selected_id = request.POST.get("pass_id") if form is not None else request.GET.get("pass_id")
+    selected = next((row for row in choices if str(row["pass"].pk) == selected_id), None)
+    if form is None and not selected_id and len(choices) == 1:
+        selected = choices[0]
+    if form is None and selected:
+        form = RequestForm(initial={"request_id": uuid.uuid4(), "pass_id": selected["pass"].pk,
+                                    "expected_price": selected["price"]})
     return render(request, "community/remote_discount_start.html", {
-        "offer": offer, "price": price, "form": form,
+        "offer": offer, "choices": choices, "selected": selected, "form": form,
         "representative": offer.sponsor.messaging_representative,
     })
 

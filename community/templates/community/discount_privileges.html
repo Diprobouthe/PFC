@@ -1,28 +1,39 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Discount privileges" %} — PFC{% endblock %}
 {% block content %}
 {% translate 'Unlimited' as unlimited_label %}
-<div class="container py-3" style="max-width:900px">
-    <a href="{% url 'community:market' %}">← {% translate "Community Market" %}</a>
-    <h1 class="h4 mt-3">{% translate "Discount privileges" %}</h1>
-    <p>{% translate "Wallet balance" %}: <strong>{{ balance|floatformat:"-3" }} CB</strong></p>
+<link rel="stylesheet" href="{% static 'community/wallet.css' %}">
+<div class="cb-shell">
+    <a class="cb-back" href="{% url 'community:market' %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "Community Market" %}</a>
+    <header class="cb-hero mb-3">
+        <h1>{% translate "Discount privileges" %}</h1>
+        <div class="cb-balance"><img class="cb-icon" src="{% static 'community/chinese-boule.svg' %}" alt=""><div><div class="cb-muted-light">{% translate "Wallet balance" %}</div><div class="cb-amount">{{ balance|floatformat:"-3" }} CB</div></div></div>
+    </header>
     {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
     {% if not issuance_enabled %}<div class="alert alert-info">{% translate "Preview only. The privilege service is not available for this account now. No CB will be spent." %}</div>{% endif %}
     {% if testing_mode %}<div class="alert alert-warning">{% translate "Testing mode. Activations use real CB and actual privilege uses. Only selected partners can confirm them." %}</div>{% endif %}
-    {% if active %}
-    <div class="card card-body mb-3">
-        <h2 class="h5">{% translate "Active privilege" %}: {{ active.get_tier_display }}</h2>
-        <p>{% translate "Valid until" %}: {{ active.expires_at|date:"d/m/Y H:i" }}</p>
-        <p>{% translate "Total uses" %}: {{ active.max_uses|default_if_none:unlimited_label }} · {% translate "Per partner" %}: {{ active.max_uses_per_partner|default_if_none:unlimited_label }}</p>
-        <p>{% translate "Remaining uses" %}: {{ remaining_uses|default_if_none:unlimited_label }}</p>
-        {% if pending_remote %}<p><a href="{% url 'community:remote_discount_detail' pending_remote.pk %}">{% translate "Pending coupon request" %}</a></p>{% elif issuance_enabled and remaining_uses != 0 %}<form method="post" action="{% url 'community:discount_qr' active.pk %}">{% csrf_token %}<button class="btn btn-primary">{% translate "Generate privilege QR" %}</button></form>{% endif %}
+    {% if active_rows %}
+    <h2 class="h5">{% translate "Active privileges" %}</h2>
+    <div class="cb-pass-grid mb-4">
+    {% for item in active_rows %}
+    <article class="cb-pass-card cb-tier-{{ item.pass.tier }}" data-pass-id="{{ item.pass.pk }}">
+        <div class="cb-pass-heading"><i class="fas fa-ticket-alt" aria-hidden="true"></i><strong>{{ item.pass.get_tier_display }}</strong></div>
+        <small>{% translate "Valid until" %}: {{ item.pass.expires_at|date:"d/m/Y H:i" }}</small>
+        <div class="cb-pass-count">{{ item.remaining|default_if_none:unlimited_label }}</div>
+        <small>{% translate "Remaining uses" %} · {% translate "Total uses" %}: {{ item.pass.max_uses|default_if_none:unlimited_label }} · {% translate "Per partner" %}: {{ item.pass.max_uses_per_partner|default_if_none:unlimited_label }}</small>
+        <small class="d-block mt-2">{% translate "Activated" %}: {{ item.pass.issued_at|date:"d/m/Y H:i" }} · <span class="cb-pass-ref">#{{ item.pass.pk|stringformat:"s"|slice:":8" }}</span></small>
+        {% if item.pending_remote %}<a class="btn btn-outline-primary w-100 mt-2" href="{% url 'community:remote_discount_detail' item.pending_remote.pk %}"><i class="fas fa-clock" aria-hidden="true"></i> {% translate "Pending coupon request" %}</a>
+        {% elif issuance_enabled %}<form class="mt-2" method="post" action="{% url 'community:discount_qr' item.pass.pk %}">{% csrf_token %}<button class="btn btn-primary w-100"><i class="fas fa-qrcode" aria-hidden="true"></i> {% translate "Generate privilege QR" %}</button></form>{% endif %}
+    </article>
+    {% endfor %}
     </div>
     {% endif %}
-    <div class="row g-2 mb-3">
+    <h2 class="h5">{% translate "Activate a privilege" %}</h2>
+    <div class="cb-activation-grid mb-3">
     {% for row in tiers %}
-        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body">
-            <h2 class="h5">{{ row.label }}</h2>
+        <div class="cb-pass-card cb-tier-{{ row.label|lower }}">
+            <h3 class="cb-pass-heading"><i class="fas fa-ticket-alt" aria-hidden="true"></i>{{ row.label }}</h3>
             {% if row.policy %}
             <p class="fs-4 fw-bold">{{ row.cost|floatformat:"-3" }} CB</p>
             <p>{{ row.policy.duration_days }} {% translate "days" %}<br>
@@ -30,7 +41,7 @@
                 {% translate "Per partner" %}: {{ row.policy.max_uses_per_partner|default_if_none:unlimited_label }}</p>
             {% if not row.policy.enabled %}<p class="text-muted">{% translate "Not available" %}</p>
             {% elif not row.has_offers %}<p class="text-muted">{% translate "No current offers for this tier" %}</p>
-            {% elif issuance_enabled and not active and balance >= row.cost %}
+            {% elif issuance_enabled and balance >= row.cost %}
             <form method="post" action="{% url 'community:discount_activate' %}">
                 {% csrf_token %}
                 <input type="hidden" name="pass_id" value="{{ row.pass_id }}">
@@ -38,18 +49,23 @@
                 <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="confirm" required> {% translate "I understand that CB are permanently burned on activation, even if I never use the privilege." %}</label>
                 <button class="btn btn-primary w-100">{% translate "Activate" %} {{ row.label }}</button>
             </form>
-            {% elif issuance_enabled and active %}<p class="text-muted">{% translate "An active privilege already exists." %}</p>
             {% elif issuance_enabled %}<p class="text-muted">{% translate "Insufficient CB" %}</p>{% endif %}
             {% else %}<p class="text-muted">{% translate "Not configured" %}</p>{% endif %}
-        </div></div></div>
+        </div>
     {% endfor %}
     </div>
     <p class="small">{% translate "Activation is independent of any product or shop. Prices and availability can change; this is not a reservation or payment for a product. Euro payment is made directly to the provider." %}</p>
     <h2 class="h5">{% translate "Compare current product prices" %}</h2>
+    <nav class="cb-category-grid mb-3" aria-label="{% translate 'Business categories' %}">
+        <a class="cb-category cb-cat-all" {% if not business_category %}aria-current="true"{% endif %} href="?"><i class="fas fa-th-large" aria-hidden="true"></i><span>{% translate "All businesses" %}</span></a>
+        {% for key, name in business_categories %}<a class="cb-category cb-cat-{{ key }}" {% if business_category == key %}aria-current="true"{% endif %} href="?business_category={{ key }}">{% include "community/partials/category_icon.html" with key=key only %}<span>{{ name }}</span></a>{% endfor %}
+    </nav>
     {% for row in rows %}
     <article class="card card-body mb-2">
         <strong>{{ row.offer.title }}</strong>
-        {% if row.offer.sponsor %}<small>{{ row.offer.sponsor.name }}</small>{% else %}<small>πετΑ</small>{% endif %}
+        {% if row.offer.sponsor %}<small>{{ row.offer.sponsor.name }}</small>
+        <div class="cb-business-tags">{% for category in row.offer.sponsor.categories.all %}<span>{% include "community/partials/category_icon.html" with key=category.key only %} {{ category.get_key_display }}</span>{% endfor %}</div>
+        {% else %}<small>πετΑ</small>{% endif %}
         {% include "community/partials/discount_prices.html" with offer=row.offer %}
                 {% if row.offer.reservation_required %}<a class="btn btn-outline-primary mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>{% endif %}
     </article>
@@ -57,8 +73,14 @@
     {% if history %}
     <h2 class="h5 mt-4">{% translate "My privilege history" %}</h2>
     {% for item in history %}
-    <div class="border-bottom py-2"><strong>{{ item.pass.get_tier_display }}</strong> · {{ item.cost|floatformat:"-3" }} CB<br>
-    <small>{{ item.pass.issued_at|date:"d/m/Y H:i" }} — {{ item.pass.expires_at|date:"d/m/Y H:i" }} · {% translate "Policy" %} #{{ item.pass.policy_id }}</small></div>
-    {% endfor %}{% endif %}
+    <div class="cb-panel mb-2"><strong>{{ item.pass.get_tier_display }}</strong> · {{ item.cost|floatformat:"-3" }} CB
+        <span class="badge text-bg-secondary">{% if item.exhausted %}{% translate "Exhausted" %}{% else %}{% translate "Expired" %}{% endif %}</span><br>
+        <small>{{ item.pass.issued_at|date:"d/m/Y H:i" }} — {{ item.pass.expires_at|date:"d/m/Y H:i" }} · {% translate "Remaining uses" %}: {{ item.remaining|default_if_none:unlimited_label }} · #{{ item.pass.pk|stringformat:"s"|slice:":8" }}</small></div>
+    {% endfor %}
+    <nav class="d-flex justify-content-between align-items-center gap-2">
+        {% if history_page.has_previous %}<a class="btn btn-outline-secondary" href="?history_page={{ history_page.previous_page_number }}&amp;business_category={{ business_category }}">{% translate "Previous" %}</a>{% endif %}
+        {% if history_page.paginator.num_pages > 1 %}<small>{{ history_page.number }} / {{ history_page.paginator.num_pages }}</small>{% endif %}
+        {% if history_page.has_next %}<a class="btn btn-outline-secondary" href="?history_page={{ history_page.next_page_number }}&amp;business_category={{ business_category }}">{% translate "Next" %}</a>{% endif %}
+    </nav>{% endif %}
 </div>
 {% endblock %}

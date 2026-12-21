@@ -7,6 +7,8 @@ from django.views.decorators.debug import sensitive_post_parameters
 from decimal import Decimal
 from django import forms
 from django.contrib import messages
+from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
@@ -15,8 +17,9 @@ from .market_views import _manager, StyledForm, _balance, offer_rows, credits
 from .task_views import _pilot_player
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
-from .discount_services import current_policies, redeemable_discount_offers, issuance_enabled, issue_pass, publish_policy
-from .models import DiscountPolicy, DiscountPass, DiscountQR
+from .discount_services import (current_policies, redeemable_discount_offers, issuance_enabled,
+    issue_pass, publish_policy, pass_usage, active_pass_filter, active_passes, remaining_total)
+from .models import DiscountPolicy, DiscountPass, DiscountQR, RemoteDiscountRequest, BusinessCategory
 from .inventory_services import discount_product_offers
 from . import discount_redemption, discount_rollout
 from .models import DiscountRolloutEvent, Sponsor
@@ -78,23 +81,37 @@ def privileges(request):
     player = _pilot_player(request)
     now = timezone.now()
     balance = _balance(player) or Decimal(0)
-    active = DiscountPass.objects.filter(player=player, expires_at__gt=now).first()
+    passes = pass_usage(DiscountPass.objects.filter(player=player))
+    active = passes.filter(active_pass_filter(now)).prefetch_related(Prefetch(
+        "remote_requests", queryset=RemoteDiscountRequest.objects.filter(status="pending", expires_at__gt=now),
+        to_attr="current_reservations"))
     rollout = discount_rollout.state()
-    offers = offer_rows(redeemable_discount_offers(now, rollout=rollout))
+    offers = offer_rows(redeemable_discount_offers(now, rollout=rollout).prefetch_related("sponsor__categories"))
     available_tiers = {tier["name"] for row in offers for tier in row["discount_prices"]
                        if tier["price"] is not None}
+    business_category = request.GET.get("business_category", "")
+    if business_category not in BusinessCategory.Key.values:
+        business_category = ""
+    if business_category:
+        offers = [row for row in offers if row["offer"].sponsor_id and any(
+            category.key == business_category for category in row["offer"].sponsor.categories.all())]
     tiers = []
     for label, policy in current_policies():
         tiers.append({"label": label, "policy": policy, "cost": credits(policy.cost_units) if policy else None,
                       "pass_id": uuid.uuid4(), "has_offers": label in available_tiers})
-    history = DiscountPass.objects.filter(player=player).order_by("-issued_at", "-pk")[:20]
+    history = Paginator(passes.exclude(active_pass_filter(now)).order_by("-issued_at", "-pk"), 20).get_page(
+        request.GET.get("history_page"))
+    def pass_row(p):
+        remaining = remaining_total(p, p.confirmed_uses)
+        return {"pass": p, "cost": credits(p.cost_units), "remaining": remaining,
+                "exhausted": remaining == 0}
+    active_rows = [{**pass_row(p), "pending_remote": next(iter(p.current_reservations), None)} for p in active]
     return render(request, "community/discount_privileges.html", {
-        "tiers": tiers, "rows": offers, "balance": balance, "active": active,
-        "history": [{"pass": p, "cost": credits(p.cost_units)} for p in history],
+        "tiers": tiers, "rows": offers, "balance": balance, "active_rows": active_rows,
+        "history": [pass_row(p) for p in history], "history_page": history,
+        "business_categories": BusinessCategory.Key.choices, "business_category": business_category,
         "issuance_enabled": issuance_enabled(player_id=player.pk, rollout=rollout),
         "testing_mode": rollout.mode == discount_rollout.Mode.TESTING and issuance_enabled(player_id=player.pk, rollout=rollout),
-        "remaining_uses": discount_redemption.remaining(active)[0] if active else None,
-        "pending_remote": active.remote_requests.filter(status="pending", expires_at__gt=now).first() if active else None,
     })
 
 
@@ -173,7 +190,7 @@ def rollout_settings(request):
             form.add_error(None, _(str(exc)))
     return render(request, "community/discount_rollout.html", {
         "form": form, "rollout": current,
-        "active_count": DiscountPass.objects.filter(expires_at__gt=timezone.now()).count(),
+        "active_count": active_passes(DiscountPass.objects.all(), timezone.now()).count(),
         "events": DiscountRolloutEvent.objects.select_related("actor")[:15],
     })
 

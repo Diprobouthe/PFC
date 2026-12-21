@@ -7,7 +7,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from .models import DiscountPass, DiscountPolicy, LedgerTransaction, MarketOffer
@@ -20,6 +20,25 @@ from . import discount_rollout
 def issuance_enabled(*, player_id=None, sponsor_id=None, rollout=None):
     return discount_rollout.allowed(rollout or discount_rollout.state(),
                                     player_id=player_id, sponsor_id=sponsor_id)
+
+
+def pass_usage(queryset):
+    """Read-only usage counts; QR and remote confirmations share these records."""
+    return queryset.annotate(confirmed_uses=Count("qr_tokens",
+        filter=Q(qr_tokens__redeemed_at__isnull=False)))
+
+
+def active_pass_filter(now):
+    return Q(issued_at__lte=now, expires_at__gt=now) & (
+        Q(max_uses__isnull=True) | Q(confirmed_uses__lt=F("max_uses")))
+
+
+def active_passes(queryset, now):
+    return pass_usage(queryset).filter(active_pass_filter(now))
+
+
+def remaining_total(privilege, count):
+    return None if privilege.max_uses is None else max(0, privilege.max_uses - count)
 
 
 def current_policies():
@@ -94,10 +113,8 @@ def issue_pass(*, player_id, pass_id, policy_id):
     if not 1 <= policy.duration_days <= 36500:
         raise EconomyError("Invalid privilege duration")
     now = timezone.now()
-    # Do not let a second tab or another tier burn a second balance while a pass is active.
-    # This conservative one-active-pass rule can be revisited before rollout.
-    if DiscountPass.objects.filter(player_id=player_id, expires_at__gt=now).exists():
-        raise EconomyError("You already have an active privilege")
+    # Each explicitly confirmed activation has an independent pass ID.
+    # The issuer lock, event key and wallet posting still serialize and deduplicate issuance.
     # Do not issue into an empty network for this tier.
     if not redeemable_discount_offers(now, rollout=rollout).filter(**{f"{policy.tier}_price__isnull": False}).exists():
         raise EconomyError("No current offers at authorized partners for this privilege")
