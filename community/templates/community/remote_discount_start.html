@@ -6,7 +6,7 @@
     <h1 class="h4">{% translate "Coupon reservation" %}: {{ offer.title }}</h1>
     <p>{{ offer.sponsor.name }}</p>
     {% if representative %}
-    <a class="btn btn-outline-primary mb-3" href="{% url 'invites:hub' %}?peer={{ representative.pk }}">{% translate "Discuss reservation in Messages" %}</a>
+    <a class="btn btn-outline-primary mb-3" href="{% url 'invites:hub' %}?peer={{ representative.pk }}&amp;reservation={{ offer.pk }}">{% translate "Discuss reservation in Messages" %}</a>
     {% endif %}
     {% if price and representative %}
     <p>{% translate "Final offer price" %}: €{{ price|floatformat:2 }}</p>

@@ -159,3 +159,34 @@ class RemoteRaceTests(RemoteFixture, TransactionTestCase):
         self.assertIn(item.status, ("accepted", "cancelled"))
         self.assertEqual(outcomes, {item.status, "rejected"})
         self.assertEqual(DiscountQR.objects.filter(redeemed_at__isnull=False).count(), int(item.status == "accepted"))
+
+    def test_concurrent_qr_and_reservation_cannot_both_use_last_right(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL row locks")
+        token = self.issue()
+        confirmation = self.preview(token, 1)[3]
+        barrier = Barrier(2)
+
+        def run(action):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                if action == "qr":
+                    self.redeem(confirmation, 1)
+                else:
+                    self.create()
+                return action
+            except EconomyError:
+                return "rejected"
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            one = pool.submit(run, "qr")
+            two = pool.submit(run, "reservation")
+            outcomes = {one.result(timeout=30), two.result(timeout=30)}
+        self.assertIn("rejected", outcomes)
+        self.assertEqual(len(outcomes), 2)
+        if "reservation" in outcomes:
+            self.respond(RemoteDiscountRequest.objects.get(status="pending"))
+        self.assertEqual(DiscountQR.objects.filter(redeemed_at__isnull=False).count(), 1)

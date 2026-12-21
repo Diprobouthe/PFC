@@ -107,6 +107,14 @@ def invite_hub(request):
         peer_id = request.GET["peer"]
         if len(peer_id) <= 10:
             context["initial_peer"] = Player.objects.filter(pk=int(peer_id)).exclude(pk=player.pk).first()
+            if context["initial_peer"] and request.GET.get("reservation"):
+                from community.models import MarketOffer
+                try:
+                    offer_id = uuid.UUID(request.GET["reservation"])
+                    context["reservation_offer"] = MarketOffer.objects.filter(pk=offer_id, reservation_required=True,
+                        is_active=True, sponsor__is_active=True, sponsor__messaging_representative=context["initial_peer"]).first()
+                except ValueError:
+                    pass
     if request.GET.get("task"):
         from community.task_views import task_for_builder
         context["task_build"] = task_for_builder(request, player)
@@ -296,15 +304,8 @@ def _conversation_item(inv, player_id):
         from django.urls import reverse
         state = remote.effective_status
         from django.utils.translation import gettext as _
-        actions = []
-        if state == "pending":
-            if inv.sender_id == player_id:
-                actions = [{"value": "cancel", "label": _("Cancel request")}]
-            elif inv.recipient_id == player_id and remote.sponsor.messaging_representative_id == player_id:
-                actions = [{"value": "accept", "label": _("Accept")}, {"value": "decline", "label": _("Decline")}]
         result["coupon_request"] = {"url": reverse("community:remote_discount_detail", kwargs={"request_id": remote.pk}),
-                                    "status": state, "status_label": _("Expired") if state == "expired" else remote.get_status_display(),
-                                    "actions": actions}
+                                    "status": state, "status_label": _("Expired") if state == "expired" else remote.get_status_display()}
     return result
 
 
@@ -331,7 +332,7 @@ def conversation(request, peer_id):
             return JsonResponse({"error": "Invalid conversation cursor"}, status=400)
         thread = thread.filter(Q(created_at__lt=anchor.created_at) |
                                Q(created_at=anchor.created_at, pk__lt=anchor.pk))
-    rows = list(thread.select_related("remote_discount__sponsor").order_by("-created_at", "-pk")[:21])
+    rows = list(thread.select_related("remote_discount").order_by("-created_at", "-pk")[:21])
     has_more = len(rows) > 20
     rows = rows[:20]
     unread_ids = [inv.pk for inv in rows if inv.recipient_id == player.pk
