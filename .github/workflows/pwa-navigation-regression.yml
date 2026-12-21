@@ -24,6 +24,9 @@ on:
       - 'pfc_core/nearby_views.py'
       - 'pfc_core/geography.py'
       - 'pfc_core/urls.py'
+      - 'pfc_core/public_docs*'
+      - 'templates/pfc_core/public_docs.html'
+      - 'pfc_core/tests/test_public_docs.py'
       - 'templates/partials/home_presence_prompt.html'
       - 'static/js/home_presence_prompt.js'
       - 'pfc_core/tests/test_home_presence_prompt.js'
@@ -73,7 +76,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check
-      - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_home_scale pfc_core.tests.test_lightweight_messages --verbosity 2
+      - run: python manage.py test pfc_core.tests.test_pwa_navigation pfc_core.tests.test_home_weather pfc_core.tests.test_home_scale pfc_core.tests.test_lightweight_messages pfc_core.tests.test_public_docs --verbosity 2
       - name: Collect production-versioned assets
         env:
           PFC_HASH_STATIC: '1'
