@@ -30,6 +30,13 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 <p>{% translate "Basic participation is free. Inventory management is an Advanced feature. Contact PFC to request access." %}</p>
 {% endif %}
 {% if owner %}
+{% if sponsor.corporate_discount_enabled %}
+<section class="notice">
+<h2>{% translate "Business privileges" %}</h2>
+<p>{{ sponsor.get_corporate_discount_tier_display }} — {% translate "Monthly business privilege; no CB required." %}</p>
+<p>{% translate "The authorized Messaging representative can activate the business privilege from their Discount privileges page." %}</p>
+</section>
+{% endif %}
 <section class="history" id="manageRepresentative">
 <h2>{% translate "Manage Messaging representative" %}</h2>
 <p>{% translate "Choose a registered PFC user. They must accept in Messages before they can confirm coupon requests for your business." %}</p>

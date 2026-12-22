@@ -288,7 +288,7 @@ def discount_preview(request, link_id):
     def count(value):
         return str(value) if value is not None else _("Unlimited")
     product_label = f" · {product.title}" if product else ""
-    return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
+    return JsonResponse({"ok": True, "player_name": qr.privilege.holder_name,
         "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · {_('Here')}: {count(partner)}{product_label}",
         "confirmation": confirmation, "price_rows": rows, "price_selected": product is not None})
 

@@ -29,6 +29,26 @@
     {% endfor %}
     </div>
     {% endif %}
+    {% if corporate_rows %}
+    <h2 class="h5">{% translate "Business privileges" %}</h2>
+    <div class="cb-pass-grid mb-4">
+    {% for row in corporate_rows %}
+    <article class="cb-pass-card">
+        <h3 class="cb-pass-heading">{{ row.business.name }}</h3>
+        {% if row.pass %}
+        <strong>{{ row.pass.get_tier_display }}</strong>
+        <p>{% translate "Valid until" %}: {{ row.pass.expires_at|date:"d/m/Y H:i" }}</p>
+        <p>{% translate "Remaining uses" %}: {{ row.remaining|default_if_none:unlimited_label }}</p>
+        {% if row.enabled and row.remaining != 0 %}<form method="post" action="{% url 'community:discount_qr' row.pass.pk %}">{% csrf_token %}<button class="btn btn-primary w-100">{% translate "Generate privilege QR" %}</button></form>{% endif %}
+        {% else %}
+        <p>{{ row.business.get_corporate_discount_tier_display }} — {% translate "Monthly business privilege; no CB required." %}</p>
+        {% if row.enabled %}<form method="post" action="{% url 'community:corporate_discount_claim' row.business.pk %}">{% csrf_token %}<button class="btn btn-primary w-100">{% translate "Activate" %}</button></form>{% endif %}
+        {% endif %}
+        <small>{% translate "For authorized business representatives. In-person partner discounts only." %}</small>
+    </article>
+    {% endfor %}
+    </div>
+    {% endif %}
     <h2 class="h5">{% translate "Activate a privilege" %}</h2>
     <div class="cb-activation-grid mb-3">
     {% for row in tiers %}

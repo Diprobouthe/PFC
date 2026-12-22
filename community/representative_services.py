@@ -6,7 +6,7 @@ from django.db.models import F
 from django.utils import timezone
 from friendly_games.models import PlayerCodename
 from teams.models import Player
-from .models import Sponsor, SponsorAccess, RepresentativeInvitation, RemoteDiscountRequest
+from .models import Sponsor, SponsorAccess, RepresentativeInvitation, RemoteDiscountRequest, DiscountQR
 from .partner_access import require_owner_access
 from .services import EconomyError, require_enabled
 
@@ -45,6 +45,8 @@ def change_representative(sponsor, player_id, now):
     if sponsor.messaging_representative_id != player_id:
         RemoteDiscountRequest.objects.filter(sponsor=sponsor, status="pending").update(
             status="cancelled", resolved_at=now)
+        DiscountQR.objects.filter(privilege__business=sponsor, invalidated_at__isnull=True,
+            redeemed_at__isnull=True).update(invalidated_at=now)
         sponsor.messaging_representative_id = player_id
         sponsor.save(update_fields=["messaging_representative", "updated_at"])
 
