@@ -1732,3 +1732,18 @@ msgstr "Κατηγορίες επιχειρήσεων"
 
 msgid "All businesses"
 msgstr "Όλες οι επιχειρήσεις"
+
+msgid "Offer category"
+msgstr "Κατηγορία προσφοράς"
+
+msgid "Business categories saved."
+msgstr "Οι κατηγορίες της επιχείρησης αποθηκεύτηκαν."
+
+msgid "These categories apply to all offers from this business."
+msgstr "Οι κατηγορίες ισχύουν για όλες τις προσφορές της επιχείρησης."
+
+msgid "Save categories"
+msgstr "Αποθήκευση κατηγοριών"
+
+msgid "No categories assigned"
+msgstr "Χωρίς κατηγορία"

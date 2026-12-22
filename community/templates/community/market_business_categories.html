@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Business categories" %} — PFC{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'community/wallet.css' %}">
+<div class="cb-shell" style="max-width:680px">
+    <a class="cb-back" href="{% if business %}{% url 'community:business_categories_manage' %}{% else %}{% url 'community:market_manage' %}{% endif %}">← {% if business %}{% translate "Businesses" %}{% else %}{% translate "Manage Market" %}{% endif %}</a>
+    <h1 class="h4 my-3">{% translate "Business categories" %}</h1>
+    {% if messages %}{% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}{% endif %}
+    {% if business %}
+        <h2 class="h5">{{ business.name }}</h2>
+        <p class="small text-muted">{% translate "These categories apply to all offers from this business." %}</p>
+        <form method="post" class="card"><div class="card-body">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {{ form.categories.errors }}
+            <fieldset>
+                <legend class="visually-hidden">{% translate "Business categories" %}</legend>
+                <div class="row g-2">
+                    {% for choice in form.categories %}
+                    <div class="col-6"><label class="d-flex align-items-center gap-2 border rounded p-3 h-100" for="{{ choice.id_for_label }}">
+                        {{ choice.tag }} <span>{{ choice.choice_label }}</span>
+                    </label></div>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <button type="submit" class="btn btn-primary w-100 mt-3">{% translate "Save categories" %}</button>
+        </div></form>
+    {% else %}
+        {% include 'partials/directory_search.html' %}
+        <div class="list-group">
+            {% for item in page_obj %}
+            <a class="list-group-item list-group-item-action" href="{% url 'community:business_categories_edit' item.pk %}">
+                <span class="d-block fw-semibold">{{ item.name }}</span>
+                <span class="small text-muted">{% for category in item.categories.all %}{% include "community/partials/category_icon.html" with key=category.key only %} {{ category }}{% if not forloop.last %} · {% endif %}{% empty %}{% translate "No categories assigned" %}{% endfor %}</span>
+            </a>
+            {% empty %}<p class="text-muted">{% translate "No results found" %}</p>{% endfor %}
+        </div>
+        {% include 'partials/directory_pagination.html' %}
+    {% endif %}
+</div>
+{% endblock %}

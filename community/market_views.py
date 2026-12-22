@@ -18,6 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
 
 from pfc_core.media_uploads import normalize_market_photo
+from pfc_core.directory import directory_context
 
 from .inventory_services import validate_allocation
 from .integration import pilot_config, private_wallet_summary
@@ -71,7 +72,7 @@ class OfferForm(StyledForm):
     sponsor = forms.ModelChoiceField(queryset=Sponsor.objects.none(), required=False,
                                      label=gettext_lazy("Sponsor (optional)"))
     title = forms.CharField(max_length=100, label=gettext_lazy("Title"))
-    category = forms.ChoiceField(choices=MarketOffer.Category.choices, label=gettext_lazy("Category"))
+    category = forms.ChoiceField(choices=MarketOffer.Category.choices, label=gettext_lazy("Offer category"))
     description = forms.CharField(label=gettext_lazy("Description"), max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
     cb_purchase_enabled = forms.ChoiceField(label=gettext_lazy("Available for direct CB purchase"), choices=[("yes", gettext_lazy("Yes")), ("no", gettext_lazy("No"))], required=False, initial="yes")
     price = forms.DecimalField(label=gettext_lazy("Price (CB)"), required=False, min_value=Decimal("0.001"),
@@ -138,6 +139,15 @@ class OfferForm(StyledForm):
         if not image:
             return None
         return normalize_market_photo(image, filename="offer.jpg")
+
+
+class BusinessCategoriesForm(forms.Form):
+    categories = forms.ModelMultipleChoiceField(
+        queryset=BusinessCategory.objects.filter(key__in=BusinessCategory.Key.values),
+        required=False,
+        label=gettext_lazy("Business categories"),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "form-check-input"}),
+    )
 
 
 class BuyForm(forms.Form):
@@ -301,6 +311,43 @@ def manage(request):
         "closed": order_rows(MarketOrder.objects.exclude(status=MarketOrder.Status.PENDING)
                              .select_related("buyer", "closed_by", "closed_by_sponsor")[:100]),
         "totals": totals, "can_grant": can_grant(actor.pk), "burns": burns, "burn_form": BurnForm(initial={"burn_id": uuid.uuid4()}),
+    })
+
+
+@never_cache
+@require_GET
+def manage_business_categories(request):
+    _manager(request)
+    context = directory_context(
+        request, Sponsor.objects.prefetch_related("categories"),
+        search_fields=("name", "public_address"), page_size=30,
+    )
+    return render(request, "community/market_business_categories.html", context)
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def edit_business_categories(request, business_id):
+    actor = _manager(request)
+    business = get_object_or_404(Sponsor, pk=business_id)
+    form = BusinessCategoriesForm(
+        request.POST if request.method == "POST" else None,
+        initial={"categories": list(business.categories.values_list("pk", flat=True))},
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                require_manager(actor.pk)
+                locked = get_object_or_404(Sponsor.objects.select_for_update(), pk=business_id)
+                # Change the business taxonomy only, not the offer, wallet or access.
+                locked.categories.set(form.cleaned_data["categories"])
+            messages.success(request, _("Business categories saved."))
+            return redirect("community:business_categories_edit", business_id=business.pk)
+        except EconomyError as exc:
+            form.add_error(None, _(str(exc)))
+    return render(request, "community/market_business_categories.html", {
+        "business": business, "form": form,
     })
 
 
