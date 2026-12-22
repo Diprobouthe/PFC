@@ -5,6 +5,7 @@
 <div class="container py-3" style="max-width:600px">
     <a href="{% url 'community:market_manage' %}">← {% translate "Manage Market" %}</a>
     <h1 class="h4 my-3">{% if offer %}{% translate "Edit Offer" %}{% else %}{% translate "Add Offer" %}{% endif %}</h1>
+    <a class="btn btn-outline-primary mb-3" href="{% if offer.sponsor_id %}{% url 'community:business_categories_edit' offer.sponsor_id %}{% else %}{% url 'community:business_categories_manage' %}{% endif %}"><i class="fas fa-store" aria-hidden="true"></i> {% translate "Business categories" %}{% if offer.sponsor_id %} — {{ offer.sponsor.name }}{% endif %}</a>
     {% if offer.image %}<img src="{{ offer.image.url }}" class="img-thumbnail mb-3" style="max-height:160px" alt="{{ offer.title }}">{% endif %}
     <form method="post" enctype="multipart/form-data" class="card"><div class="card-body">
         {% csrf_token %}
