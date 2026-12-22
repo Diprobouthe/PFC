@@ -178,7 +178,10 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
         self.player_login(player, self.cb)
         url = reverse("community:discount_qr", args=[self.privilege.pk])
         self.assertEqual(player.get(url).status_code, 405)
-        self.assertContains(player.post(url), "data:image/png;base64,")
+        self.assertEqual(player.post(url).status_code, 302)
+        self.assertFalse(DiscountQR.objects.exists())
+        offer_url = reverse("community:discount_offer_qr", args=[self.offer.pk])
+        self.assertContains(player.post(offer_url, {"pass_id": self.privilege.pk}), "data:image/png;base64,")
         token = DiscountQR.objects.get(privilege=self.privilege)
         staff = Client()
         access = self.accesses[0]
@@ -253,6 +256,37 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
         self.assertEqual(qr.remaining(self.privilege)[0], 2)
 
 
+    def test_player_selected_offer_is_exclusive_and_price_is_rechecked(self):
+        second = MarketOffer.objects.create(title="Another local service", description="Service",
+            category="service", price_units=40000, available_quantity=3, sponsor=self.sponsors[0],
+            euro_price=20, gold_price=15, created_by=self.a, updated_by=self.a)
+        token = qr.issue_qr(player_id=self.b.pk, pass_id=self.privilege.pk, offer_id=self.offer.pk)
+        self.assertEqual(token.selected_offer_id, self.offer.pk)
+        self.assertEqual(token.selected_price, 6)
+        staff = Client()
+        self.staff_login(staff)
+        url = reverse("community:partner_discount_preview", args=[self.accesses[0].link_id])
+        def scan(**extra):
+            return staff.post(url, json.dumps({"token": qr.token_for(token), **extra}),
+                content_type="application/json")
+        data = scan().json()
+        self.assertTrue(data["price_selected"])
+        self.assertEqual([row["offer_id"] for row in data["price_rows"]], [str(self.offer.pk)])
+        self.assertEqual(scan(price_offer_id=str(second.pk)).status_code, 400)
+        with self.assertRaises(EconomyError):
+            self.preview(token, 1)
+        MarketOffer.objects.filter(pk=self.offer.pk).update(gold_price=7)
+        with self.assertRaises(EconomyError):
+            self.redeem(data["confirmation"])
+        self.assertEqual(scan().status_code, 400)
+        self.assertEqual(qr.remaining(self.privilege)[0], 3)
+        token = qr.issue_qr(player_id=self.b.pk, pass_id=self.privilege.pk, offer_id=self.offer.pk)
+        confirmation = self.preview(token)[3]
+        self.redeem(confirmation)
+        with self.assertRaises(EconomyError):
+            self.redeem(confirmation)
+        self.assertEqual(qr.remaining(self.privilege)[0], 2)
+
     def test_staff_prices_for_selected_and_general_offers(self):
         access = self.accesses[0]
         staff = Client()
@@ -266,7 +300,7 @@ class DiscountRedemptionTests(RedemptionFixture, TestCase):
         bronze_only = MarketOffer.objects.create(title="Bronze only", description="Service",
             category="service", price_units=40000, available_quantity=3, sponsor=self.sponsors[0],
             euro_price=20, bronze_price=18, created_by=self.a, updated_by=self.a)
-        self.assertContains(staff.get(desk), second.title)
+        self.assertNotContains(staff.get(desk), 'id="discountProduct"')
         self.assertContains(staff.get(desk), 'id="qrStaffPriceList"')
         token = self.issue()
         body = {"token": qr.token_for(token)}

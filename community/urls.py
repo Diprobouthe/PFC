@@ -32,6 +32,7 @@ urlpatterns = [
     path("market/privileges/activate/", discount_views.activate, name="discount_activate"),
     path("market/privileges/business/<int:business_id>/", discount_views.claim_corporate, name="corporate_discount_claim"),
     path("market/privileges/<uuid:pass_id>/qr/", discount_views.generate_qr, name="discount_qr"),
+    path("market/offers/<uuid:offer_id>/qr/", discount_views.generate_offer_qr, name="discount_offer_qr"),
     path("market/offers/<uuid:offer_id>/reservation/", remote_discount_views.start, name="remote_discount_start"),
     path("market/reservations/<uuid:request_id>/", remote_discount_views.detail, name="remote_discount_detail"),
     path("market/offers/<uuid:offer_id>/buy/", market_views.buy, name="market_buy"),

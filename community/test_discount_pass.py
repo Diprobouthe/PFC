@@ -156,8 +156,8 @@ class DiscountPassTests(DiscountPassFixture, TestCase):
         page = self.client.get(reverse("community:discount_privileges"))
         self.assertEqual({row["pass"].pk for row in page.context["active_rows"]},
                          {first.pk, second.pk, third.pk})
-        self.assertContains(page, reverse("community:discount_qr", args=[first.pk]))
-        self.assertContains(page, reverse("community:discount_qr", args=[second.pk]))
+        self.assertContains(page, f'value="{first.pk}"')
+        self.assertContains(page, f'value="{second.pk}"')
 
     def test_independent_qr_and_history(self):
         award(self.b)

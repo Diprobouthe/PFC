@@ -275,7 +275,14 @@ def discount_preview(request, link_id):
             access_id=access.pk, version=access.version, token=payload.get("token"), offer_id=stock_id)
         eligible = _staff_discount_offers(access.sponsor_id).filter(
             **{f"{qr.privilege.tier}_price__isnull": False})
-        if selected_id:
+        if qr.selected_offer_id:
+            if selected_id and str(selected_id) != str(qr.selected_offer_id):
+                raise ValueError
+            product = eligible.filter(pk=qr.selected_offer_id).first()
+            if product is None or getattr(product, f"{qr.privilege.tier}_price") != qr.selected_price:
+                raise ValueError
+            rows = [_staff_price_row(product, qr.privilege.tier)]
+        elif selected_id:
             product = eligible.filter(pk=uuid.UUID(str(selected_id))).first()
             if product is None or bool(product.inventory_item_id) != bool(stock_id):
                 raise ValueError

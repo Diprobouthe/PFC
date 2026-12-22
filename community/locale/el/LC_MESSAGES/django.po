@@ -1747,3 +1747,24 @@ msgstr "Αποθήκευση κατηγοριών"
 
 msgid "No categories assigned"
 msgstr "Χωρίς κατηγορία"
+
+msgid "Choose an offer"
+msgstr "Επιλέξτε προσφορά"
+
+msgid "Select privilege"
+msgstr "Επιλέξτε προνόμιο"
+
+msgid "Invalid discount offer"
+msgstr "Μη έγκυρη προσφορά"
+
+msgid "This offer is unavailable for this privilege"
+msgstr "Η προσφορά δεν διατίθεται για αυτό το προνόμιο"
+
+msgid "The player selected a different provider"
+msgstr "Ο παίκτης επέλεξε διαφορετική επιχείρηση"
+
+msgid "The player selected a different offer"
+msgstr "Ο παίκτης επέλεξε άλλη προσφορά"
+
+msgid "The selected offer or price changed; generate a new QR"
+msgstr "Η προσφορά ή η τιμή άλλαξε. Δημιουργήστε νέο QR"

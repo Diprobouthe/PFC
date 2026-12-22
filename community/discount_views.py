@@ -113,6 +113,31 @@ def privileges(request):
         corporate_rows.append({"business": business, "pass": corporate_pass,
             "remaining": remaining_total(corporate_pass, corporate_pass.confirmed_uses) if corporate_pass else None,
             "enabled": issuance_enabled(player_id=player.pk, sponsor_id=business.pk, rollout=rollout)})
+    # Pick the offer first, then the exact active pass (including same-tier passes).
+    candidates = [p for p in active_rows if not p["pending_remote"] and not p["exhausted"]
+                  and issuance_enabled(player_id=player.pk, rollout=rollout)]
+    candidates += [{"pass": row["pass"], "remaining": row["remaining"]} for row in corporate_rows
+                   if row["pass"] and row["enabled"] and row["remaining"] != 0
+                   and row["pass"].issued_at <= now < row["pass"].expires_at]
+    partner_remaining = {}
+    for row in offers:
+        offer = row["offer"]
+        row["qr_choices"] = []
+        if offer.reservation_required:
+            continue
+        for candidate in candidates:
+            privilege = candidate["pass"]
+            price = getattr(offer, f"{privilege.tier}_price")
+            if price is None or (privilege.business_id and
+                    (offer.sponsor_id is None or offer.sponsor_id == privilege.business_id)):
+                continue
+            key = (privilege.pk, offer.sponsor_id)
+            if key not in partner_remaining:
+                partner_remaining[key] = discount_redemption.remaining(privilege, offer.sponsor_id,
+                    internal=offer.sponsor_id is None)[1]
+            if partner_remaining[key] == 0:
+                continue
+            row["qr_choices"].append({**candidate, "price": price})
     return render(request, "community/discount_privileges.html", {
         "tiers": tiers, "rows": offers, "balance": balance, "active_rows": active_rows,
         "corporate_rows": corporate_rows,
@@ -158,9 +183,14 @@ def claim_corporate(request, business_id):
 @csrf_protect
 @require_POST
 def generate_qr(request, pass_id):
+    return _generate_selected_qr(request, pass_id, request.POST.get("offer_id", ""))
+
+
+def _generate_selected_qr(request, pass_id, offer_id):
     player = _pilot_player(request)
     try:
-        qr = discount_redemption.issue_qr(player_id=player.pk, pass_id=pass_id)
+        qr = discount_redemption.issue_qr(player_id=player.pk, pass_id=pass_id,
+            offer_id=offer_id)
     except EconomyError as exc:
         messages.error(request, _(str(exc)))
         return redirect("community:discount_privileges")
@@ -172,6 +202,19 @@ def generate_qr(request, pass_id):
     })
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@never_cache
+@csrf_protect
+@require_POST
+def generate_offer_qr(request, offer_id):
+    # Reuse the same authenticated issuance path, not a separate redemption flow.
+    try:
+        pass_id = uuid.UUID(request.POST.get("pass_id", ""))
+    except (ValueError, TypeError, AttributeError):
+        messages.error(request, _("No valid privilege"))
+        return redirect("community:discount_privileges")
+    return _generate_selected_qr(request, pass_id, offer_id)
 
 
 class RolloutForm(StyledForm):
@@ -248,9 +291,13 @@ def internal_preview(request):
         return JsonResponse({"ok": False, "error": _("Invalid or unavailable privilege QR for πετΑ.")}, status=400)
     def count(value):
         return str(value) if value is not None else _("Unlimited")
-    product = discount_product_offers(None).filter(pk=payload["offer_id"]).first() if payload.get("offer_id") else None
+    product = qr.selected_offer if qr.selected_offer_id else (
+        discount_product_offers(None).filter(pk=payload["offer_id"]).first() if payload.get("offer_id") else None)
     product_label = f" · {product.title}" if product else ""
+    from .partner_views import _staff_price_row
     return JsonResponse({"ok": True, "player_name": qr.privilege.holder_name,
+        "price_rows": [_staff_price_row(product, qr.privilege.tier)] if product else [],
+        "price_selected": product is not None,
         "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · πετΑ: {count(partner)}{product_label}",
         "confirmation": confirmation})
 

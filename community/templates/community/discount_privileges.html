@@ -24,7 +24,7 @@
         <small>{% translate "Remaining uses" %} · {% translate "Total uses" %}: {{ item.pass.max_uses|default_if_none:unlimited_label }} · {% translate "Per partner" %}: {{ item.pass.max_uses_per_partner|default_if_none:unlimited_label }}</small>
         <small class="d-block mt-2">{% translate "Activated" %}: {{ item.pass.issued_at|date:"d/m/Y H:i" }} · <span class="cb-pass-ref">#{{ item.pass.pk|stringformat:"s"|slice:":8" }}</span></small>
         {% if item.pending_remote %}<a class="btn btn-outline-primary w-100 mt-2" href="{% url 'community:remote_discount_detail' item.pending_remote.pk %}"><i class="fas fa-clock" aria-hidden="true"></i> {% translate "Pending coupon request" %}</a>
-        {% elif issuance_enabled %}<form class="mt-2" method="post" action="{% url 'community:discount_qr' item.pass.pk %}">{% csrf_token %}<button class="btn btn-primary w-100"><i class="fas fa-qrcode" aria-hidden="true"></i> {% translate "Generate privilege QR" %}</button></form>{% endif %}
+        {% elif issuance_enabled %}<a class="btn btn-outline-primary w-100 mt-2" href="#discount-offers">{% translate "Choose an offer" %}</a>{% endif %}
     </article>
     {% endfor %}
     </div>
@@ -39,7 +39,7 @@
         <strong>{{ row.pass.get_tier_display }}</strong>
         <p>{% translate "Valid until" %}: {{ row.pass.expires_at|date:"d/m/Y H:i" }}</p>
         <p>{% translate "Remaining uses" %}: {{ row.remaining|default_if_none:unlimited_label }}</p>
-        {% if row.enabled and row.remaining != 0 %}<form method="post" action="{% url 'community:discount_qr' row.pass.pk %}">{% csrf_token %}<button class="btn btn-primary w-100">{% translate "Generate privilege QR" %}</button></form>{% endif %}
+        {% if row.enabled and row.remaining != 0 %}<a class="btn btn-outline-primary w-100" href="#discount-offers">{% translate "Choose an offer" %}</a>{% endif %}
         {% else %}
         <p>{{ row.business.get_corporate_discount_tier_display }} — {% translate "Monthly business privilege; no CB required." %}</p>
         {% if row.enabled %}<form method="post" action="{% url 'community:corporate_discount_claim' row.business.pk %}">{% csrf_token %}<button class="btn btn-primary w-100">{% translate "Activate" %}</button></form>{% endif %}
@@ -75,7 +75,7 @@
     {% endfor %}
     </div>
     <p class="small">{% translate "Activation is independent of any product or shop. Prices and availability can change; this is not a reservation or payment for a product. Euro payment is made directly to the provider." %}</p>
-    <h2 class="h5">{% translate "Compare current product prices" %}</h2>
+    <h2 id="discount-offers" class="h5">{% translate "Compare current product prices" %}</h2>
     <nav class="cb-category-grid mb-3" aria-label="{% translate 'Business categories' %}">
         <a class="cb-category cb-cat-all" {% if not business_category %}aria-current="true"{% endif %} href="?"><i class="fas fa-th-large" aria-hidden="true"></i><span>{% translate "All businesses" %}</span></a>
         {% for key, name in business_categories %}<a class="cb-category cb-cat-{{ key }}" {% if business_category == key %}aria-current="true"{% endif %} href="?business_category={{ key }}">{% include "community/partials/category_icon.html" with key=key only %}<span>{{ name }}</span></a>{% endfor %}
@@ -87,7 +87,19 @@
         <div class="cb-business-tags">{% for category in row.offer.sponsor.categories.all %}<span>{% include "community/partials/category_icon.html" with key=category.key only %} {{ category.get_key_display }}</span>{% endfor %}</div>
         {% else %}<small>πετΑ</small>{% endif %}
         {% include "community/partials/discount_prices.html" with offer=row.offer %}
-                {% if row.offer.reservation_required %}<a class="btn btn-outline-primary mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>{% endif %}
+                {% if row.offer.reservation_required %}<a class="btn btn-outline-primary mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>
+        {% elif row.qr_choices %}
+        <form class="mt-2" method="post" action="{% url 'community:discount_offer_qr' row.offer.pk %}">
+            {% csrf_token %}
+            <label for="pass-{{ row.offer.pk }}" class="form-label">{% translate "Select privilege" %}</label>
+            <select id="pass-{{ row.offer.pk }}" class="form-select mb-2" name="pass_id" required>
+                {% for choice in row.qr_choices %}
+                <option value="{{ choice.pass.pk }}">{{ choice.pass.get_tier_display }}{% if choice.pass.business_id %} · {{ choice.pass.business.name }}{% endif %} · #{{ choice.pass.pk|stringformat:"s"|slice:":8" }} · {{ choice.price|floatformat:2 }} € · {% translate "Remaining uses" %}: {{ choice.remaining|default_if_none:unlimited_label }}</option>
+                {% endfor %}
+            </select>
+            <button class="btn btn-primary w-100"><i class="fas fa-qrcode" aria-hidden="true"></i> {% translate "Generate privilege QR" %}</button>
+        </form>
+        {% endif %}
     </article>
     {% empty %}<p class="text-muted">{% translate "No current discount offers." %}</p>{% endfor %}
     {% if history %}

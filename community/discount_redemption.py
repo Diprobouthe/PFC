@@ -6,7 +6,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from .discount_services import discount_offers, remaining_total
+from .discount_services import discount_offers, redeemable_discount_offers, remaining_total
 from . import discount_rollout
 from .models import DiscountPass, DiscountQR, Sponsor, RemoteDiscountRequest
 from .partner_access import require_partner_access
@@ -61,8 +61,8 @@ def require_no_remote(privilege, now):
 
 
 @transaction.atomic
-def issue_qr(*, player_id, pass_id):
-    require_gate(lock=True, player_id=player_id)
+def issue_qr(*, player_id, pass_id, offer_id=None):
+    rollout = require_gate(lock=True, player_id=player_id)
     require_pilot(player_id)
     privilege = DiscountPass.objects.select_for_update().filter(pk=pass_id).first()
     if not privilege:
@@ -83,9 +83,27 @@ def issue_qr(*, player_id, pass_id):
     require_no_remote(privilege, now)
     if remaining(privilege)[0] == 0:
         raise EconomyError("No remaining uses")
+    selected = None
+    if offer_id is not None:
+        try:
+            offer_id = uuid.UUID(str(offer_id))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise EconomyError("Invalid discount offer") from exc
+        selected = redeemable_discount_offers(now, rollout=rollout).filter(
+            pk=offer_id, reservation_required=False,
+            **{f"{privilege.tier}_price__isnull": False}).first()
+        if selected is None or (privilege.business_id and
+                (selected.sponsor_id is None or selected.sponsor_id == privilege.business_id)):
+            raise EconomyError("This offer is unavailable for this privilege")
+        discount_rollout.require_access(rollout, player_id=player_id,
+            sponsor_id=selected.sponsor_id, internal=selected.sponsor_id is None)
+        if remaining(privilege, selected.sponsor_id, internal=selected.sponsor_id is None)[1] == 0:
+            raise EconomyError("No remaining uses at this partner")
     # Supersede any previous unredeemed QR. No usage is charged.
     privilege.qr_tokens.filter(invalidated_at__isnull=True, redeemed_at__isnull=True).update(invalidated_at=now)
     return DiscountQR.objects.create(privilege=privilege, issued_at=now, business_actor_id=business_actor_id,
+        selected_offer=selected, selected_sponsor_id=selected.sponsor_id if selected else None,
+        selected_price=getattr(selected, f"{privilege.tier}_price") if selected else None,
         expires_at=min(privilege.expires_at, now + timedelta(seconds=QR_SECONDS)))
 
 
@@ -119,6 +137,27 @@ def _check(qr, privilege, sponsor, now, *, rollout, lock=False):
     return total, partner
 
 
+def _redemption_offer(qr, sponsor_id, offer_id, *, lock=False):
+    """Bound QRs cannot be reassigned, even by a modified scanner request."""
+    if qr.selected_offer_id is None:
+        # Legacy unbound tokens and the inventory-only service API.
+        return check_discount_product(offer_id, sponsor_id, qr.privilege.tier, lock=lock)
+    if qr.selected_sponsor_id != sponsor_id:
+        raise EconomyError("The player selected a different provider")
+    if offer_id and str(offer_id) != str(qr.selected_offer_id):
+        raise EconomyError("The player selected a different offer")
+    qs = discount_offers().select_related(None)
+    if lock:
+        qs = qs.select_for_update(of=("self",))
+    offer = qs.filter(pk=qr.selected_offer_id, sponsor_id=sponsor_id,
+        reservation_required=False, **{f"{qr.privilege.tier}_price__isnull": False}).first()
+    if offer is None or getattr(offer, f"{qr.privilege.tier}_price") != qr.selected_price:
+        raise EconomyError("The selected offer or price changed; generate a new QR")
+    if offer.inventory_item_id:
+        check_discount_product(offer.pk, sponsor_id, qr.privilege.tier, lock=lock)
+    return offer
+
+
 def preview(*, access_id, version, token, offer_id=None):
     rollout = require_gate()
     access = require_partner_access(access_id, version)
@@ -129,7 +168,7 @@ def preview(*, access_id, version, token, offer_id=None):
     discount_rollout.require_access(rollout, player_id=qr.privilege.player_id, sponsor_id=access.sponsor_id)
     total, partner = _check(qr, qr.privilege, access.sponsor, timezone.now(), rollout=rollout)
     # Confirmation is scoped to the authorized partner and its current credential version.
-    offer = check_discount_product(offer_id, access.sponsor_id, qr.privilege.tier)
+    offer = _redemption_offer(qr, access.sponsor_id, offer_id)
     confirmation = signing.dumps({"qr": str(qr.pk), "access": access.pk, "version": version,
                                  "offer": str(offer.pk) if offer else None},
                                  salt=CONFIRM_SALT)
@@ -160,7 +199,9 @@ def redeem(*, access_id, version, confirmation):
     sponsor = Sponsor.objects.select_for_update().get(pk=access.sponsor_id)
     now = timezone.now()
     _check(qr, privilege, sponsor, now, rollout=rollout, lock=True)
-    offer = check_discount_product(data.get("offer"), sponsor.pk, privilege.tier, lock=True)
+    if qr.selected_offer_id and data.get("offer") != str(qr.selected_offer_id):
+        raise EconomyError("Invalid selected offer confirmation")
+    offer = _redemption_offer(qr, sponsor.pk, data.get("offer"), lock=True)
     return commit_redemption(qr, sponsor=sponsor, offer=offer, now=now)
 
 
@@ -189,7 +230,7 @@ def preview_internal(*, actor_id, token, offer_id=None):
         raise EconomyError("Invalid privilege QR")
     discount_rollout.require_access(rollout, player_id=qr.privilege.player_id, internal=True)
     total, partner = _check(qr, qr.privilege, None, timezone.now(), rollout=rollout)
-    offer = check_discount_product(offer_id, None, qr.privilege.tier)
+    offer = _redemption_offer(qr, None, offer_id)
     confirmation = signing.dumps({"qr": str(qr.pk), "actor": actor_id, "revision": rollout.revision,
                                  "offer": str(offer.pk) if offer else None},
                                  salt=INTERNAL_CONFIRM_SALT)
@@ -218,5 +259,7 @@ def redeem_internal(*, actor_id, confirmation):
     qr = DiscountQR.objects.filter(pk=qr_id, privilege=privilege).first()
     now = timezone.now()
     _check(qr, privilege, None, now, rollout=rollout, lock=True)
-    offer = check_discount_product(data.get("offer"), None, privilege.tier, lock=True)
+    if qr.selected_offer_id and data.get("offer") != str(qr.selected_offer_id):
+        raise EconomyError("Invalid selected offer confirmation")
+    offer = _redemption_offer(qr, None, data.get("offer"), lock=True)
     return commit_redemption(qr, sponsor=None, offer=offer, now=now, internal_actor_id=actor_id)
