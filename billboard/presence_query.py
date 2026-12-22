@@ -6,10 +6,28 @@ Explicit departure (is_active=False) always wins.
 """
 from datetime import timedelta
 
-from django.db.models import Exists, F, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from billboard.models import BillboardEntry
+
+
+MANUAL_PRESENCE_WINDOW = timedelta(hours=2)
+
+
+def current_business_presence(business, *, now=None):
+    now = now or timezone.now()
+    return BillboardEntry.objects.filter(business=business, action_type='AT_BUSINESS', is_active=True,
+        business__presence_enabled=True, business__is_active=True, business__discoverable=True,
+        created_at__gte=now-MANUAL_PRESENCE_WINDOW, created_at__lte=now).order_by('-created_at', '-pk')
+
+
+def daily_presence_counts(qs, zone, start, end):
+    """Portable local-day aggregation, with distinct visitor counts."""
+    return qs.annotate(day=TruncDate("created_at", tzinfo=zone)).filter(
+        day__gte=start, day__lte=end).order_by().values("day").annotate(
+        visits=Count("pk"), unique_visitors=Count("codename", distinct=True))
 
 
 def _friendly_evidence(now):
@@ -48,7 +66,7 @@ def current_presence(qs=None, *, now=None):
     now = now or timezone.now()
     if qs is None:
         qs = BillboardEntry.objects.all()
-    manual_cutoff = now - timedelta(hours=2)
+    manual_cutoff = now - MANUAL_PRESENCE_WINDOW
     game_cutoff = now - timedelta(hours=6)
     normal = (
         Q(expires_at__isnull=True) | Q(expires_at__gt=now)

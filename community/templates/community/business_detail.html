@@ -29,6 +29,19 @@
     <a class="btn btn-primary" href="{% url 'invites:hub' %}?peer={{ business.messaging_representative_id }}">{% translate "Message business" %}</a>
     {% endif %}
 
+    {% if live_presence %}
+    <section class="mt-4" aria-labelledby="business-presence">
+        <h2 class="h5" id="business-presence">{% translate 'Currently here' %}: {{ live_presence.total }}</h2>
+        <p>{% translate 'Visits can be recorded by the authorized partner desk using your Player QR. Presence is anonymous by default.' %}</p>
+        {% if live_presence.names %}<ul>{% for name in live_presence.names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+        {% if live_presence.own_current %}
+        <form method="post" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
+            {% if live_presence.own_anonymous %}<button class="btn btn-outline-primary" name="action" value="named">{% translate 'Show my name' %}</button>{% else %}<button class="btn btn-outline-primary" name="action" value="anonymous">{% translate 'Hide my name' %}</button>{% endif %}
+            <button class="btn btn-outline-secondary" name="action" value="leave">{% translate 'Leave' %}</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
     {% if can_view_offers %}
     <section class="mt-4" aria-labelledby="business-offers">
         <h2 class="h5" id="business-offers">{% translate "Active offers" %}</h2>

@@ -98,6 +98,8 @@ class UserPresencePrefs(models.Model):
         from billboard.models import BillboardEntry
         from collections import Counter
 
+        if not entry.court_complex_id:
+            return None
         codename = entry.codename.upper()
         prefs, _ = cls.objects.get_or_create(codename=codename)
 
@@ -112,7 +114,7 @@ class UserPresencePrefs(models.Model):
         # Analyse last 60 entries for this player
         recent = (
             BillboardEntry.objects
-            .filter(codename=codename)
+            .filter(codename=codename, court_complex__isnull=False)
             .order_by("-created_at")[:60]
         )
 

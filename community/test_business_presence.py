@@ -1,0 +1,146 @@
+from datetime import timedelta
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from billboard.models import BillboardEntry
+from billboard.presence_query import current_presence
+from courts.models import CourtComplex
+from friendly_games.models import PlayerCodename
+from pfc_core.qr_utils import generate_player_token
+from . import business_presence as presence
+from .integration import process_presence
+from .models import LedgerTransaction, Sponsor, SponsorAccess
+from .partner_access import configure_access, SESSION_KEY
+from .services import EconomyError
+from .tests import make_players
+
+
+class BusinessPresenceTests(TestCase):
+    def setUp(self):
+        self.a, self.b, self.c = make_players()
+        self.ca, self.cb, self.cc = [PlayerCodename.objects.get_or_create(player=p)[0].codename
+                                     for p in (self.a, self.b, self.c)]
+        config = override_settings(COMMUNITY_ECONOMY_ENABLED=True,
+            COMMUNITY_HISTORICAL_LAUNCH=False,
+            COMMUNITY_PILOT_PLAYER_IDS=f"{self.a.pk},{self.b.pk}",
+            COMMUNITY_PILOT_START=(timezone.now()-timedelta(days=2)).isoformat(),
+            COMMUNITY_PILOT_TIMEZONE="Europe/Athens")
+        config.enable()
+        self.addCleanup(config.disable)
+        self.shop = self.make_shop("Shop")
+        self.other = self.make_shop("Other")
+        self.access = self.shop.partner_access
+        self.court = CourtComplex.objects.create(name="Court", latitude=37.99, longitude=23.73)
+
+    def make_shop(self, name):
+        shop = Sponsor.objects.create(name=name, public_address="Athens", latitude=37.99,
+            longitude=23.73, discoverable=True, presence_enabled=True, timezone_name="Europe/Athens")
+        configure_access(shop, pin="12345678")
+        return shop
+
+    def scan(self, player, access=None):
+        access = access or self.access
+        _, token = presence.preview(access, generate_player_token(player.pk))
+        return token
+
+    def checkin(self, player):
+        with self.captureOnCommitCallbacks(execute=True):
+            return presence.confirm(self.access, self.scan(player), 37.99, 23.73)
+
+    def court_presence(self, code):
+        event = BillboardEntry.objects.create(codename=code, action_type="AT_COURTS",
+            court_complex=self.court, location_verification="normal_radius")
+        process_presence(event.pk)
+
+    def test_shared_daily_reward_both_orders(self):
+        self.court_presence(self.ca)
+        self.checkin(self.a)
+        self.checkin(self.b)
+        self.court_presence(self.cb)
+        self.checkin(self.b)
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 2)
+        self.assertEqual(current_presence().count(), 2)
+        self.assertFalse(current_presence().filter(business=self.shop).exists())
+
+    def test_privacy_and_departure(self):
+        row = self.checkin(self.a)
+        self.assertIsNone(row.court_complex_id)
+        self.assertEqual(presence.public_context(self.shop)["names"], [])
+        self.assertEqual(presence.public_context(self.shop)["total"], 1)
+        self.assertFalse(presence.public_context(self.shop, self.b)["own_current"])
+        presence.change_own_presence(self.shop, self.b, "named")
+        self.assertEqual(presence.public_context(self.shop)["names"], [])
+        presence.change_own_presence(self.shop, self.a, "named")
+        self.assertEqual(presence.public_context(self.shop)["names"], [self.a.name])
+        presence.change_own_presence(self.shop, self.a, "anonymous")
+        self.assertEqual(presence.public_context(self.shop)["names"], [])
+        presence.change_own_presence(self.shop, self.a, "leave")
+        self.assertEqual(presence.public_context(self.shop)["total"], 0)
+
+    def test_replay_does_not_reopen_or_mint(self):
+        token = self.scan(self.a)
+        with self.captureOnCommitCallbacks(execute=True):
+            row = presence.confirm(self.access, token, 37.99, 23.73)
+        presence.change_own_presence(self.shop, self.a, "leave")
+        with self.captureOnCommitCallbacks(execute=True):
+            replay = presence.confirm(self.access, token, 37.99, 23.73)
+        self.assertEqual(row.pk, replay.pk)
+        self.assertFalse(replay.is_active)
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 1)
+
+    def test_wrong_partner_far_location_forgery_and_revocation(self):
+        token = self.scan(self.a)
+        for access, value, lat, lon in [
+            (self.other.partner_access, token, 37.99, 23.73),
+            (self.access, token, 0, 0),
+            (self.access, token, "nan", 23.73),
+            (self.access, token+"forged", 37.99, 23.73),
+        ]:
+            with self.assertRaises(EconomyError):
+                presence.confirm(access, value, lat, lon)
+        configure_access(self.shop, pin="87654321")
+        with self.assertRaises(EconomyError):
+            presence.confirm(self.access, token, 37.99, 23.73)
+        self.assertFalse(BillboardEntry.objects.filter(business=self.shop).exists())
+
+    def test_pilot_flag_and_player_eligibility(self):
+        self.assertFalse(Sponsor.objects.create(name="Default").presence_enabled)
+        with self.assertRaises(EconomyError):
+            self.scan(self.c)
+        token = self.scan(self.a)
+        Sponsor.objects.filter(pk=self.shop.pk).update(presence_enabled=False)
+        with self.assertRaises(EconomyError):
+            presence.confirm(self.access, token, 37.99, 23.73)
+        with self.assertRaises(EconomyError):
+            self.scan(self.a)
+
+    def test_stats_and_expiration(self):
+        row = self.checkin(self.a)
+        self.checkin(self.a)
+        self.checkin(self.b)
+        today = presence.aggregate_stats(self.shop)[0]
+        self.assertEqual((today["visits"], today["unique_visitors"]), (3, 2))
+        BillboardEntry.objects.filter(business=self.shop).update(created_at=timezone.now()-timedelta(hours=3))
+        self.assertEqual(presence.public_context(self.shop)["total"], 0)
+
+    def test_staff_session_required_and_stats_owner_only(self):
+        desk = reverse("community:partner_presence", args=[self.access.link_id])
+        preview = reverse("community:partner_presence_preview", args=[self.access.link_id])
+        self.assertEqual(self.client.get(desk).status_code, 302)
+        self.assertEqual(self.client.post(preview, {"token": "invalid"}, content_type="application/json").status_code, 403)
+        sess = self.client.session
+        sess[SESSION_KEY] = {"link": str(self.access.link_id), "version": self.access.version,
+                            "expires": timezone.now().timestamp()+3600}
+        sess.save()
+        response = self.client.get(desk)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["stats"], [])
+        response = self.client.post(preview, {"token": generate_player_token(self.a.pk)}, content_type="application/json")
+        self.assertTrue(response.json()["ok"])
+
+    def test_database_rejects_business_disguised_as_court(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BillboardEntry.objects.create(codename=self.ca, action_type="AT_COURTS", business=self.shop,
+                                          court_complex=self.court)

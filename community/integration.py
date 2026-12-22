@@ -76,7 +76,18 @@ def process_presence(entry_id):
     if not config:
         return
     entry = BillboardEntry.objects.select_related('court_complex').filter(pk=entry_id).first()
-    if not entry or entry.action_type != "AT_COURTS" or (
+    if not entry:
+        return
+    if entry.action_type == 'AT_BUSINESS':
+        # The trusted check-in was authorized when recorded. A later venue
+        # deactivation must not change the eligibility of historical evidence.
+        if (entry.business_id and entry.business_checkin_id and entry.business_checkin_access_version is not None
+                and entry.presence_source == BillboardEntry.PRESENCE_SOURCE_PARTNER
+                and entry.location_verification == BillboardEntry.LOCATION_VERIFICATION_PARTNER):
+            _grant(config, _player_id(entry.codename), 'presence', 'billboard_entry',
+                   entry.pk, entry.created_at, daily=True)
+        return
+    if entry.action_type != "AT_COURTS" or (
         entry.presence_source != BillboardEntry.PRESENCE_SOURCE_MANUAL
     ) or entry.location_verification not in {
         BillboardEntry.LOCATION_VERIFICATION_NORMAL_RADIUS,

@@ -89,6 +89,7 @@ class BillboardEntryForm(CodenameValidationMixin, forms.ModelForm):
         today = timezone.now().date()
         self.fields['scheduled_date'].widget.attrs['min'] = today.strftime('%Y-%m-%d')
         
+        self.fields['action_type'].choices = [(v, label) for v, label in self.fields['action_type'].choices if v != 'AT_BUSINESS']
         # Make court_complex required
         self.fields['court_complex'].required = True
         self.fields['court_complex'].empty_label = "Select a court complex"

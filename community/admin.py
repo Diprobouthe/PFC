@@ -122,7 +122,7 @@ class SponsorForm(forms.ModelForm):
         model = Sponsor
         fields = (
             "name", "is_active", "public_address", "public_description", "public_url", "public_photo",
-            "latitude", "longitude", "timezone_name", "discoverable", "categories", "plan", "corporate_discount_tier", "corporate_discount_enabled",
+            "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "categories", "plan", "corporate_discount_tier", "corporate_discount_enabled",
         )
         widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
 
@@ -175,13 +175,13 @@ class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
     fields = ("name", "is_active", "plan", "corporate_discount_tier", "corporate_discount_enabled", "public_address", "public_description", "public_url", "public_photo",
-              "latitude", "longitude", "timezone_name", "discoverable", "categories", "messaging_representative",
+              "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "categories", "messaging_representative",
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
               "player_sponsorship_enabled", "created_at", "updated_at")
     readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at", "messaging_representative")
-    list_display = ("name", "is_active", "plan", "discoverable", "wallet_balance", "updated_at")
-    list_filter = ("is_active", "plan", "corporate_discount_enabled", "discoverable")
+    list_display = ("name", "is_active", "plan", "discoverable", "presence_enabled", "wallet_balance", "updated_at")
+    list_filter = ("is_active", "plan", "corporate_discount_enabled", "discoverable", "presence_enabled")
     search_fields = ("name",)
     actions = None
 

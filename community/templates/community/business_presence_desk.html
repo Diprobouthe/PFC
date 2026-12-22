@@ -1,0 +1,42 @@
+{% load i18n %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin"><title>{{ sponsor.name }} — PFC</title>
+<style>body{font:16px system-ui,sans-serif;background:#f1f5f4;color:#183d29}main{max-width:460px;margin:6vh auto;padding:24px;background:white;border-radius:20px}button{font:inherit;cursor:pointer;background:#16734c;color:white;border:0;border-radius:12px;padding:18px;width:100%}td,th{text-align:left;padding:8px}table{width:100%}</style></head>
+<body><main>
+<a href="{% url 'community:partner' link_id %}">← {% translate "Partner desk" %}</a>
+<h1>{{ sponsor.name }}</h1><h2>{% translate "Visitor check-in" %}</h2>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<p>{% translate "Scan the customer's Player QR with their permission and confirm their physical presence. No purchase is required. The same daily CB limit applies at courts and businesses." %}</p>
+<button type="button" onclick="openQrScanner()">▦ {% translate "Scan Player QR" %}</button>
+<p id="locationStatus" role="status"></p>
+{% if owner %}
+<h2>{% translate "Last seven days" %}</h2>
+<table><thead><tr><th>{% translate "Date" %}</th><th>{% translate "Check-ins" %}</th><th>{% translate "Unique visitors" %}</th></tr></thead>
+<tbody>{% for row in stats %}<tr><td>{{ row.day|date:"d/m/Y" }}</td><td>{{ row.visits }}</td><td>{{ row.unique_visitors }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+<form id="presenceForm" method="post" action="{{ confirm_url }}" hidden>{% csrf_token %}
+<input type="hidden" name="confirmation"><input type="hidden" name="latitude"><input type="hidden" name="longitude"></form>
+<script>
+window.QR_RESOLVE_URL = "{{ preview_url|escapejs }}";
+document.addEventListener("qrMarketResolved", function(event) {
+    var form = document.getElementById("presenceForm"), status = document.getElementById("locationStatus");
+    if (!event.detail || !event.detail.confirmation || form.dataset.submitting) return;
+    form.dataset.submitting = "true";
+    function fail() {
+        delete form.dataset.submitting;
+        status.textContent = "{% translate 'Location is required. Please enable location and scan again.' as location_error %}{{ location_error|escapejs }}";
+    }
+    if (!navigator.geolocation) { fail(); return; }
+    status.textContent = "{% translate 'Verifying location…' as verifying_location %}{{ verifying_location|escapejs }}";
+    navigator.geolocation.getCurrentPosition(function(position) {
+        form.elements.confirmation.value = event.detail.confirmation;
+        form.elements.latitude.value = position.coords.latitude;
+        form.elements.longitude.value = position.coords.longitude;
+        form.submit();
+    }, fail, {enableHighAccuracy:true, maximumAge:0, timeout:15000});
+});
+</script>
+{% include "partials/qr_scanner_modal.html" with qr_market_mode=True qr_presence_mode=True %}
+</main></body></html>

@@ -47,7 +47,7 @@ def team_search_api(request):
 def respond_to_match(request, entry_id):
     """Handle tournament match responses with team PIN verification"""
     try:
-        entry = BillboardEntry.objects.get(id=entry_id)
+        entry = BillboardEntry.objects.get(id=entry_id, business__isnull=True)
         
         # Parse JSON data
         data = json.loads(request.body)
@@ -134,6 +134,7 @@ class BillboardListView(ListView):
         # The 2-hour time window for manual check-ins is applied in _is_currently_present()
         # inside get_context_data(), not here, so game entries are never hidden by age.
         return BillboardEntry.objects.filter(
+            business__isnull=True,
             is_active=True,
         ).select_related('court_complex').prefetch_related('responses')
     
@@ -229,7 +230,7 @@ class BillboardUpdateView(UpdateView):
     
     def get_queryset(self):
         # Users can only edit their own entries
-        return BillboardEntry.objects.filter(is_active=True)
+        return BillboardEntry.objects.filter(is_active=True, business__isnull=True)
     
     def form_valid(self, form):
         # Verify ownership
@@ -249,7 +250,7 @@ class BillboardDeleteView(DeleteView):
     success_url = reverse_lazy('billboard:list')
     
     def get_queryset(self):
-        return BillboardEntry.objects.filter(is_active=True)
+        return BillboardEntry.objects.filter(is_active=True, business__isnull=True)
     
     def delete(self, request, *args, **kwargs):
         self.object = self.get_object()
@@ -263,7 +264,7 @@ class BillboardDeleteView(DeleteView):
 @require_http_methods(["POST"])
 def respond_to_entry(request, entry_id):
     """Handle responses to Billboard entries"""
-    entry = get_object_or_404(BillboardEntry, id=entry_id, is_active=True)
+    entry = get_object_or_404(BillboardEntry, id=entry_id, is_active=True, business__isnull=True)
     
     if request.content_type == 'application/json':
         # AJAX request
@@ -335,7 +336,7 @@ def respond_to_entry(request, entry_id):
 
 def entry_detail(request, entry_id):
     """Detailed view of a Billboard entry"""
-    entry = get_object_or_404(BillboardEntry, id=entry_id, is_active=True)
+    entry = get_object_or_404(BillboardEntry, id=entry_id, is_active=True, business__isnull=True)
     responses = entry.get_responses()
     
     context = {
@@ -350,7 +351,7 @@ def entry_detail(request, entry_id):
 
 def get_entry_responses(request, entry_id):
     """AJAX endpoint to get current responses for an entry"""
-    entry = get_object_or_404(BillboardEntry, id=entry_id, is_active=True)
+    entry = get_object_or_404(BillboardEntry, id=entry_id, is_active=True, business__isnull=True)
     responses = entry.get_responses()
     
     response_data = []
@@ -376,6 +377,7 @@ def billboard_stats(request):
     
     stats = {
         'total_entries': BillboardEntry.objects.filter(
+            business__isnull=True,
             is_active=True,
             created_at__gte=cutoff_time
         ).count(),

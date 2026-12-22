@@ -9,6 +9,7 @@ logger = logging.getLogger('billboard.presence')
 
 class BillboardEntry(models.Model):
     ACTION_CHOICES = [
+        ('AT_BUSINESS', 'At a participating business'),
         ('AT_COURTS', 'I\'m at the courts'),
         ('GOING_TO_COURTS', 'I\'m going to the courts'),
         ('LOOKING_FOR_MATCH', 'Looking to complete a PFC tournament match'),
@@ -60,7 +61,9 @@ class BillboardEntry(models.Model):
     PRESENCE_SOURCE_FRIENDLY = 'friendly_game'
     PRESENCE_SOURCE_MATCH = 'tournament_match'
     PRESENCE_SOURCE_POST_GAME = 'post_game'   # 30-min grace window after a game ends
+    PRESENCE_SOURCE_PARTNER = 'partner_checkin'
     PRESENCE_SOURCE_CHOICES = [
+        (PRESENCE_SOURCE_PARTNER, 'Partner check-in'),
         (PRESENCE_SOURCE_MANUAL,    'Manual check-in'),
         (PRESENCE_SOURCE_FRIENDLY,  'Friendly game'),
         (PRESENCE_SOURCE_MATCH,     'Tournament match'),
@@ -70,7 +73,9 @@ class BillboardEntry(models.Model):
     LOCATION_VERIFICATION_NORMAL_RADIUS = 'normal_radius'
     LOCATION_VERIFICATION_ACCURACY_ASSISTED = 'accuracy_assisted'
     LOCATION_VERIFICATION_USER_CONFIRMED_AMBIGUOUS = 'user_confirmed_ambiguous'
+    LOCATION_VERIFICATION_PARTNER = 'partner_attested'
     LOCATION_VERIFICATION_CHOICES = [
+        (LOCATION_VERIFICATION_PARTNER, 'Partner-attested proximity'),
         (LOCATION_VERIFICATION_NORMAL_RADIUS, 'Normal radius pass'),
         (LOCATION_VERIFICATION_ACCURACY_ASSISTED, 'Accuracy-assisted pass'),
         (LOCATION_VERIFICATION_USER_CONFIRMED_AMBIGUOUS, 'User-confirmed ambiguous venue'),
@@ -78,7 +83,10 @@ class BillboardEntry(models.Model):
 
     codename = models.CharField(max_length=6, help_text="Player codename (required)")
     action_type = models.CharField(max_length=20, choices=ACTION_CHOICES)
-    court_complex = models.ForeignKey(CourtComplex, on_delete=models.CASCADE, help_text="Select court complex")
+    court_complex = models.ForeignKey(CourtComplex, on_delete=models.CASCADE, null=True, blank=True, help_text="Select court complex")
+    business = models.ForeignKey("community.Sponsor", on_delete=models.PROTECT, null=True, blank=True, related_name="presence_entries")
+    business_checkin_id = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    business_checkin_access_version = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     scheduled_time = models.CharField(max_length=5, choices=TIME_SLOTS, blank=True, null=True, help_text="For 'going to courts' entries")
     scheduled_date = models.DateField(blank=True, null=True, help_text="Date for scheduled appointments")
     arrival_at = models.DateTimeField(
@@ -162,6 +170,14 @@ class BillboardEntry(models.Model):
         verbose_name = "Billboard Entry"
         verbose_name_plural = "Billboard Entries"
         constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(action_type='AT_BUSINESS', court_complex__isnull=True, business__isnull=False,
+                         business_checkin_id__isnull=False, business_checkin_access_version__isnull=False,
+                         presence_source='partner_checkin', location_verification='partner_attested') |
+                (models.Q(court_complex__isnull=False, business__isnull=True, business_checkin_id__isnull=True,
+                          business_checkin_access_version__isnull=True) & ~models.Q(action_type='AT_BUSINESS') &
+                 ~models.Q(presence_source='partner_checkin') & ~models.Q(location_verification='partner_attested'))
+            ), name='billboard_presence_venue_type'),
             models.UniqueConstraint(
                 fields=["codename", "court_complex"],
                 condition=models.Q(
@@ -174,7 +190,7 @@ class BillboardEntry(models.Model):
         ]
     
     def __str__(self):
-        return f"{self.get_player_name()} - {self.get_action_type_display()} at {self.court_complex.name}"
+        return f"{self.get_player_name()} - {self.get_action_type_display()} at {self.business or self.court_complex}"
     
     def get_player_name(self):
         """Get the actual player name from codename for display (privacy-safe).
@@ -194,6 +210,8 @@ class BillboardEntry(models.Model):
     
     def can_respond(self, codename):
         """Check if a codename can respond to this entry"""
+        if self.action_type == "AT_BUSINESS":
+            return False
         if self.action_type == 'LOOKING_FOR_MATCH':
             # For match requests, only opponents can respond
             return self.opponent_team and codename.upper() in self.opponent_team.upper()
