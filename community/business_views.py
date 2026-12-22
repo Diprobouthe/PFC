@@ -141,7 +141,7 @@ def business_detail(request, business_id):
     summary = business.ratings.aggregate(average_rating=Avg("stars", default=0), rating_count=Count("pk"))
     return render(request, "community/business_detail.html", {
         "business": business,
-        "live_presence": business_presence.public_context(business, player),
+        "live_presence": business_presence.public_context(business, _get_current_player(request)),
         "can_message_business": bool(player and business.messaging_representative_id and
             player.pk != business.messaging_representative_id and
             SponsorAccess.objects.filter(sponsor=business).exclude(pin_hash="").exists()),

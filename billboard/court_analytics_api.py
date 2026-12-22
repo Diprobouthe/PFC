@@ -40,7 +40,6 @@ Manual check-ins (presence_source = 'manual', or legacy entries with no source):
 In all cases, distinct codenames are counted so one player with multiple
 active entries (e.g. a manual check-in AND a game entry) counts as 1 person.
 """
-from collections import defaultdict
 from datetime import timedelta
 
 from django.db.models import Q
@@ -51,6 +50,7 @@ from django.views.decorators.http import require_GET
 from courts.models import CourtComplex
 from courts.timezone_utils import get_court_local_now
 from billboard.models import BillboardEntry
+from billboard.presence_query import distinct_players_by_bucket as _distinct_players_by_bucket
 
 
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -81,31 +81,6 @@ def _current_occupancy(qs, two_hours_ago):
     """Count distinct live players using the shared court-presence definition."""
     from billboard.presence_query import current_presence
     return current_presence(qs, now=two_hours_ago+timedelta(hours=2)).order_by().values("codename").distinct().count()
-
-
-def _distinct_players_by_bucket(qs, court_tz, bucket_fn):
-    """
-    Count distinct players (codenames) per time bucket.
-
-    For each entry, compute a bucket key using *bucket_fn(local_datetime)*.
-    Each codename is counted at most once per bucket — if a player has multiple
-    presence entries in the same bucket (e.g. a game entry + a post_game entry),
-    they still count as 1 visitor for that bucket.
-
-    Args:
-        qs:         BillboardEntry queryset (already filtered to AT_COURTS + date range)
-        court_tz:   pytz timezone for the court complex
-        bucket_fn:  callable(aware_datetime) -> hashable bucket key
-
-    Returns:
-        defaultdict(set): bucket_key → set of codenames
-    """
-    bucket_codenames = defaultdict(set)
-    for created_at, codename in qs.values_list("created_at", "codename"):
-        local_dt = created_at.astimezone(court_tz)
-        key = bucket_fn(local_dt)
-        bucket_codenames[key].add(codename)
-    return bucket_codenames
 
 
 @require_GET

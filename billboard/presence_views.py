@@ -30,6 +30,7 @@ from courts.proximity import (
     assessment_payload,
 )
 from billboard.models import BillboardEntry, BillboardSettings
+from billboard.arrival_services import close_arrivals
 from billboard.presence_prefs import UserPresencePrefs
 
 logger = logging.getLogger('billboard.presence')
@@ -312,12 +313,8 @@ def api_im_here(request):
         ).values_list("pk", flat=True)
     )
     if completed_going_entry_ids:
-        BillboardEntry.objects.filter(pk__in=completed_going_entry_ids).update(
-            going_status=BillboardEntry.GOING_STATUS_ARRIVED,
-            arrived_at=arrival_completed_at,
-            is_active=False,
-            updated_at=arrival_completed_at,
-        )
+        close_arrivals(BillboardEntry.objects.filter(pk__in=completed_going_entry_ids),
+                       arrived=True, now=arrival_completed_at)
 
     # A successful manual GPS check-in is the authoritative reward source.
     from community.integration import schedule_reward
@@ -467,12 +464,7 @@ def api_going(request):
                 is_active=True,
                 going_status=BillboardEntry.GOING_STATUS_ACTIVE,
             )
-            previous_active_entries.update(
-                going_status=BillboardEntry.GOING_STATUS_CANCELED,
-                canceled_at=superseded_at,
-                is_active=False,
-                updated_at=superseded_at,
-            )
+            close_arrivals(previous_active_entries, now=superseded_at)
             entry = BillboardEntry.objects.create(
                 codename=codename,
                 action_type="GOING_TO_COURTS",

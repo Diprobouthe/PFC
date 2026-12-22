@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("courts", "0001_initial"),
+        ("courts", "0006_courtcomplex_court_court_complex_courtcomplexphoto_and_more"),
         ("teams", "0001_initial"),
         ("tournaments", "0001_initial"),
     ]

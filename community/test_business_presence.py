@@ -144,3 +144,73 @@ class BusinessPresenceTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             BillboardEntry.objects.create(codename=self.ca, action_type="AT_COURTS", business=self.shop,
                                           court_complex=self.court)
+
+
+    def test_planning_is_private_and_never_awards_presence(self):
+        plan = presence.plan_visit(self.shop, self.a, mode="plus30")
+        process_presence(plan.pk)
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 0)
+        self.assertEqual(presence.public_context(self.shop)["total"], 0)
+        self.assertEqual(presence.public_context(self.shop)["going_total"], 1)
+        self.assertEqual(presence.public_context(self.shop)["plans"], [])
+        self.assertTrue(presence.public_context(self.shop, self.a)["own_plan"])
+        self.assertEqual(presence.public_context(self.shop, self.b)["own_plan"], None)
+        self.assertFalse(current_presence().filter(pk=plan.pk).exists())
+        self.assertEqual(presence.aggregate_stats(self.shop)[0]["visits"], 0)
+
+    def test_named_plan_replacement_cancel_and_qr_arrival(self):
+        first = presence.plan_visit(self.shop, self.a, mode="plus30")
+        replacement = presence.plan_visit(self.shop, self.a, mode="plus30", anonymous=False)
+        first.refresh_from_db()
+        self.assertEqual(first.going_status, "canceled")
+        self.assertFalse(first.is_active)
+        self.assertEqual(presence.public_context(self.shop)["plans"][0]["name"], self.a.name)
+        presence.cancel_visit(self.shop, self.b)
+        self.assertEqual(presence.public_context(self.shop)["going_total"], 1)
+        other = presence.plan_visit(self.other, self.a, mode="plus30")
+        self.checkin(self.a)
+        replacement.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(replacement.going_status, "arrived")
+        self.assertFalse(replacement.is_active)
+        self.assertTrue(other.is_active)
+        self.assertEqual(presence.public_context(self.shop)["going_total"], 0)
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 1)
+        presence.cancel_visit(self.other, self.a)
+        other.refresh_from_db()
+        self.assertEqual(other.going_status, "canceled")
+
+    def test_plan_expiration_and_disabled_business(self):
+        plan = presence.plan_visit(self.shop, self.a, mode="plus30")
+        BillboardEntry.objects.filter(pk=plan.pk).update(arrival_at=timezone.now()-timedelta(hours=3))
+        self.assertEqual(presence.public_context(self.shop)["going_total"], 0)
+        with self.assertRaises(EconomyError):
+            presence.plan_visit(self.shop, self.a, mode="manual", date_value="2000-01-01", time_value="12:00")
+        self.shop.presence_enabled = False
+        self.shop.save(update_fields=["presence_enabled"])
+        with self.assertRaises(EconomyError):
+            presence.plan_visit(self.shop, self.a, mode="plus30")
+        self.assertEqual(self.client.get(reverse("community:business_presence_usage", args=[self.shop.pk])).status_code, 404)
+
+    def test_public_usage_counts_distinct_verified_visitors_and_masks_small_groups(self):
+        row = self.checkin(self.a)
+        other = self.checkin(self.b)
+        plan = presence.plan_visit(self.shop, self.c, mode="plus30")
+        past = timezone.now()-timedelta(days=2)
+        BillboardEntry.objects.filter(pk__in=[row.pk, other.pk, plan.pk]).update(created_at=past)
+        usage = presence.public_usage(self.shop)
+        self.assertIsNone(usage["total_30d"])
+        self.assertTrue(all(entry["count"] is None for entry in usage["hourly"]))
+        # A third verified historical visitor; a plan never counts as one.
+        from uuid import uuid4
+        third = BillboardEntry.objects.create(codename=self.cc, business=self.shop,
+            action_type="AT_BUSINESS", business_checkin_id=uuid4(), business_checkin_access_version=1,
+            presence_source="partner_checkin", location_verification="partner_attested")
+        duplicate = self.checkin(self.a)
+        BillboardEntry.objects.filter(pk__in=[third.pk, duplicate.pk]).update(created_at=past)
+        data = self.client.get(reverse("community:business_presence_usage", args=[self.shop.pk])).json()
+        self.assertEqual(data["total_7d"], 3)
+        self.assertEqual(data["total_30d"], 3)
+        self.assertEqual(max(item["count"] or 0 for item in data["hourly"]), 3)
+        self.assertNotIn("codename", str(data))
+        self.assertNotIn(self.a.name, str(data))

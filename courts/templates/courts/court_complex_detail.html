@@ -326,38 +326,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const venueUsageCharts = {};
+{% include "partials/venue_usage_chart_script.html" %}
 let venueUsageLoaded = false;
-
-function renderVenueUsageChart(id, type, labels, data, color) {
-  const canvas = document.getElementById(id);
-  if (!canvas || !window.Chart) return;
-  if (venueUsageCharts[id]) venueUsageCharts[id].destroy();
-  venueUsageCharts[id] = new Chart(canvas.getContext('2d'), {
-    type: type,
-    data: {
-      labels: labels,
-      datasets: [{
-        data: data,
-        backgroundColor: type === 'line' ? color + '20' : color + '99',
-        borderColor: color,
-        borderWidth: type === 'line' ? 2 : 1.5,
-        borderRadius: type === 'bar' ? 4 : 0,
-        pointRadius: type === 'line' ? 3 : 0,
-        fill: type === 'line',
-        tension: type === 'line' ? 0.3 : 0,
-      }],
-    },
-    options: {
-      responsive: true,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { display: false }, ticks: { font: { size: type === 'line' ? 10 : 11 }, maxTicksLimit: type === 'line' ? 8 : undefined } },
-        y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 11 } }, grid: { color: '#f1f5f9' } },
-      },
-    },
-  });
-}
 
 function loadVenueUsage() {
   if (venueUsageLoaded || !document.getElementById('when-people-play')) return;

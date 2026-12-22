@@ -80,7 +80,25 @@ def own_presence(request, business_id):
     if not player or not presence.enabled(business):
         raise Http404
     try:
-        presence.change_own_presence(business, player, request.POST.get("action"))
+        action = request.POST.get("action")
+        if action in ("plan", "plus30"):
+            presence.plan_visit(business, player, mode="manual" if action == "plan" else "plus30",
+                date_value=request.POST.get("date"), time_value=request.POST.get("time"),
+                anonymous=request.POST.get("named") != "1")
+            messages.success(request, _("Visit planned. Confirm your arrival at the partner desk."))
+        elif action == "cancel_plan":
+            presence.cancel_visit(business, player)
+        else:
+            presence.change_own_presence(business, player, action)
     except EconomyError:
-        raise Http404
+        messages.error(request, _("Unable to update presence or arrival time. Please try again."))
     return redirect("community:business_detail", business_id=business.pk)
+
+
+@never_cache
+@require_GET
+def usage(request, business_id):
+    business = get_object_or_404(_published_businesses(), pk=business_id)
+    if not presence.enabled(business):
+        raise Http404
+    return JsonResponse(presence.public_usage(business))

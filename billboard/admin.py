@@ -12,7 +12,7 @@ class BillboardEntryAdmin(PermissionAwareAutocompleteMixin, admin.ModelAdmin):
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):
         if db_field.name == 'action_type':
-            kwargs['choices'] = [(v, label) for v, label in db_field.choices if v != 'AT_BUSINESS']
+            kwargs['choices'] = [(v, label) for v, label in db_field.choices if v not in ('AT_BUSINESS', 'GOING_TO_BUSINESS')]
         return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     autocomplete_fields = ('court_complex',)

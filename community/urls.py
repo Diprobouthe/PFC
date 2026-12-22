@@ -8,6 +8,7 @@ urlpatterns = [
     path("businesses/nearby/", business_views.nearby_businesses, name="nearby_businesses"),
     path("businesses/nearby/search/", business_views.nearby_businesses_search, name="nearby_businesses_search"),
     path("businesses/", business_views.business_directory, name="business_directory"),
+    path("businesses/<int:business_id>/usage/", business_presence_views.usage, name="business_presence_usage"),
     path("businesses/<int:business_id>/presence/", business_presence_views.own_presence, name="business_presence_self"),
     path("partner/<uuid:link_id>/presence/", business_presence_views.desk, name="partner_presence"),
     path("partner/<uuid:link_id>/presence/preview/", business_presence_views.preview, name="partner_presence_preview"),

@@ -4,6 +4,7 @@ A real, recent Friendly at the same physical venue can extend an existing
 presence without changing the historical check-in or awarding another CB.
 Explicit departure (is_active=False) always wins.
 """
+from collections import defaultdict
 from datetime import timedelta
 
 from django.db.models import Count, Exists, F, OuterRef, Q
@@ -93,3 +94,30 @@ def current_court_presence(court_complex):
 
 def current_player_court_presence(codename):
     return current_presence(BillboardEntry.objects.filter(codename=codename))
+
+
+def distinct_players_by_bucket(qs, court_tz, bucket_fn):
+    """
+    Count distinct players (codenames) per time bucket.
+
+    For each entry, compute a bucket key using *bucket_fn(local_datetime)*.
+    Each codename is counted at most once per bucket — if a player has multiple
+    presence entries in the same bucket (e.g. a game entry + a post_game entry),
+    they still count as 1 visitor for that bucket.
+
+    Args:
+        qs:         BillboardEntry queryset (already filtered to verified presence and date range)
+        court_tz:   pytz timezone for the court complex
+        bucket_fn:  callable(aware_datetime) -> hashable bucket key
+
+    Returns:
+        defaultdict(set): bucket_key → set of codenames
+    """
+    bucket_codenames = defaultdict(set)
+    for created_at, codename in qs.values_list("created_at", "codename"):
+        local_dt = created_at.astimezone(court_tz)
+        key = bucket_fn(local_dt)
+        bucket_codenames[key].add(codename)
+    return bucket_codenames
+
+
