@@ -44,7 +44,7 @@ def _identity(request, link_id):
         actor = _manager(request)
         return None, actor.pk, None, True, "πετΑ"
     access = _access(link_id)
-    if not session_matches(request.session, access):
+    if not session_matches(request.session, access) or not access.sponsor.has_advanced:
         raise Http404
     return access.sponsor_id, None, access.pk, owner_matches(request.session, access), access.sponsor.name
 

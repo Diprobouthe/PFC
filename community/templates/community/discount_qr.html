@@ -6,6 +6,7 @@
     <a href="{% url 'community:discount_privileges' %}">← {% translate "My privileges" %}</a>
     <div class="card card-body text-center mt-3">
         <h1 class="h5">{{ privilege.get_tier_display }} — {% translate "Discount privilege QR" %}</h1>
+        {% if privilege.business_id %}<p><strong>{{ privilege.business.name }}</strong></p>{% endif %}
         <p>{% translate "Show this QR only to the participating partner." %}</p>
         <img src="{{ qr_image }}" class="img-fluid mx-auto" style="width:300px;max-width:100%" alt="{% translate 'Discount privilege QR' %}">
         <p>{% translate "QR valid until" %}: {{ qr.expires_at|date:"d/m/Y H:i:s" }}</p>

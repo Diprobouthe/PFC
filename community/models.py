@@ -33,8 +33,20 @@ class BusinessCategory(models.Model):
 class Sponsor(models.Model):
     """External community partner; deliberately not a sporting identity."""
 
+    class Plan(models.TextChoices):
+        BASIC = "basic", "Basic"
+        ADVANCED = "advanced", "Advanced"
+
     name = models.CharField(max_length=200, unique=True)
     is_active = models.BooleanField(default=True)
+    plan = models.CharField(max_length=8, choices=Plan.choices, default=Plan.BASIC)
+    corporate_discount_tier = models.CharField(max_length=6, choices=[("bronze", "Bronze"), ("silver", "Silver"), ("gold", "Gold")], default="bronze")
+    corporate_discount_enabled = models.BooleanField(default=False)
+
+    @property
+    def has_advanced(self):
+        return self.plan == self.Plan.ADVANCED
+
     categories = models.ManyToManyField(BusinessCategory, blank=True, related_name="businesses")
     messaging_representative = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="represented_businesses", help_text=_("Authorized PFC Messaging representative for coupon requests."))
@@ -826,9 +838,11 @@ class DiscountPolicy(models.Model):
 
 
 class DiscountPass(models.Model):
-    """Personal general privilege; issued terms are a historical snapshot."""
+    """Personal or corporate privilege; issued terms are a historical snapshot."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="discount_passes")
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="discount_passes", null=True, blank=True)
+    business = models.ForeignKey(Sponsor, on_delete=models.PROTECT, related_name="corporate_discount_passes", null=True, blank=True)
+    business_period = models.DateField(null=True, blank=True)
     policy = models.ForeignKey(DiscountPolicy, on_delete=models.PROTECT)
     tier = models.CharField(max_length=6, choices=DiscountPolicy.Tier.choices)
     cost_units = models.PositiveBigIntegerField()
@@ -842,8 +856,11 @@ class DiscountPass(models.Model):
         ordering = ["-issued_at", "-pk"]
         indexes = [models.Index(fields=["player", "expires_at"], name="discount_pass_player_exp")]
         constraints = [
-            models.CheckConstraint(condition=Q(cost_units__gt=0, duration_days__gt=0),
-                                   name="discount_pass_positive"),
+            models.CheckConstraint(condition=Q(duration_days__gt=0) & (
+                Q(player__isnull=False, business__isnull=True, business_period__isnull=True, cost_units__gt=0) |
+                Q(player__isnull=True, business__isnull=False, business_period__isnull=False, cost_units=0)),
+                name="discount_pass_holder_and_cost"),
+            models.UniqueConstraint(fields=["business", "business_period"], name="discount_pass_business_month"),
             models.CheckConstraint(condition=Q(expires_at__gt=models.F("issued_at")),
                                    name="discount_pass_expiry"),
             models.CheckConstraint(condition=Q(max_uses__isnull=True) | Q(max_uses__gt=0),
@@ -851,6 +868,10 @@ class DiscountPass(models.Model):
             models.CheckConstraint(condition=Q(max_uses_per_partner__isnull=True) | Q(max_uses_per_partner__gt=0),
                                    name="discount_pass_partner_positive"),
         ]
+
+    @property
+    def holder_name(self):
+        return self.business.name if self.business_id else self.player.name
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -862,6 +883,7 @@ class DiscountQR(models.Model):
     """Opaque one-use presentation of a general privilege, not a payment or order."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     privilege = models.ForeignKey(DiscountPass, on_delete=models.PROTECT, related_name="qr_tokens")
+    business_actor = models.ForeignKey("teams.Player", on_delete=models.PROTECT, null=True, blank=True, related_name="corporate_discount_qrs")
     issued_at = models.DateTimeField()
     expires_at = models.DateTimeField()
     invalidated_at = models.DateTimeField(null=True, blank=True)

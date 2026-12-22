@@ -216,7 +216,7 @@ def _post(*, event_key, kind, reason, source_type, source_id, changes,
     if source_type == "discount_pass" or reason == "discount_pass_activation":
         from .models import DiscountPass
         privilege = DiscountPass.objects.filter(pk=source_id).first()
-        if (not privilege or kind != LedgerTransaction.Kind.BURN or
+        if (not privilege or privilege.business_id or kind != LedgerTransaction.Kind.BURN or
                 source_type != "discount_pass" or reason != "discount_pass_activation" or
                 event_key != f"discount:{source_id}:issue" or policy is not None or reverses is not None or
                 len(wallets) != 2 or merged.get(issuer.pk) != privilege.cost_units or

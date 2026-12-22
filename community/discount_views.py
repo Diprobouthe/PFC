@@ -21,7 +21,7 @@ from .discount_services import (current_policies, redeemable_discount_offers, is
     issue_pass, publish_policy, pass_usage, active_pass_filter, active_passes, remaining_total)
 from .models import DiscountPolicy, DiscountPass, DiscountQR, RemoteDiscountRequest, BusinessCategory
 from .inventory_services import discount_product_offers
-from . import discount_redemption, discount_rollout
+from . import discount_redemption, discount_rollout, corporate_discount
 from .models import DiscountRolloutEvent, Sponsor
 from teams.models import Player
 from django.utils.translation import gettext as _, gettext_lazy
@@ -106,8 +106,16 @@ def privileges(request):
         return {"pass": p, "cost": credits(p.cost_units), "remaining": remaining,
                 "exhausted": remaining == 0}
     active_rows = [{**pass_row(p), "pending_remote": next(iter(p.current_reservations), None)} for p in active]
+    first, _ = corporate_discount.month_window(now)
+    corporate_rows = []
+    for business in Sponsor.objects.filter(is_active=True, corporate_discount_enabled=True, messaging_representative=player):
+        corporate_pass = pass_usage(DiscountPass.objects.filter(business=business, business_period=first.date())).first()
+        corporate_rows.append({"business": business, "pass": corporate_pass,
+            "remaining": remaining_total(corporate_pass, corporate_pass.confirmed_uses) if corporate_pass else None,
+            "enabled": issuance_enabled(player_id=player.pk, sponsor_id=business.pk, rollout=rollout)})
     return render(request, "community/discount_privileges.html", {
         "tiers": tiers, "rows": offers, "balance": balance, "active_rows": active_rows,
+        "corporate_rows": corporate_rows,
         "history": [pass_row(p) for p in history], "history_page": history,
         "business_categories": BusinessCategory.Key.choices, "business_category": business_category,
         "issuance_enabled": issuance_enabled(player_id=player.pk, rollout=rollout),
@@ -130,6 +138,19 @@ def activate(request):
             messages.success(request, _("Privilege activated."))
         except EconomyError as exc:
             messages.error(request, _(str(exc)))
+    return redirect("community:discount_privileges")
+
+
+@never_cache
+@csrf_protect
+@require_POST
+def claim_corporate(request, business_id):
+    player = _pilot_player(request)
+    try:
+        corporate_discount.claim(player_id=player.pk, business_id=business_id)
+        messages.success(request, _("Corporate privilege activated."))
+    except EconomyError as exc:
+        messages.error(request, _(str(exc)))
     return redirect("community:discount_privileges")
 
 
@@ -229,7 +250,7 @@ def internal_preview(request):
         return str(value) if value is not None else _("Unlimited")
     product = discount_product_offers(None).filter(pk=payload["offer_id"]).first() if payload.get("offer_id") else None
     product_label = f" · {product.title}" if product else ""
-    return JsonResponse({"ok": True, "player_name": qr.privilege.player.name,
+    return JsonResponse({"ok": True, "player_name": qr.privilege.holder_name,
         "team_name": f"{qr.privilege.get_tier_display()} · {_('Remaining uses')}: {count(total)} · πετΑ: {count(partner)}{product_label}",
         "confirmation": confirmation})
 
