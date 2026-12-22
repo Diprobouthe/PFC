@@ -33,8 +33,18 @@ class BusinessCategory(models.Model):
 class Sponsor(models.Model):
     """External community partner; deliberately not a sporting identity."""
 
+    class Plan(models.TextChoices):
+        BASIC = "basic", "Basic"
+        ADVANCED = "advanced", "Advanced"
+
     name = models.CharField(max_length=200, unique=True)
     is_active = models.BooleanField(default=True)
+    plan = models.CharField(max_length=8, choices=Plan.choices, default=Plan.BASIC)
+
+    @property
+    def has_advanced(self):
+        return self.plan == self.Plan.ADVANCED
+
     categories = models.ManyToManyField(BusinessCategory, blank=True, related_name="businesses")
     messaging_representative = models.ForeignKey("teams.Player", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="represented_businesses", help_text=_("Authorized PFC Messaging representative for coupon requests."))

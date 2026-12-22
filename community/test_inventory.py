@@ -106,7 +106,7 @@ class InventoryTests(InventoryFixture, TestCase):
         self.assertEqual(self.quantities(), (12, 1))
 
     def test_private_desk_staff_permissions_and_csrf(self):
-        sponsor = Sponsor.objects.create(name="Shop")
+        sponsor = Sponsor.objects.create(name="Shop", plan=Sponsor.Plan.ADVANCED)
         configure_access(sponsor, pin="12345678", owner_pin="87654321")
         access = sponsor.partner_access
         private = stock.create_item(sponsor_id=sponsor.pk, name="Private jacket", variant="M", quantity=5,
@@ -150,6 +150,18 @@ class InventoryTests(InventoryFixture, TestCase):
         self.assertEqual(staff.post(url, {"action":"create","name":"Owner item","variant":"XL",
             "event_id":str(uuid.uuid4()),"quantity":3}).status_code, 302)
         self.assertTrue(InventoryItem.objects.filter(sponsor=sponsor,name="Owner item").exists())
+        sponsor.plan = Sponsor.Plan.BASIC
+        sponsor.save(update_fields=["plan"])
+        self.assertEqual(staff.get(url).status_code, 404)
+        self.assertEqual(staff.get(photo).status_code, 404)
+        self.assertEqual(staff.post(url, {"action":"adjust","item":str(private.pk),
+            "event_id":str(uuid.uuid4()),"delta":-1}).status_code, 404)
+        self.assertEqual(staff.post(url, {"action":"create","name":"Blocked",
+            "event_id":str(uuid.uuid4()),"quantity":3}).status_code, 404)
+        private.refresh_from_db()
+        self.assertEqual(private.quantity, 4)
+        self.assertNotContains(staff.get(reverse("community:partner", args=[access.link_id])), url)
+        self.assertEqual(Sponsor.objects.create(name="New partner").plan, Sponsor.Plan.BASIC)
         strict = Client(enforce_csrf_checks=True)
         login(strict, self.ca)
         self.assertEqual(strict.post(reverse("community:inventory"), {"action":"adjust"}).status_code, 403)

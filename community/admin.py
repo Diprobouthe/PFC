@@ -122,7 +122,7 @@ class SponsorForm(forms.ModelForm):
         model = Sponsor
         fields = (
             "name", "is_active", "public_address", "public_description", "public_url", "public_photo",
-            "latitude", "longitude", "timezone_name", "discoverable", "categories",
+            "latitude", "longitude", "timezone_name", "discoverable", "categories", "plan",
         )
         widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
 
@@ -134,10 +134,16 @@ class SponsorForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Older administrative clients may omit the new plan field.
+        self.fields["plan"].required = False
+        self.fields["plan"].help_text = "Basic is free; Advanced enables inventory. No billing is activated."
         if self.instance.pk:
             access = SponsorAccess.objects.filter(sponsor=self.instance).first()
             if access:
                 self.fields["player_sponsorship_enabled"].initial = access.player_sponsorship_enabled
+
+    def clean_plan(self):
+        return self.cleaned_data["plan"] or self.instance.plan
 
     def clean(self):
         data = super().clean()
@@ -163,14 +169,14 @@ class SponsorForm(forms.ModelForm):
 class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
-    fields = ("name", "is_active", "public_address", "public_description", "public_url", "public_photo",
+    fields = ("name", "is_active", "plan", "public_address", "public_description", "public_url", "public_photo",
               "latitude", "longitude", "timezone_name", "discoverable", "categories", "messaging_representative",
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
               "player_sponsorship_enabled", "created_at", "updated_at")
     readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at", "messaging_representative")
-    list_display = ("name", "is_active", "discoverable", "wallet_balance", "updated_at")
-    list_filter = ("is_active", "discoverable")
+    list_display = ("name", "is_active", "plan", "discoverable", "wallet_balance", "updated_at")
+    list_filter = ("is_active", "plan", "discoverable")
     search_fields = ("name",)
     actions = None
 

@@ -23,7 +23,12 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 {% for message in messages %}<p role="status" class="notice {% if message.tags == 'error' %}error{% endif %}">{{ message }}</p>{% endfor %}
 {% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
 {% if authorized %}
+<p class="notice">{% translate "Partner plan" %}: <strong>{{ sponsor.get_plan_display }}</strong></p>
+{% if sponsor.has_advanced %}
 <a class="primary" href="{% url 'community:partner_inventory' link_id %}">{% translate "My inventory" %}</a>
+{% elif owner %}
+<p>{% translate "Basic participation is free. Inventory management is an Advanced feature. Contact PFC to request access." %}</p>
+{% endif %}
 {% if owner %}
 <section class="history" id="manageRepresentative">
 <h2>{% translate "Manage Messaging representative" %}</h2>
