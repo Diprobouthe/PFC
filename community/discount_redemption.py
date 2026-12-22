@@ -103,6 +103,8 @@ def _check(qr, privilege, sponsor, now, *, rollout, lock=False):
         if not businesses.filter(pk=privilege.business_id, is_active=True, corporate_discount_enabled=True,
                 messaging_representative_id=qr.business_actor_id).first():
             raise EconomyError("Corporate representative is no longer authorized")
+        if lock and not DiscountQR.objects.filter(pk=qr.pk, invalidated_at__isnull=True, redeemed_at__isnull=True).exists():
+            raise EconomyError("Invalidated corporate privilege QR")
         discount_rollout.require_access(rollout, player_id=qr.business_actor_id, sponsor_id=privilege.business_id)
         require_pilot(qr.business_actor_id)
     else:
