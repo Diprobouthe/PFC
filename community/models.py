@@ -880,9 +880,14 @@ class DiscountPass(models.Model):
 
 
 class DiscountQR(models.Model):
-    """Opaque one-use presentation of a general privilege, not a payment or order."""
+    """Opaque one-use presentation of a privilege for a selected offer, not payment."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     privilege = models.ForeignKey(DiscountPass, on_delete=models.PROTECT, related_name="qr_tokens")
+    selected_offer = models.ForeignKey(MarketOffer, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="selected_discount_qrs")
+    selected_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    selected_sponsor = models.ForeignKey(Sponsor, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="selected_discount_qrs")
     business_actor = models.ForeignKey("teams.Player", on_delete=models.PROTECT, null=True, blank=True, related_name="corporate_discount_qrs")
     issued_at = models.DateTimeField()
     expires_at = models.DateTimeField()
