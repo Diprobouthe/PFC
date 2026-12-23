@@ -43,6 +43,7 @@ on:
       - 'billboard/presence_views.py'
       - 'billboard/templates/billboard/billboard_list.html'
       - 'pfc_core/tests/test_pwa_navigation*'
+      - 'scripts/test_smart_header_layout.py'
       - 'pfc_core/tests/test_notification_transport.js'
       - 'invites/**'
       - 'pfc_core/tests/test_lightweight_messages.py'
@@ -94,6 +95,13 @@ jobs:
         run: python manage.py test pfc_core.tests.test_static_release --verbosity 2
       - run: node pfc_core/tests/test_service_worker_cache.js
       - run: node pfc_core/tests/test_pwa_navigation.js
+      - name: Verify Smart Button geometry at mobile widths
+        run: |
+          pip install playwright==1.55.0
+          if ! command -v google-chrome && ! command -v chromium && ! command -v chromium-browser; then
+            python -m playwright install --with-deps chromium
+          fi
+          python scripts/test_smart_header_layout.py
       - run: node pfc_core/tests/test_home_presence_prompt.js
       - run: node pfc_core/tests/test_notification_transport.js
       - run: node pfc_core/tests/test_recent_contacts.js
