@@ -142,6 +142,13 @@ class OfferForm(StyledForm):
 
 
 class BusinessCategoriesForm(forms.Form):
+    def clean_categories(self):
+        categories = self.cleaned_data['categories']
+        from .evidence_review_views import enabled
+        if enabled() and len(categories) != 1:
+            raise forms.ValidationError(_('Select exactly one business category.'))
+        return categories
+
     categories = forms.ModelMultipleChoiceField(
         queryset=BusinessCategory.objects.filter(key__in=BusinessCategory.Key.values),
         required=False,
