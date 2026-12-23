@@ -1028,3 +1028,18 @@ class DiscountRolloutEvent(models.Model):
 
     class Meta:
         ordering = ["-revision"]
+
+
+class EvidenceReviewRollout(models.Model):
+    """Database-backed global switch; absent row uses the legacy default."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    enabled = models.BooleanField(default=False)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Evidence review activation"
+        verbose_name_plural = "Evidence review activation"
+        constraints = [models.CheckConstraint(condition=Q(id=1), name="evidence_review_rollout_singleton")]
+
+    def __str__(self):
+        return "Evidence business reviews"
