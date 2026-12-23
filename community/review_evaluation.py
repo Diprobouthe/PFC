@@ -83,6 +83,8 @@ class BusinessAssessment:
     effective_sample_size: float
     question_coverage: float
     reviewer_count: int
+    question_scores: dict
+    mean_coverage: float
 
 
 def aggregate(reviews, weights, *, gamma=2.0, reviewer_weights=None):
@@ -130,4 +132,5 @@ def aggregate(reviews, weights, *, gamma=2.0, reviewer_weights=None):
     raw = sqrt(sum((s - raw_center) ** 2 for s in scores) / len(scores))
     return BusinessAssessment(score, dispersion, raw,
                               total ** 2 / sum(w * w for w in mass),
-                              covered / sum(weights.values()), len(rows))
+                              covered / sum(weights.values()), len(rows), estimates,
+                              sum(a.coverage for _, a, _ in rows) / len(rows))
