@@ -4,7 +4,7 @@ from community.evidence_review_views import ReviewForm, review, owner_reviews
 from community.review_questionnaires import questionnaire
 
 
-class EvidenceInterfaceTests(SimpleTestCase):
+class EvidenceInterfaceTests(TestCase):
     def test_all_answers_and_independent_score_required(self):
         questions = questionnaire(["food"])
         data = {q.key: "yes" for q in questions}
