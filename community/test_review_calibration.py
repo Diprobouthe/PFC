@@ -251,3 +251,48 @@ class SmallReviewerPilot(unittest.TestCase):
         self.assertEqual(visit_factor(1),1)
         self.assertTrue(1<visit_factor(5)<visit_factor(20)<2)
         print("\\nVISIT_DEPTH_PILOT "+json.dumps(visits_report,sort_keys=True),flush=True)
+
+
+    def test_reassessment_after_new_visit(self):
+        """Synthetic temporal fixture; no production persistence changes."""
+        import json
+        from community.review_evaluation import aggregate, eligible_reviews
+        weights=dict.fromkeys("abcdef",1)
+        history=[Review(str(u),str(b),dict.fromkeys(weights,"yes"),5,True)
+                 for u in range(20) for b in range(5)]
+        initial=[Review(str(u),"target",dict.fromkeys(weights,"yes"),5,True)
+                 for u in range(20)]
+        # Visit sequence is synthetic, distinct and monotonically ordered.
+        active={r.reviewer:(1,r) for r in initial}
+        versions=[(1,r) for r in initial]
+        def reassess(visit,r):
+            if not r.verified or r.business!="target" or visit<=active[r.reviewer][0]:
+                return False
+            active[r.reviewer]=(visit,r)
+            versions.append((visit,r))
+            return True
+        def snapshot():
+            rows=[r for _,r in active.values()]
+            group=eligible_reviews(history+rows)["target"]
+            a=aggregate(group,weights)
+            return {"score":a.score,"dispersion":a.dispersion,
+                    "reviewers":len(group),"versions":len(versions)}
+        before=snapshot()
+        changed=lambda u:Review(str(u),"target",dict.fromkeys(weights,"no"),1,True)
+        self.assertFalse(reassess(1,changed(0)))
+        self.assertFalse(reassess(2,Review("0","target",dict.fromkeys(weights,"no"),1,False)))
+        self.assertTrue(reassess(2,changed(0)))
+        self.assertFalse(reassess(2,changed(0)))
+        isolated=snapshot()
+        for u in range(1,10):
+            self.assertTrue(reassess(2,changed(u)))
+        shared=snapshot()
+        self.assertTrue(reassess(3,initial[0]))
+        recovery=snapshot()
+        self.assertEqual([x["reviewers"] for x in (before,isolated,shared,recovery)],[20]*4)
+        self.assertEqual(len(versions),31)
+        self.assertAlmostEqual(isolated["score"],4.8)
+        self.assertAlmostEqual(shared["score"],3)
+        self.assertAlmostEqual(recovery["score"],3.2)
+        print("\\nREASSESSMENT_PILOT "+json.dumps({"initial":before,"isolated":isolated,
+                  "shared":shared,"recovery":recovery},sort_keys=True),flush=True)
