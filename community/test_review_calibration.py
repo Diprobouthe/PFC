@@ -217,3 +217,37 @@ class SmallReviewerPilot(unittest.TestCase):
         self.assertIsNone(diagnostics["18"]["candidate_prior"])
         self.assertTrue(all(0<w<=1 for w in candidate.values()))
         # No claim of superiority, or of inferring intent from disagreement.
+
+
+        # Visit-depth ablation: same answers and historical profiles in every
+        # scenario; only independently verified distinct visit counts change.
+        # Counts are synthetic, not actual PFC presence records.
+        from math import exp
+        def visit_factor(n):
+            if n < 1:
+                raise ValueError("Verified visit required")
+            return 2-exp(-(n-1)/8)
+        scenarios = {
+            "equal_one_visit": {r.reviewer:1 for r in eligible},
+            "mixed_independent": {r.reviewer:[1,3,10,20][int(r.reviewer)%4]
+                                  for r in eligible},
+            "regular_positive": {r.reviewer:20 if roles[int(r.reviewer)] in
+                                 ("lenient","all_yes") else 1 for r in eligible},
+            "regular_negative": {r.reviewer:20 if roles[int(r.reviewer)] in
+                                 ("strict","all_no","minority") else 1 for r in eligible},
+        }
+        visits_report={}
+        for name, counts in scenarios.items():
+            # Normalize by a common maximum to preserve aggregate's (0,1]
+            # prior contract. Relative influence is unchanged.
+            w={u:candidate[u]*visit_factor(n)/2 for u,n in counts.items()}
+            a=aggregate(eligible,weights,reviewer_weights=w)
+            visits_report[name]={"score":a.score,"dispersion":a.dispersion,
+                                 "raw_dispersion":a.raw_dispersion,
+                                 "effective_n":a.effective_sample_size,
+                                 "counts":counts,"weights":w}
+        self.assertAlmostEqual(visits_report["equal_one_visit"]["score"],trial.score)
+        self.assertAlmostEqual(visits_report["equal_one_visit"]["dispersion"],trial.dispersion)
+        self.assertEqual(visit_factor(1),1)
+        self.assertTrue(1<visit_factor(5)<visit_factor(20)<2)
+        print("\\nVISIT_DEPTH_PILOT "+json.dumps(visits_report,sort_keys=True),flush=True)
