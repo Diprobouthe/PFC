@@ -151,6 +151,7 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
 
         session = self.client.session
         session["player_codename"] = self.cb
+        session["session_active"] = True
         session.save()
         self.assertContains(self.client.get(self.detail_url), self.offer.title)
         profile = self.client.get(self.detail_url)
