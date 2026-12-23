@@ -64,6 +64,11 @@ def _render(request, access, error=""):
     if owner:
         from .evidence_review_views import enabled
         context["evidence_enabled"] = enabled()
+        if enabled():
+            unread = access.sponsor.evidence_reviews.all()
+            if access.owner_reviews_seen_at:
+                unread = unread.filter(created_at__gt=access.owner_reviews_seen_at)
+            context["evidence_unread"] = unread.count()
         context.update(owner_wallet(access.sponsor_id))
         context["representative_request"] = representative_services.pending_invitations().filter(
             sponsor_id=access.sponsor_id).select_related("player").first()
