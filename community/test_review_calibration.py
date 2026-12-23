@@ -42,3 +42,84 @@ class ReviewerCalibrationTests(unittest.TestCase):
         r = Review("u", "b", {"a": "yes"}, 5, True)
         with self.assertRaises(ValueError):
             profiles([r, r], {"b": {"a": 1}})
+
+
+class SmallReviewerPilot(unittest.TestCase):
+    def test_twenty_reviewers_five_history_one_holdout(self):
+        """Deterministic diagnostic fixture, not a population accuracy estimate."""
+        import json
+        from math import sqrt
+        from community.review_evaluation import aggregate, eligible_reviews, assess
+        from community.review_publication import publication
+
+        weights = dict.fromkeys("abcdef", 1)
+        # 20 reviewers x 6 distinct businesses. First five are history.
+        # Both channels reflect the same reported experience; no hidden labels
+        # are supplied to profiles, publication or candidate weighting.
+        baseline = [4, 3, 5, 2, 4, 4]
+        businesses = {str(b): weights for b in range(6)}
+        history, target = [], []
+        roles = {}
+        for u in range(20):
+            role = ("ordinary" if u < 12 else "strict" if u < 15 else
+                    "lenient" if u < 17 else "extreme" if u < 19 else "minority")
+            roles[str(u)] = role
+            for b, k in enumerate(baseline):
+                n = k
+                if role == "ordinary":
+                    n = max(0, min(6, k + ((u+b)%3-1)))
+                elif role == "strict":
+                    n = k-1
+                elif role == "lenient":
+                    n = k+1
+                elif role == "extreme":
+                    n = 0 if (b+u)%2 == 0 else 6
+                elif role == "minority":
+                    n = max(0,k-2)
+                # Rotate questions to avoid always failing the same criterion.
+                answers = {q: "yes" if (i+b+u)%6 < n else "no"
+                           for i,q in enumerate(weights)}
+                r = Review(str(u), str(b), answers, 1+4*n/6, True)
+                (history if b < 5 else target).append(r)
+        p = profiles(history, businesses, exclude_business="5")
+        self.assertEqual(len(history),100)
+        self.assertEqual(len(target),20)
+        self.assertTrue(all(v.businesses == 5 and v.peer_comparisons == 5
+                            for v in p.values()))
+        group = eligible_reviews(history+target)["5"]
+        current = publication(history+target,businesses,
+                              historical_reviews=history,target_business="5")["5"]
+        # Experimental candidate ONLY: centered peer residual variability.
+        # Five neutral pseudo-observations shrink the variance estimate.
+        # Constant signed bias is reported, not automatically penalized.
+        # Scale is provisionally one star, not fitted on the holdout.
+        volatility = {u: sqrt(max(0,v.peer_rmse**2-v.peer_bias**2))
+                      for u,v in p.items()}
+        candidate = {u: v.information_prior /
+                     (1 + volatility[u]**2*v.peer_comparisons/(5+v.peer_comparisons))
+                     for u,v in p.items()}
+        trial = aggregate(group,weights,reviewer_weights=candidate)
+        # A genuinely different experience can be observationally identical
+        # to an adversarial one: role labels are never used by the algorithm.
+        rows = [{"reviewer":u,"fixture_role":roles[u],
+                 "history_n":v.businesses,"coverage":v.coverage,
+                 "peer_bias":v.peer_bias,"peer_rmse":v.peer_rmse,
+                 "peer_volatility":volatility[u],"internal_rmse":v.internal_rmse,
+                 "current_prior":v.information_prior,"candidate_prior":candidate[u],
+                 "holdout_personal":target[int(u)].personal_score,
+                 "holdout_answers":target[int(u)].answers}
+                for u,v in p.items()]
+        report = {"history_reviews":len(history),"holdout_reviews":len(target),
+                  "fixture_reference":1+4*baseline[-1]/6,
+                  "stars":sum(r.personal_score for r in group)/len(group),
+                  "current_score":current.assessment.score,
+                  "current_dispersion":current.assessment.dispersion,
+                  "current_color":current.color,
+                  "candidate_score":trial.score,
+                  "candidate_dispersion":trial.dispersion,
+                  "candidate_raw_dispersion":trial.raw_dispersion,
+                  "reviewers":rows}
+        print("\\nSMALL_REVIEWER_PILOT " + json.dumps(report,sort_keys=True),flush=True)
+        self.assertTrue(all(0 < w <= 1 for w in candidate.values()))
+        self.assertTrue(all(v.information_prior == 1 for v in p.values()))
+        # No superiority assertion: this fixture is a diagnostic, not validation.
