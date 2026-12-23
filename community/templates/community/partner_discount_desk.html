@@ -42,4 +42,7 @@ document.addEventListener("qrMarketResolved", function(event) {
 });
 </script>
 {% include "partials/qr_scanner_modal.html" with qr_market_mode=True qr_discount_mode=True qr_staff_prices=True %}
+{% if request.GET.scan == "1" %}
+<script>document.addEventListener("DOMContentLoaded", function () { if (typeof openQrScanner === "function") openQrScanner(); });</script>
+{% endif %}
 </main></body></html>

@@ -1768,3 +1768,36 @@ msgstr "Ο παίκτης επέλεξε άλλη προσφορά"
 
 msgid "The selected offer or price changed; generate a new QR"
 msgstr "Η προσφορά ή η τιμή άλλαξε. Δημιουργήστε νέο QR"
+
+msgid "Calm"
+msgstr "Ήρεμα"
+
+msgid "Lively"
+msgstr "Ζωντανά"
+
+msgid "Very lively"
+msgstr "Πολύ ζωντανά"
+
+msgid "Full"
+msgstr "Γεμάτο"
+
+msgid "Business Live Report"
+msgstr "Ζωντανή ενημέρωση επιχείρησης"
+
+msgid "Choose the current activity. The report expires after 30 minutes."
+msgstr "Επιλέξτε την τρέχουσα κίνηση. Η ενημέρωση λήγει σε 30 λεπτά."
+
+msgid "Reported by the business"
+msgstr "Ενημέρωση από την επιχείρηση"
+
+msgid "Withdraw report"
+msgstr "Απόσυρση ενημέρωσης"
+
+msgid "More options"
+msgstr "Περισσότερες επιλογές"
+
+msgid "PFC visitor analytics"
+msgstr "Στατιστικά επισκεπτών PFC"
+
+msgid "These figures describe PFC check-ins, not total business footfall."
+msgstr "Τα στοιχεία αφορούν check-ins του PFC, όχι τη συνολική κίνηση της επιχείρησης."

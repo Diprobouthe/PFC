@@ -101,7 +101,15 @@ def own_presence(request, business_id):
 @never_cache
 @require_GET
 def usage(request, business_id):
-    business = get_object_or_404(_published_businesses(), pk=business_id)
-    if not presence.enabled(business):
+    # The former public analytics URL must never disclose visitor counts.
+    raise Http404
+
+
+@never_cache
+@require_GET
+def owner_usage(request, link_id):
+    access = _access(link_id)
+    if not (owner_matches(request.session, access) and access.sponsor.has_advanced
+            and presence.enabled(access.sponsor)):
         raise Http404
-    return JsonResponse(presence.public_usage(business))
+    return JsonResponse(presence.public_usage(access.sponsor))
