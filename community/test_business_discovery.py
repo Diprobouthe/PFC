@@ -165,7 +165,11 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         self.assertIn(reverse("community:wallet"), nav)
         self.assertNotIn(reverse("practice:practice_home"), nav)
         self.assertNotIn(reverse("friendly_games:create_game"), nav)
-        self.assertContains(self.client.get(reverse("community:market")), self.nearby_url + "?locate=1")
+        directory = self.client.get(reverse("community:business_directory"))
+        self.assertContains(directory, self.nearby_url + "?locate=1")
+        market = self.client.get(reverse("community:market"))
+        self.assertContains(market, f'href="{reverse("community:wallet")}"')
+        self.assertNotContains(market, self.nearby_url + "?locate=1")
 
         rollout.mode = DiscountRollout.Mode.TESTING
         rollout.player_ids = [self.a.pk]

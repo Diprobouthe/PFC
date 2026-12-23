@@ -226,6 +226,10 @@ class MarketTests(MarketFixture, TestCase):
         response = self.client.get(url)
         self.assertContains(response, "My Wallet")
         self.assertContains(response, "60 CB")
+        for name in ("market", "discount_privileges", "tasks", "market_orders"):
+            self.assertContains(response, reverse("community:" + name))
+        self.assertContains(response, "cb-wallet-actions")
+        self.assertContains(response, "cb-wallet-fold")
         self.assertContains(response, "-40 CB")
         self.assertEqual(LedgerTransaction.objects.count(), count)
         self.login(self.cc)
