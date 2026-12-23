@@ -23,7 +23,7 @@ from .market_redemption import preview_partner_collection, redeem_partner_collec
 from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
-from . import discount_redemption, representative_services
+from . import discount_redemption, representative_services, business_presence
 from .discount_services import discount_offers, issuance_enabled
 from django.views.decorators.http import require_GET
 
@@ -55,6 +55,7 @@ def _render(request, access, error=""):
         "preview_url": reverse("community:partner_preview", args=[access.link_id]),
         "confirm_url": reverse("community:partner_confirm", args=[access.link_id]),
         "discount_enabled": issuance_enabled(sponsor_id=access.sponsor_id),
+        "presence_enabled": business_presence.enabled(access.sponsor),
     }
     if owner:
         context.update(owner_wallet(access.sponsor_id))

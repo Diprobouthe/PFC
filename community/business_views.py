@@ -19,7 +19,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from invites.views import _get_current_player
 from pfc_core.place_ratings import PLACE_STAR_CHOICES
 
-from . import discount_rollout
+from . import discount_rollout, business_presence
 from .discount_services import redeemable_discount_offers
 from .market_views import offer_rows
 from .models import BusinessRating, Sponsor, BusinessCategory, SponsorAccess
@@ -141,6 +141,7 @@ def business_detail(request, business_id):
     summary = business.ratings.aggregate(average_rating=Avg("stars", default=0), rating_count=Count("pk"))
     return render(request, "community/business_detail.html", {
         "business": business,
+        "live_presence": business_presence.public_context(business, _get_current_player(request)),
         "can_message_business": bool(player and business.messaging_representative_id and
             player.pk != business.messaging_representative_id and
             SponsorAccess.objects.filter(sponsor=business).exclude(pin_hash="").exists()),

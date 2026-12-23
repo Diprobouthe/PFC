@@ -61,6 +61,7 @@ class Sponsor(models.Model):
                                     validators=[MinValueValidator(-180), MaxValueValidator(180)])
     timezone_name = models.CharField(max_length=100, blank=True,
         help_text="IANA business timezone, e.g. Europe/Athens. Blank uses the staff device's local time.")
+    presence_enabled = models.BooleanField(default=False, help_text="Enable pilot business Presence check-ins.")
     discoverable = models.BooleanField(
         default=False,
         help_text="Publish the business name, address and location in the PFC directory.",
