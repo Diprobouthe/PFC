@@ -81,7 +81,8 @@ def review(request, business_id):
 
 
 @never_cache
-@require_GET
+@csrf_protect
+@require_http_methods(['GET', 'POST'])
 def owner_reviews(request, link_id):
     if not enabled():
         raise Http404
@@ -89,6 +90,17 @@ def owner_reviews(request, link_id):
     if not owner_matches(request.session, access):
         raise Http404
     rows = EvidenceBusinessReview.objects.filter(sponsor=access.sponsor).order_by("-created_at")
+    if request.method == "POST":
+        from django.utils import timezone
+        from .models import SponsorAccess
+        from django.db import transaction
+        with transaction.atomic():
+            locked = SponsorAccess.objects.select_for_update().get(pk=access.pk)
+            if not owner_matches(request.session, locked):
+                raise Http404
+            locked.owner_reviews_seen_at = timezone.now()
+            locked.save(update_fields=["owner_reviews_seen_at"])
+        return redirect("community:evidence_owner", link_id=link_id)
     from django.core.paginator import Paginator
     page = Paginator(rows, 20).get_page(request.GET.get("page"))
     items = []
