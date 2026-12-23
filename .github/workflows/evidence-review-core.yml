@@ -9,6 +9,11 @@ on:
       - 'community/review_questionnaires.py'
       - 'community/review_integration.py'
       - 'community/test_review_questionnaires.py'
+      - 'community/review_storage.py'
+      - 'community/review_publication.py'
+      - 'community/test_review_publication.py'
+      - 'community/models.py'
+      - 'community/migrations/0037_evidence_business_review.py'
       - '.github/workflows/evidence-review-core.yml'
 jobs:
   mathematics:
@@ -18,4 +23,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest community.test_review_evaluation community.test_review_calibration community.test_review_questionnaires -v
+      - run: python -m unittest community.test_review_evaluation community.test_review_calibration community.test_review_questionnaires community.test_review_publication -v
