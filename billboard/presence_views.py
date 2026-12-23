@@ -227,6 +227,8 @@ def api_im_here(request):
 
     if not codename:
         return JsonResponse({"ok": False, "error": _("Sign in before checking in.")}, status=401)
+    if not isinstance(data, dict):
+        return JsonResponse({"ok": False}, status=400)
 
     # This GPS gate applies only to the explicit manual I'm Here action.
     # Game- and match-generated presence retain their existing lifecycle.
@@ -245,25 +247,46 @@ def api_im_here(request):
     # one of the GPS-derived ambiguous candidates.
     venue_confirmed = str(data.get("confirm_ambiguous_venue", "")).lower() in {"1", "true", "yes"}
     confirmed_court_id = data.get("court_id") if venue_confirmed else None
+    # Home is a general presence surface; sporting flows keep their court-only contract.
+    include_businesses = data.get("presence_scope") == "all"
+    confirmed_venue_id = data.get("venue_id") if venue_confirmed and include_businesses else None
+    if include_businesses and venue_confirmed and confirmed_venue_id is None:
+        return JsonResponse({"ok": False, "error": _("Please select a venue.")}, status=400)
     court, proximity = resolve_presence_venue(
         latitude=device_latitude,
         longitude=device_longitude,
         reported_accuracy=data.get("accuracy"),
         confirmed_court_id=confirmed_court_id,
+        include_businesses=include_businesses,
+        confirmed_venue_id=confirmed_venue_id,
     )
     if proximity is not None and proximity.outcome == VERIFICATION_AMBIGUOUS:
         return JsonResponse({
             "ok": False,
             "requires_venue_confirmation": True,
-            "error": _("Your device location is not precise enough to distinguish between nearby PFC venues. Please confirm which Court Complex you are currently at."),
-            "verification": assessment_payload(proximity),
+            "error": (_("Please confirm which venue you are currently at.") if include_businesses else
+                      _("Your device location is not precise enough to distinguish between nearby PFC venues. Please confirm which Court Complex you are currently at.")),
+            "verification": assessment_payload(proximity, typed=include_businesses),
         }, status=409)
     if court is None or proximity is None or not proximity.allowed:
         return JsonResponse({
             "ok": False,
-            "error": _("You are not at the courts yet."),
+            "error": _("You are not at a participating venue yet.") if include_businesses else _("You are not at the courts yet."),
         }, status=403)
-    verification = assessment_payload(proximity)
+    verification = assessment_payload(proximity, typed=include_businesses)
+    if include_businesses and not isinstance(court, CourtComplex):
+        from community.business_presence import confirm_self
+        from community.services import EconomyError
+        try:
+            entry = confirm_self(court, codename, latitude=device_latitude, longitude=device_longitude,
+                accuracy=data.get("accuracy"), anonymous=data.get("business_show_name") is not True,
+                venue_confirmed=venue_confirmed)
+        except EconomyError:
+            return JsonResponse({"ok": False, "error": _("Business check-in unavailable. Please try again.")}, status=403)
+        # No court preferences, friendly eligibility, tournament confirmation or court analytics.
+        return JsonResponse({"ok": True, "entry_id": entry.pk, "venue": court.name,
+                             "venue_id": f"business:{court.pk}", "business_id": court.pk,
+                             "verification": verification})
 
     # No per-player daily limit — unlimited check-ins allowed.
     # Resolve date — use court-local date so Athens courts are not affected by server UTC offset

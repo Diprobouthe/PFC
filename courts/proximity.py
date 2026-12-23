@@ -174,12 +174,20 @@ def assess_court_proximity(
 
 
 
+def presence_venue_id(venue):
+    """Typed identifiers prevent collisions between court and business PKs."""
+    from courts.models import CourtComplex
+    return f"{'court' if isinstance(venue, CourtComplex) else 'business'}:{venue.pk}"
+
+
 def resolve_presence_venue(
     *,
     latitude: float,
     longitude: float,
     reported_accuracy=None,
     confirmed_court_id=None,
+    include_businesses=False,
+    confirmed_venue_id=None,
     candidate_complexes: Optional[Iterable] = None,
 ):
     """Resolve a manual check-in from GPS, never from a previously selected venue.
@@ -193,8 +201,15 @@ def resolve_presence_venue(
     radius = float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS)
     accuracy = valid_accuracy_metres(reported_accuracy)
     effective_radius = radius + (accuracy or 0.0)
+    venues = _physical_complexes(latitude, longitude, effective_radius, candidate_complexes)
+    if include_businesses:
+        from community.business_presence import presence_candidates
+        venues += tuple(geographic_candidates(presence_candidates(), latitude, longitude, effective_radius))
+    # Keep the legacy court-only API (including numeric IDs) unchanged.
+    key = presence_venue_id if include_businesses else lambda venue: str(venue.pk)
+    confirmation = confirmed_venue_id if include_businesses else confirmed_court_id
     matches = []
-    for complex_ in _physical_complexes(latitude, longitude, effective_radius, candidate_complexes):
+    for complex_ in venues:
         distance = distance_metres(
             latitude, longitude, float(complex_.latitude), float(complex_.longitude)
         )
@@ -203,12 +218,12 @@ def resolve_presence_venue(
     if not matches:
         return None, None
 
-    matches.sort(key=lambda match: (match[0], match[1].pk))
+    matches.sort(key=lambda match: (match[0], match[1].pk, key(match[1])))
     overlapping = tuple(complex_ for _, complex_ in matches)
     distance, court = matches[0]
     if len(matches) > 1:
         confirmed = next(
-            (match for match in matches if str(match[1].pk) == str(confirmed_court_id)),
+            (match for match in matches if key(match[1]) == str(confirmation)),
             None,
         )
         if confirmed is None:
@@ -228,7 +243,7 @@ def resolve_presence_venue(
         outcome = VERIFICATION_ACCURACY_ASSISTED
 
     # A stale or forged explicit confirmation must not create presence elsewhere.
-    if confirmed_court_id is not None and str(court.pk) != str(confirmed_court_id):
+    if confirmation is not None and key(court) != str(confirmation):
         return None, None
 
     return court, ProximityAssessment(
@@ -241,7 +256,7 @@ def resolve_presence_venue(
     )
 
 
-def assessment_payload(assessment: ProximityAssessment):
+def assessment_payload(assessment: ProximityAssessment, *, typed=False):
     """Return caller-safe diagnostic metadata without exposing other users."""
     return {
         "verification_outcome": assessment.outcome,
@@ -254,7 +269,8 @@ def assessment_payload(assessment: ProximityAssessment):
             else None
         ),
         "venues": [
-            {"id": complex_.pk, "name": complex_.name}
+            {"id": complex_.pk, "name": complex_.name,
+             **({"venue_id": presence_venue_id(complex_)} if typed else {})}
             for complex_ in assessment.overlapping_complexes
         ],
     }

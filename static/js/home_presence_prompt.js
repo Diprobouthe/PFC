@@ -12,6 +12,7 @@
     const confirm = document.getElementById("homePresenceConfirm");
     const dismiss = document.getElementById("homePresenceDismiss");
     const showName = document.getElementById("homePresenceName");
+    const question = document.getElementById("homePresenceQuestion");
     const feedback = document.getElementById("homePresenceFeedback");
     const prefix = "pfc:presence-hint:" + cfg.player_id + ":";
     const consentKey = prefix + "coarse-consent:v1";
@@ -71,6 +72,16 @@
             Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin((lon2-lon1)*r/2)**2;
         return 2*6371000*Math.asin(Math.sqrt(Math.min(1, Math.max(0, a))));
     }
+    const venueKey = venue => String(venue.venue_id || venue.id);
+    const isBusiness = venue => venueKey(venue).startsWith("business:");
+    function updateChoice(venue) {
+        // Business visits are private unless the user explicitly opts to show their name.
+        showName.checked = venue && isBusiness(venue) ? false : cfg.show_name;
+        if (question) {
+            question.textContent = venue ? panel.dataset.questionAt.replace("__VENUE__", venue.name) :
+                panel.dataset.questionChoose;
+        }
+    }
     function nearby(pos, venues) {
         // Conservative suggestion threshold; very poor readings must not
         // suggest remote venues. The server still applies its own full rules.
@@ -78,23 +89,26 @@
         if (![latitude, longitude, accuracy].every(Number.isFinite) || accuracy < 0) return [];
         const limit = cfg.radius + Math.min(accuracy, cfg.radius);
         return venues.map(c => ({...c, metres: distance(latitude, longitude, Number(c.latitude), Number(c.longitude))}))
-            .filter(c => c.metres <= limit).sort((a,b) => a.metres-b.metres || a.id-b.id);
+            .filter(c => c.metres <= limit).sort((a,b) => a.metres-b.metres || venueKey(a).localeCompare(venueKey(b)));
     }
     function renderChoices(list) {
         candidates = list;
         courtsEl.replaceChildren();
+        updateChoice(list.length === 1 ? list[0] : null);
+        if (question) courtsEl.hidden = list.length === 1;
         list.forEach((court, index) => {
             const label = document.createElement("label");
             if (list.length > 1) {
                 const radio = document.createElement("input");
                 radio.type = "radio";
                 radio.name = "homePresenceVenue";
-                radio.value = String(court.id);
+                radio.value = venueKey(court);
                 // Ambiguous venues require an explicit choice.
-                radio.addEventListener("change", () => { confirm.disabled = false; });
+                radio.addEventListener("change", () => { updateChoice(court); confirm.disabled = false; });
                 label.append(radio);
             }
-            label.append(document.createTextNode(court.name));
+            label.append(document.createTextNode(court.name + (list.length > 1 && court.venue_id && panel.dataset.businessLabel ?
+                " (" + (isBusiness(court) ? panel.dataset.businessLabel : panel.dataset.courtLabel) + ")" : "")));
             courtsEl.append(label);
         });
         confirm.disabled = list.length !== 1;
@@ -165,8 +179,8 @@
     confirm.addEventListener("click", async () => {
         if (typeof manualHereState !== "undefined" && (manualHereState.busy || manualHereState.succeeded)) return;
         if (!enabled || submitting || checking || done || !position) return;
-        const selected = candidates.length === 1 ? candidates[0].id :
-            Number(courtsEl.querySelector("input:checked")?.value);
+        const selected = candidates.length === 1 ? candidates[0] :
+            candidates.find(venue => venueKey(venue) === courtsEl.querySelector("input:checked")?.value);
         if (!selected) return;
         if (Date.now() - position.timestamp > freshFor || Date.now() < position.timestamp) {
             // Refresh the hint, not a check-in: the player confirms the new venue.
@@ -184,7 +198,9 @@
                     "X-CSRFToken":panel.querySelector("[name=csrfmiddlewaretoken]").value},
                 body: JSON.stringify({latitude, longitude, accuracy,
                     position_timestamp:position.timestamp, is_anonymous:!showName.checked,
-                    court_id:selected, confirm_ambiguous_venue:true})
+                    ...(selected.venue_id ? {presence_scope:"all", venue_id:selected.venue_id,
+                        business_show_name:isBusiness(selected) && showName.checked} : {court_id:selected.id}),
+                    confirm_ambiguous_venue:true})
             });
             const data = await response.json();
             if (!data.ok) {

@@ -32,7 +32,7 @@
     {% if live_presence %}
     <section class="mt-4" aria-labelledby="business-presence">
         <h2 class="h5" id="business-presence">{% translate 'Currently here' %}: {{ live_presence.total }}</h2>
-        <p>{% translate 'Visits can be recorded by the authorized partner desk using your Player QR. Presence is anonymous by default.' %}</p>
+        <p>{% translate 'Check in using Home arrival hints or the shared I’m here button. The authorized partner desk can also scan your Player QR. Presence is anonymous by default.' %}</p>
         {% if live_presence.names %}<ul>{% for name in live_presence.names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
         {% if live_presence.own_current %}
         <form method="post" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
@@ -65,7 +65,7 @@
                 <button class="btn btn-success" name="action" value="plan">{% translate "Save planned visit" %}</button>
                 <button class="btn btn-outline-primary" name="action" value="plus30" formnovalidate>{% translate "In 30 minutes" %}</button>
             </form>
-            <p class="small text-muted mt-2">{% translate "Planning a visit does not earn CB. Confirm your actual visit at the partner desk." %}</p>
+            <p class="small text-muted mt-2">{% translate "Planning a visit does not earn CB. Confirm your actual visit using Home or your Player QR." %}</p>
         </details>
         {% endif %}
     </section>

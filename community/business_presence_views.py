@@ -28,11 +28,14 @@ def desk(request, link_id):
     if not presence.enabled(access.sponsor):
         raise Http404
     owner = owner_matches(request.session, access)
+    advanced_owner = owner and access.sponsor.has_advanced
     return render(request, "community/business_presence_desk.html", {
         "sponsor": access.sponsor, "link_id": link_id,
         "preview_url": reverse("community:partner_presence_preview", args=[link_id]),
         "confirm_url": reverse("community:partner_presence_confirm", args=[link_id]),
-        "owner": owner, "stats": presence.aggregate_stats(access.sponsor) if owner else [],
+        "owner": owner, "advanced_owner": advanced_owner,
+        "stats": presence.aggregate_stats(access.sponsor) if advanced_owner else [],
+        "advanced_stats": presence.advanced_stats(access.sponsor) if advanced_owner else None,
     })
 
 
@@ -85,7 +88,7 @@ def own_presence(request, business_id):
             presence.plan_visit(business, player, mode="manual" if action == "plan" else "plus30",
                 date_value=request.POST.get("date"), time_value=request.POST.get("time"),
                 anonymous=request.POST.get("named") != "1")
-            messages.success(request, _("Visit planned. Confirm your arrival at the partner desk."))
+            messages.success(request, _("Visit planned. Confirm your arrival using Home or your Player QR."))
         elif action == "cancel_plan":
             presence.cancel_visit(business, player)
         else:

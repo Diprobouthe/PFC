@@ -63,17 +63,23 @@ function showVenueConfirmation(verification, retry){
   const venues=(verification&&verification.venues)||[];
   if(!panel||!venues.length)return;
   const accuracy=Math.round(Number(verification.reported_accuracy_metres)||0);
-  panel.innerHTML='<strong>{% translate "Confirm your Court Complex" %}</strong><span>{% translate "Your device location is not precise enough to distinguish between nearby PFC venues. Please confirm which Court Complex you are currently at." %} '+(accuracy?'(±'+accuracy+' m)':'')+'</span><div style="display:grid;gap:6px">'+venues.map(v=>'<button type="button" class="bb-cancel-going" style="text-align:left" data-confirm-venue="'+Number(v.id)+'">'+escapeStatusText(v.name)+'</button>').join('')+'</div>';
+  const typed = venues.some(v=>v.venue_id);
+  const title = typed ? '{% translate "Confirm your venue" %}' : '{% translate "Confirm your Court Complex" %}';
+  const hint = typed ? '{% translate "Please confirm which venue you are currently at." %}' : '{% translate "Your device location is not precise enough to distinguish between nearby PFC venues. Please confirm which Court Complex you are currently at." %}';
+  panel.innerHTML='<strong>'+title+'</strong><span>'+hint+' '+(accuracy?'(±'+accuracy+' m)':'')+'</span><div style="display:grid;gap:6px">'+venues.map(v=>'<button type="button" class="bb-cancel-going" style="text-align:left" data-confirm-venue="'+escapeStatusText(v.venue_id||Number(v.id))+'">'+escapeStatusText(v.name)+(v.venue_id?' ('+(v.venue_id.startsWith('business:')?'{% translate "Business" %}':'{% translate "Court Complex" %}')+')':'')+'</button>').join('')+'</div>';
   panel.style.display='flex';
   panel.querySelectorAll('[data-confirm-venue]').forEach(button=>button.addEventListener('click',()=>{
     clearVenueConfirmation();
-    return retry(Number(button.dataset.confirmVenue));
+    return retry(typed ? button.dataset.confirmVenue : Number(button.dataset.confirmVenue));
   }));
 }
 async function submitManualHere(position, confirmedCourtId, manualDetails){
   // No court or future date from the Going/browsing controls on initial GPS check-in.
   const payload={...manualDetails};
-  if(confirmedCourtId)payload.court_id=confirmedCourtId;
+  if(confirmedCourtId) {
+    if(payload.presence_scope==='all')payload.venue_id=confirmedCourtId;
+    else payload.court_id=confirmedCourtId;
+  }
   payload.latitude=position.coords.latitude;
   payload.longitude=position.coords.longitude;
   payload.accuracy=position.coords.accuracy;
@@ -96,7 +102,7 @@ async function submitManualHere(position, confirmedCourtId, manualDetails){
   }
   if(d.ok){
     manualHereState.succeeded=true;updateManualHereAvailability();
-    toast('✅ You\'re at '+d.court+'!');
+    toast('✅ You\'re at '+(d.venue||d.court)+'!');
     if(d.accuracy_notice)setTimeout(()=>toast('ℹ️ '+d.accuracy_notice),350);
     manualHereSuccess(d);
     return;
@@ -112,6 +118,7 @@ async function oneTapHere(){
   }
   if(typeof setGoingOpen==='function')setGoingOpen(false);
   const manualDetails={is_anonymous:!(document.getElementById('anon-toggle')?.checked ?? true)};
+  if(document.getElementById('btn-im-here')?.dataset.presenceScope==='all')manualDetails.presence_scope='all';
   clearVenueConfirmation();
   await runManualHere(null,null,manualDetails);
 }

@@ -214,3 +214,146 @@ class BusinessPresenceTests(TestCase):
         self.assertEqual(max(item["count"] or 0 for item in data["hourly"]), 3)
         self.assertNotIn("codename", str(data))
         self.assertNotIn(self.a.name, str(data))
+
+    def login_player(self, code):
+        session = self.client.session
+        session["player_codename"] = code
+        session["session_active"] = True
+        session.save()
+
+    def gps(self, **extra):
+        payload = {"presence_scope": "all", "latitude": 37.99, "longitude": 23.73,
+                   "accuracy": 5, **extra}
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse("billboard:api_im_here"), payload,
+                                    content_type="application/json")
+
+    def test_home_same_position_typed_selection_and_shared_reward(self):
+        # Deliberately overlapping typed targets, with potentially equal numeric IDs.
+        self.login_player(self.ca)
+        ambiguous = self.gps()
+        self.assertEqual(ambiguous.status_code, 409)
+        venues = ambiguous.json()["verification"]["venues"]
+        self.assertEqual({v["venue_id"] for v in venues},
+                         {f"court:{self.court.pk}", f"business:{self.shop.pk}", f"business:{self.other.pk}"})
+        selected = self.gps(venue_id=f"business:{self.shop.pk}", confirm_ambiguous_venue=True)
+        self.assertEqual(selected.status_code, 200, selected.content)
+        row = BillboardEntry.objects.get(pk=selected.json()["entry_id"])
+        self.assertEqual(row.business_id, self.shop.pk)
+        self.assertIsNone(row.court_complex_id)
+        self.assertEqual(row.location_verification, "user_confirmed_ambiguous")
+        self.assertTrue(row.is_anonymous)
+        self.assertFalse(current_presence().exists())
+        self.assertEqual(presence.public_context(self.shop)["total"], 1)
+        retry = self.gps(venue_id=f"business:{self.shop.pk}", confirm_ambiguous_venue=True)
+        self.assertEqual(retry.json()["entry_id"], row.pk)
+        court_response = self.gps(venue_id=f"court:{self.court.pk}", confirm_ambiguous_venue=True)
+        self.assertTrue(court_response.json()["ok"], court_response.content)
+        self.assertTrue(current_presence().filter(court_complex=self.court).exists())
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 1)
+        # Reverse order, for a different player.
+        self.login_player(self.cb)
+        self.court_presence(self.cb)
+        self.assertTrue(self.gps(venue_id=f"business:{self.shop.pk}", confirm_ambiguous_venue=True,
+                                 business_show_name=True, codename=self.ca).json()["ok"])
+        self.assertEqual(presence.public_context(self.shop)["names"], [self.b.name])
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 2)
+
+    def test_gps_rejects_unconfirmed_wrong_disabled_and_ineligible(self):
+        self.login_player(self.ca)
+        for kwargs in [
+            {"venue_id": "business:999999999", "confirm_ambiguous_venue": True},
+            {"latitude": 0, "longitude": 0, "venue_id": f"business:{self.shop.pk}", "confirm_ambiguous_venue": True},
+        ]:
+            self.assertFalse(self.gps(**kwargs).json()["ok"])
+        self.shop.presence_enabled = False
+        self.shop.save(update_fields=["presence_enabled"])
+        self.assertFalse(self.gps(venue_id=f"business:{self.shop.pk}", confirm_ambiguous_venue=True).json()["ok"])
+        self.login_player(self.cc)
+        self.assertEqual(self.gps(venue_id=f"business:{self.other.pk}",
+                                  confirm_ambiguous_venue=True).status_code, 403)
+        self.assertFalse(BillboardEntry.objects.filter(action_type="AT_BUSINESS").exists())
+
+    def test_legacy_court_api_remains_court_only(self):
+        self.login_player(self.ca)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("billboard:api_im_here"),
+                {"latitude": 37.99, "longitude": 23.73}, content_type="application/json")
+        self.assertTrue(response.json()["ok"], response.content)
+        self.assertEqual(response.json()["court_id"], self.court.pk)
+        self.assertFalse(BillboardEntry.objects.filter(business__isnull=False).exists())
+
+    def test_coarse_lookup_includes_pilot_businesses_only(self):
+        self.login_player(self.ca)
+        self.other.presence_enabled = False
+        self.other.save(update_fields=["presence_enabled"])
+        private = self.make_shop("Private")
+        private.discoverable = False
+        private.save(update_fields=["discoverable"])
+        response = self.client.post(reverse("home_presence_candidates"),
+            {"latitude": 37.99, "longitude": 23.73}, content_type="application/json")
+        self.assertEqual({v["venue_id"] for v in response.json()["venues"]},
+                         {f"court:{self.court.pk}", f"business:{self.shop.pk}"})
+        self.assertFalse(BillboardEntry.objects.exists())
+
+    def test_advanced_owner_only_private_aggregates(self):
+        from .partner_access import OWNER_SESSION_KEY
+        self.access.owner_pin_hash = "configured"
+        self.access.save(update_fields=["owner_pin_hash"])
+        url = reverse("community:partner_presence", args=[self.access.link_id])
+        session = self.client.session
+        session[SESSION_KEY] = {"link": str(self.access.link_id), "version": self.access.version,
+                                "expires": timezone.now().timestamp()+3600}
+        session[OWNER_SESSION_KEY] = {"link": str(self.access.link_id), "version": self.access.owner_version,
+                                      "expires": timezone.now().timestamp()+3600}
+        session.save()
+        self.checkin(self.a)
+        basic = self.client.get(url)
+        self.assertTrue(basic.context["owner"])
+        self.assertFalse(basic.context["advanced_owner"])
+        self.assertIsNone(basic.context["advanced_stats"])
+        self.shop.plan = Sponsor.Plan.ADVANCED
+        self.shop.save(update_fields=["plan"])
+        advanced = self.client.get(url)
+        self.assertTrue(advanced.context["advanced_owner"])
+        stats = advanced.context["advanced_stats"]
+        self.assertEqual(stats["unique_visitors"], 1)
+        self.assertEqual(stats["visits"], 1)
+        self.assertNotIn(self.ca, str(stats))
+        session = self.client.session
+        session.pop(OWNER_SESSION_KEY)
+        session.save()
+        self.assertIsNone(self.client.get(url).context["advanced_stats"])
+
+    def test_unverified_manual_business_entry_is_rejected(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BillboardEntry.objects.create(codename=self.ca, business=self.shop, action_type="AT_BUSINESS")
+
+    def test_single_business_manual_gps_and_plan_completion(self):
+        self.login_player(self.ca)
+        self.court.operational_enabled = False
+        self.court.save(update_fields=["operational_enabled"])
+        self.other.presence_enabled = False
+        self.other.save(update_fields=["presence_enabled"])
+        plan = presence.plan_visit(self.shop, self.a, mode="plus30")
+        response = self.gps()
+        self.assertEqual(response.status_code, 200, response.content)
+        row = BillboardEntry.objects.get(pk=response.json()["entry_id"])
+        self.assertEqual(row.location_verification, "normal_radius")
+        plan.refresh_from_db()
+        self.assertEqual(plan.going_status, "arrived")
+        self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 1)
+        self.assertEqual(presence.public_context(self.shop)["names"], [])
+
+    def test_identical_numeric_ids_do_not_choose_the_wrong_venue(self):
+        shared_id = 900001
+        court = CourtComplex.objects.create(pk=shared_id, name="Adjacent court",
+                                           latitude=37.99, longitude=23.73)
+        business = Sponsor.objects.create(pk=shared_id, name="Adjacent shop",
+            public_address="Athens", latitude=37.99, longitude=23.73,
+            discoverable=True, presence_enabled=True)
+        self.login_player(self.ca)
+        response = self.gps(venue_id=f"business:{shared_id}", confirm_ambiguous_venue=True)
+        self.assertTrue(response.json()["ok"], response.content)
+        self.assertTrue(BillboardEntry.objects.filter(business=business, court_complex__isnull=True).exists())
+        self.assertFalse(BillboardEntry.objects.filter(court_complex=court).exists())

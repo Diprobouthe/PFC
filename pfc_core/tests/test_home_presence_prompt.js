@@ -21,16 +21,17 @@ function harness({enabled = false, eligible = true, permission = "granted"} = {}
             replaceChildren() { this.children = []; },
             querySelector(selector) {
                 if (selector === "[name=csrfmiddlewaretoken]") return {value:"token"};
+                if (selector === "input:checked") return this.children.flatMap(x=>x.children||[]).find(x=>x.checked)||null;
                 return null;
             }
         };
     }
     const ids = {};
     for (const id of ["homePresenceConfig", "homePresenceConsent", "homePresenceOptIn",
-        "homePresencePrompt", "homePresenceCourts", "homePresenceConfirm",
+        "homePresencePrompt", "homePresenceQuestion", "homePresenceCourts", "homePresenceConfirm",
         "homePresenceDismiss", "homePresenceName", "homePresenceFeedback"]) ids[id] = node();
     ids.homePresenceConfig.textContent = JSON.stringify({player_id:1, radius:200, eligible, show_name:true});
-    ids.homePresencePrompt.dataset = {url:"/check-in", candidatesUrl:"/candidates", error:"error", success:"success"};
+    ids.homePresencePrompt.dataset = {url:"/check-in", candidatesUrl:"/candidates", error:"error", success:"success", questionAt:"Are you at __VENUE__?", questionChoose:"Which venue?", businessLabel:"Business", courtLabel:"Court"};
     if (!eligible) delete ids.homePresencePrompt;
     const pos = {coords:{latitude:37.99487,longitude:23.73491,accuracy:12}, timestamp:Date.now()};
     let locations = 0;
@@ -86,6 +87,39 @@ function answer(h, index, venues, truncated=false) {
     assert.equal(payload.accuracy,h.pos.coords.accuracy);
     assert.equal(payload.court_id,1);
     h.pending[1]({ok:true,json:async()=>({ok:true})});
+    await tick();
+
+    const business = harness({enabled:true});
+    await tick();
+    answer(business,0,[{id:7,venue_id:"business:7",name:"Godzilla",latitude:37.995,longitude:23.735}]);
+    await tick();
+    assert.equal(business.ids.homePresenceQuestion.textContent,"Are you at Godzilla?");
+    assert.equal(business.ids.homePresenceName.checked,false,"anonymous by default");
+    business.ids.homePresenceConfirm.events.click();
+    const businessPayload = JSON.parse(business.requests[1].opts.body);
+    assert.equal(businessPayload.venue_id,"business:7");
+    assert.equal(businessPayload.presence_scope,"all");
+    assert.equal(businessPayload.business_show_name,false);
+    business.pending[1]({ok:true,json:async()=>({ok:true})});
+    await tick();
+
+    const overlapping = harness({enabled:true});
+    await tick();
+    answer(overlapping,0,[
+        {id:7,venue_id:"court:7",name:"Lab",latitude:37.995,longitude:23.735},
+        {id:7,venue_id:"business:7",name:"Godzilla",latitude:37.995,longitude:23.735}
+    ]);
+    await tick();
+    assert.equal(overlapping.ids.homePresenceConfirm.disabled,true);
+    const radios = overlapping.ids.homePresenceCourts.children.map(label=>label.children[0]);
+    assert.deepEqual(radios.map(r=>r.value).sort(),["business:7","court:7"]);
+    const selected = radios.find(r=>r.value==="business:7");
+    selected.checked = true;
+    selected.events.change();
+    assert.equal(overlapping.ids.homePresenceQuestion.textContent,"Are you at Godzilla?");
+    overlapping.ids.homePresenceConfirm.events.click();
+    assert.equal(JSON.parse(overlapping.requests[1].opts.body).venue_id,"business:7");
+    overlapping.pending[1]({ok:true,json:async()=>({ok:true})});
     await tick();
 
     const revoked = harness({enabled:true});

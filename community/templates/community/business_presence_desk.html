@@ -11,10 +11,21 @@
 <p>{% translate "Scan the customer's Player QR with their permission and confirm their physical presence. No purchase is required. The same daily CB limit applies at courts and businesses." %}</p>
 <button type="button" onclick="openQrScanner()">▦ {% translate "Scan Player QR" %}</button>
 <p id="locationStatus" role="status"></p>
-{% if owner %}
+{% if advanced_owner %}
 <h2>{% translate "Last seven days" %}</h2>
 <table><thead><tr><th>{% translate "Date" %}</th><th>{% translate "Check-ins" %}</th><th>{% translate "Unique visitors" %}</th></tr></thead>
 <tbody>{% for row in stats %}<tr><td>{{ row.day|date:"d/m/Y" }}</td><td>{{ row.visits }}</td><td>{{ row.unique_visitors }}</td></tr>{% endfor %}</tbody></table>
+<h2>{% translate "Last 30 days" %}</h2>
+<table><tbody>
+<tr><th>{% translate "Check-ins" %}</th><td>{{ advanced_stats.visits }}</td></tr>
+<tr><th>{% translate "Unique visitors" %}</th><td>{{ advanced_stats.unique_visitors }}</td></tr>
+<tr><th>{% translate "Returning visitors (different days)" %}</th><td>{{ advanced_stats.returning_visitors }}</td></tr>
+<tr><th>{% translate "Estimated presence hours" %}</th><td>{{ advanced_stats.estimated_presence_hours }}</td></tr>
+<tr><th>{% translate "Average estimated minutes per check-in" %}</th><td>{{ advanced_stats.average_presence_minutes }}</td></tr>
+</tbody></table>
+<p>{% translate "Estimates use recorded check-ins, departure when recorded, and the two-hour presence window. They are not measured customer dwell times." %}</p>
+<h3>{% translate "Unique visitors by check-in hour" %}</h3>
+<table><tbody>{% for row in advanced_stats.hourly %}<tr><th>{{ row.hour }}</th><td>{{ row.visitors }}</td></tr>{% endfor %}</tbody></table>
 {% endif %}
 <form id="presenceForm" method="post" action="{{ confirm_url }}" hidden>{% csrf_token %}
 <input type="hidden" name="confirmation"><input type="hidden" name="latitude"><input type="hidden" name="longitude"></form>

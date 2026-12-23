@@ -1,5 +1,6 @@
 {% load i18n %}
 <button type="button" class="{% if compact %}home-coming-btn{% else %}bb-onetap-btn bb-btn-here{% endif %}" id="btn-im-here" onclick="oneTapHere()" disabled
+  {% if compact %}data-presence-scope="all"{% endif %}
   data-ready-label="{% translate "I'm here" %}" data-busy-label="{% translate "Locating you…" %}" data-success-label="{% translate "You're here!" %}">
   {% if not compact %}<i class="fas fa-map-marker-alt bb-btn-icon" aria-hidden="true"></i>{% endif %}
   <span class="bb-btn-label" id="here-label" aria-live="polite">{% translate "I'm here" %}</span>
