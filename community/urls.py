@@ -3,8 +3,12 @@ from . import task_views, market_views, admin_grant_views, partner_views, treasu
 
 from . import business_views, remote_discount_views, representative_views, business_presence_views
 
+from . import evidence_review_views
+
 app_name = "community"
 urlpatterns = [
+    path('businesses/<int:business_id>/evaluation/', evidence_review_views.review, name='evidence_review'),
+    path('partner/<uuid:link_id>/evaluations/', evidence_review_views.owner_reviews, name='evidence_owner'),
     path("businesses/nearby/", business_views.nearby_businesses, name="nearby_businesses"),
     path("businesses/nearby/search/", business_views.nearby_businesses_search, name="nearby_businesses_search"),
     path("businesses/", business_views.business_directory, name="business_directory"),
