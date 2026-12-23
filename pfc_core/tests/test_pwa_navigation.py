@@ -28,6 +28,17 @@ class PWANavigationPolicyTests(SimpleTestCase):
         ):
             self.assertEqual(self.context(name, args), {}, name)
 
+    def test_business_routes_use_contextual_navigation(self):
+        for name, args in (
+            ("community:nearby_businesses", None),
+            ("community:business_directory", None),
+            ("community:business_detail", [1]),
+        ):
+            context = self.context(name, args)
+            self.assertEqual(context["pwa_nav_section"], "business")
+            self.assertFalse(context["pwa_nav_wallet"])
+        self.assertEqual(self.context("home")["pwa_nav_section"], "home")
+
     def test_special_builders_have_no_bottom_bar(self):
         for param in ("task", "purchase"):
             request = RequestFactory().get(reverse("invites:hub"), {param: "1"})

@@ -1801,3 +1801,93 @@ msgstr "Στατιστικά επισκεπτών PFC"
 
 msgid "These figures describe PFC check-ins, not total business footfall."
 msgstr "Τα στοιχεία αφορούν check-ins του PFC, όχι τη συνολική κίνηση της επιχείρησης."
+
+msgid "Information"
+msgstr "Πληροφορίες"
+
+msgid "Reviews"
+msgstr "Κριτικές"
+
+msgid "Website"
+msgstr "Ιστοσελίδα"
+
+msgid "Message"
+msgstr "Μήνυμα"
+
+msgid "Directions"
+msgstr "Οδηγίες"
+
+msgid "Message business"
+msgstr "Μήνυμα στην επιχείρηση"
+
+msgid "I'm going there"
+msgstr "Θα πάω"
+
+msgid "Manage planned visit"
+msgstr "Διαχείριση επίσκεψης"
+
+msgid "Your planned arrival"
+msgstr "Η επίσκεψή σου"
+
+msgid "Date"
+msgstr "Ημερομηνία"
+
+msgid "Arrival time"
+msgstr "Ώρα άφιξης"
+
+msgid "Show my name and planned time publicly"
+msgstr "Εμφάνιση ονόματος και προγραμματισμένης ώρας δημόσια"
+
+msgid "Save planned visit"
+msgstr "Αποθήκευση επίσκεψης"
+
+msgid "In 30 minutes"
+msgstr "Σε 30 λεπτά"
+
+msgid "Planning a visit does not earn CB. Confirm your actual visit using Home or your Player QR."
+msgstr "Ο προγραμματισμός επίσκεψης δεν αποδίδει CB. Επιβεβαίωσε την άφιξή σου από την αρχική σελίδα ή με το προσωπικό σου QR."
+
+msgid "Cancel planned visit"
+msgstr "Ακύρωση επίσκεψης"
+
+msgid "Visitor check-in"
+msgstr "Παρουσία επισκέπτη"
+
+msgid "Check in using Home arrival hints or the shared I’m here button. The authorized partner desk can also scan your Player QR. Presence is anonymous by default."
+msgstr "Δήλωσε παρουσία από την αρχική σελίδα ή το κουμπί «Είμαι εδώ». Ο εξουσιοδοτημένος συνεργάτης μπορεί επίσης να σαρώσει το προσωπικό σου QR. Η παρουσία είναι ανώνυμη εξ ορισμού."
+
+msgid "Show my name"
+msgstr "Εμφάνιση ονόματος"
+
+msgid "Hide my name"
+msgstr "Απόκρυψη ονόματος"
+
+msgid "Leave"
+msgstr "Αποχώρηση"
+
+msgid "Planning to visit"
+msgstr "Προγραμματισμένες επισκέψεις"
+
+msgid "Reservation / coupon request"
+msgstr "Κράτηση / αίτημα κουπονιού"
+
+msgid "Write a review"
+msgstr "Γράψε αξιολόγηση"
+
+msgid "You can rate this business after it confirms the use of your PFC coupon."
+msgstr "Μπορείς να αξιολογήσεις την επιχείρηση αφού επιβεβαιώσει τη χρήση του κουπονιού σου."
+
+msgid "Near me"
+msgstr "Κοντά μου"
+
+msgid "Privileges"
+msgstr "Προνόμια"
+
+msgid "More"
+msgstr "Περισσότερα"
+
+msgid "Less"
+msgstr "Λιγότερα"
+
+msgid "Rating"
+msgstr "Αξιολόγηση"
