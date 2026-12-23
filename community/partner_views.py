@@ -62,6 +62,8 @@ def _render(request, access, error=""):
         context["live_status"] = BusinessLiveStatus.current_for(access.sponsor)
         context["live_choices"] = BusinessLiveStatus.Activity.choices
     if owner:
+        from .evidence_review_views import enabled
+        context["evidence_enabled"] = enabled()
         context.update(owner_wallet(access.sponsor_id))
         context["representative_request"] = representative_services.pending_invitations().filter(
             sponsor_id=access.sponsor_id).select_related("player").first()
