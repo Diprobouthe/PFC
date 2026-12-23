@@ -9,7 +9,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_GET
 from invites.views import _get_current_player
 from .business_views import _published_businesses
-from .models import EvidenceBusinessReview
+from .models import EvidenceBusinessReview, EvidenceReviewRollout
 from .partner_views import _access
 from .partner_access import owner_matches
 from .review_integration import business_questionnaire, verified_visit
@@ -19,7 +19,8 @@ from .review_readout import business_readout
 
 
 def enabled():
-    return getattr(settings, "EVIDENCE_BUSINESS_REVIEWS_ENABLED", False)
+    value = EvidenceReviewRollout.objects.filter(pk=1).values_list("enabled", flat=True).first()
+    return getattr(settings, "EVIDENCE_BUSINESS_REVIEWS_ENABLED", False) if value is None else value
 
 
 def greek():
