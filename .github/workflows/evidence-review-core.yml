@@ -6,6 +6,9 @@ on:
       - 'community/test_review_evaluation.py'
       - 'community/review_calibration.py'
       - 'community/test_review_calibration.py'
+      - 'community/review_questionnaires.py'
+      - 'community/review_integration.py'
+      - 'community/test_review_questionnaires.py'
       - '.github/workflows/evidence-review-core.yml'
 jobs:
   mathematics:
@@ -15,4 +18,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest community.test_review_evaluation community.test_review_calibration -v
+      - run: python -m unittest community.test_review_evaluation community.test_review_calibration community.test_review_questionnaires -v
