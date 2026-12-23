@@ -161,6 +161,7 @@ class SponsorAccess(models.Model):
     pin_hash = models.CharField(max_length=128, blank=True)
     owner_pin_hash = models.CharField(max_length=128, blank=True)
     owner_version = models.PositiveBigIntegerField(default=1)
+    owner_reviews_seen_at = models.DateTimeField(null=True, blank=True)
     owner_failed_attempts = models.PositiveSmallIntegerField(default=0)
     owner_locked_until = models.DateTimeField(null=True, blank=True)
     player_sponsorship_enabled = models.BooleanField(default=False)
