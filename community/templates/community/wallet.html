@@ -14,7 +14,33 @@
 <details class="cb-wallet-fold"><summary><i class="fas fa-users" aria-hidden="true"></i> {% translate "My Collective Purchases" %}</summary><a class="cb-wallet-row" href="{% url 'community:collective_list' %}">{% translate "My Collective Purchases" %}</a></details>
 <details class="cb-wallet-fold"><summary><i class="fas fa-heart" aria-hidden="true"></i> {% translate "Donate CB" %}</summary>{% include "community/partials/treasury_card.html" %}</details>
 </div>
-<details class="cb-wallet-fold cb-collection mt-2"><summary><i class="fas fa-ellipsis-h" aria-hidden="true"></i> {% translate "Chinese Boules banknotes" %}</summary>
+{% get_current_language as museum_language %}
+<details class="cb-wallet-fold cb-collection mt-2"><summary><i class="fas fa-landmark" aria-hidden="true"></i> {% if museum_language == "el" %}Το μικρό μουσείο των CB{% else %}The little CB museum{% endif %}</summary>
+<article class="cb-museum small">
+{% if museum_language == "el" %}
+<h2 class="h6">Χριστούγεννα 2024 — Εκεί όπου ξεκίνησαν όλα</h2>
+<p>Στο Χειμερινό Τουρνουά της πετΑ, το πετάνκ έγινε το εργαστήριο ενός κοινωνικού πειράματος. Οι συμμετέχοντες βίωσαν διαφορετικά οικονομικά συστήματα, συνεργάστηκαν, δανείστηκαν, επένδυσαν και αντιμετώπισαν αιφνίδιες οικονομικές ανατροπές.</p>
+<p>Το μέσο συναλλαγής τους ήταν η Κινέζικη Μπούλα, ένα νόμισμα χωρίς προκαθορισμένη πραγματική αξία. Την αξία του κλήθηκαν να καθορίσουν οι ίδιοι, μέσα από έναν ανώνυμο κουμπαρά με την επιγραφή «Δώστε αξία στα δώρα σας».</p>
+<h2 class="h6">Η γέννηση του PFC</h2>
+<p>Το ίδιο πείραμα ανέδειξε ένα ακόμη ερώτημα: μπορεί μια κοινότητα να λειτουργεί χωρίς να εξαρτάται διαρκώς από εκείνους που τη διοικούν;</p>
+<p>Από αυτή την ανάγκη γεννήθηκε το PFC, με στόχο να δώσει στα μέλη της κοινότητας τα εργαλεία της αυτοοργάνωσης.</p>
+<h2 class="h6">2026 — Community Benefits</h2>
+<p>Οι Κινέζικες Μπούλες εξελίχθηκαν σε έναν μηχανισμό που συνδέει τη φυσική δραστηριότητα, την κοινωνική συμμετοχή και την τοπική οικονομία.</p>
+<p>Τα χαρτονομίσματα που εκτίθενται εδώ είναι τα αυθεντικά σχέδια του 2024.</p>
+<p><strong>Chinese Boules → Community Benefits</strong><br><em>Τα αρχικά έμειναν ίδια. Το πείραμα συνεχίζεται.</em></p>
+{% else %}
+<h2 class="h6">Christmas 2024 — Where it all began</h2>
+<p>At petA's Winter Tournament, pétanque became the laboratory for a social experiment. Participants experienced different economic systems, cooperated, borrowed, invested and faced sudden economic upheavals.</p>
+<p>Their medium of exchange was the Chinese Boule, a currency with no predetermined real-world value. Participants were invited to determine its value themselves through an anonymous collection box bearing the words “Give value to your gifts”.</p>
+<h2 class="h6">The birth of PFC</h2>
+<p>The same experiment raised another question: can a community function without constantly depending on those who run it?</p>
+<p>PFC was born from that need, with the aim of giving community members the tools to organise themselves.</p>
+<h2 class="h6">2026 — Community Benefits</h2>
+<p>Chinese Boules evolved into a mechanism connecting physical activity, social participation and the local economy.</p>
+<p>The banknotes exhibited here are the original 2024 designs.</p>
+<p><strong>Chinese Boules → Community Benefits</strong><br><em>The initials stayed the same. The experiment continues.</em></p>
+{% endif %}
+</article>
 <div class="cb-collection-head"><h2 class="h6 mb-0">{% translate "Chinese Boules banknotes" %}</h2><small class="text-muted">{% translate "Christmas Edition 2024" %}</small></div>
 <div class="cb-notes">
 <figure><img src="{% static 'community/chinese-boule-1.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="1 CB"><figcaption>1 CB</figcaption></figure>
