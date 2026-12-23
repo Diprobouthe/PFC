@@ -4,6 +4,7 @@ import uuid
 from decimal import Decimal
 from django import forms
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -16,7 +17,7 @@ from django.utils import formats, timezone
 from teams.models import Player
 from .integration import pilot_config
 from .sponsor_services import grant_player, impact_rows, owner_wallet
-from .models import LedgerEntry, MarketOrder, SponsorAccess, Wallet
+from .models import BusinessLiveStatus, LedgerEntry, MarketOrder, SponsorAccess, Wallet
 from .partner_access import (authenticate_partner, grant_session, session_matches, SESSION_KEY,
     authenticate_owner, grant_owner_session, owner_matches, OWNER_SESSION_KEY)
 from .market_redemption import preview_partner_collection, redeem_partner_collection
@@ -57,6 +58,9 @@ def _render(request, access, error=""):
         "discount_enabled": issuance_enabled(sponsor_id=access.sponsor_id),
         "presence_enabled": business_presence.enabled(access.sponsor),
     }
+    if allowed:
+        context["live_status"] = BusinessLiveStatus.current_for(access.sponsor)
+        context["live_choices"] = BusinessLiveStatus.Activity.choices
     if owner:
         context.update(owner_wallet(access.sponsor_id))
         context["representative_request"] = representative_services.pending_invitations().filter(
@@ -107,6 +111,19 @@ def _render(request, access, error=""):
 def desk(request, link_id):
     access = _access(link_id)
     if request.method == "POST":
+        if request.POST.get("action") == "live_status":
+            activity = request.POST.get("activity")
+            if activity not in (*BusinessLiveStatus.Activity.values, ""):
+                return JsonResponse({"error": _("Invalid request.")}, status=400)
+            with transaction.atomic():
+                # Serialize updates and respect PIN rotation/revocation.
+                locked = get_object_or_404(SponsorAccess.objects.select_for_update()
+                    .select_related("sponsor"), pk=access.pk)
+                if not session_matches(request.session, locked):
+                    return JsonResponse({"error": _("Sign in again.")}, status=403)
+                BusinessLiveStatus.objects.update_or_create(
+                    sponsor=locked.sponsor, defaults={"activity": activity})
+            return redirect("community:partner", link_id=link_id)
         if request.POST.get("action") == "logout":
             request.session.pop(SESSION_KEY, None)
             request.session.pop(OWNER_SESSION_KEY, None)

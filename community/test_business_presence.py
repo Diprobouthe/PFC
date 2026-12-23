@@ -11,7 +11,7 @@ from friendly_games.models import PlayerCodename
 from pfc_core.qr_utils import generate_player_token
 from . import business_presence as presence
 from .integration import process_presence
-from .models import LedgerTransaction, Sponsor, SponsorAccess
+from .models import BusinessLiveStatus, LedgerTransaction, Sponsor, SponsorAccess
 from .partner_access import configure_access, SESSION_KEY
 from .services import EconomyError
 from .tests import make_players
@@ -68,7 +68,8 @@ class BusinessPresenceTests(TestCase):
         row = self.checkin(self.a)
         self.assertIsNone(row.court_complex_id)
         self.assertEqual(presence.public_context(self.shop)["names"], [])
-        self.assertEqual(presence.public_context(self.shop)["total"], 1)
+        self.assertTrue(presence.public_context(self.shop, self.a)["own_current"])
+        self.assertNotIn("total", presence.public_context(self.shop))
         self.assertFalse(presence.public_context(self.shop, self.b)["own_current"])
         presence.change_own_presence(self.shop, self.b, "named")
         self.assertEqual(presence.public_context(self.shop)["names"], [])
@@ -77,7 +78,7 @@ class BusinessPresenceTests(TestCase):
         presence.change_own_presence(self.shop, self.a, "anonymous")
         self.assertEqual(presence.public_context(self.shop)["names"], [])
         presence.change_own_presence(self.shop, self.a, "leave")
-        self.assertEqual(presence.public_context(self.shop)["total"], 0)
+        self.assertFalse(presence.public_context(self.shop, self.a)["own_current"])
 
     def test_replay_does_not_reopen_or_mint(self):
         token = self.scan(self.a)
@@ -123,7 +124,7 @@ class BusinessPresenceTests(TestCase):
         today = presence.aggregate_stats(self.shop)[0]
         self.assertEqual((today["visits"], today["unique_visitors"]), (3, 2))
         BillboardEntry.objects.filter(business=self.shop).update(created_at=timezone.now()-timedelta(hours=3))
-        self.assertEqual(presence.public_context(self.shop)["total"], 0)
+        self.assertFalse(presence.public_context(self.shop, self.a)["own_current"])
 
     def test_staff_session_required_and_stats_owner_only(self):
         desk = reverse("community:partner_presence", args=[self.access.link_id])
@@ -150,8 +151,9 @@ class BusinessPresenceTests(TestCase):
         plan = presence.plan_visit(self.shop, self.a, mode="plus30")
         process_presence(plan.pk)
         self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 0)
-        self.assertEqual(presence.public_context(self.shop)["total"], 0)
-        self.assertEqual(presence.public_context(self.shop)["going_total"], 1)
+        self.assertFalse(presence.public_context(self.shop, self.a)["own_current"])
+        self.assertTrue(presence.public_context(self.shop, self.a)["own_plan"])
+        self.assertNotIn("going_total", presence.public_context(self.shop))
         self.assertEqual(presence.public_context(self.shop)["plans"], [])
         self.assertTrue(presence.public_context(self.shop, self.a)["own_plan"])
         self.assertEqual(presence.public_context(self.shop, self.b)["own_plan"], None)
@@ -166,7 +168,8 @@ class BusinessPresenceTests(TestCase):
         self.assertFalse(first.is_active)
         self.assertEqual(presence.public_context(self.shop)["plans"][0]["name"], self.a.name)
         presence.cancel_visit(self.shop, self.b)
-        self.assertEqual(presence.public_context(self.shop)["going_total"], 1)
+        self.assertTrue(presence.public_context(self.shop, self.a)["own_plan"])
+        self.assertNotIn("going_total", presence.public_context(self.shop))
         other = presence.plan_visit(self.other, self.a, mode="plus30")
         self.checkin(self.a)
         replacement.refresh_from_db()
@@ -174,7 +177,7 @@ class BusinessPresenceTests(TestCase):
         self.assertEqual(replacement.going_status, "arrived")
         self.assertFalse(replacement.is_active)
         self.assertTrue(other.is_active)
-        self.assertEqual(presence.public_context(self.shop)["going_total"], 0)
+        self.assertIsNone(presence.public_context(self.shop, self.a)["own_plan"])
         self.assertEqual(LedgerTransaction.objects.filter(reason="presence").count(), 1)
         presence.cancel_visit(self.other, self.a)
         other.refresh_from_db()
@@ -183,7 +186,7 @@ class BusinessPresenceTests(TestCase):
     def test_plan_expiration_and_disabled_business(self):
         plan = presence.plan_visit(self.shop, self.a, mode="plus30")
         BillboardEntry.objects.filter(pk=plan.pk).update(arrival_at=timezone.now()-timedelta(hours=3))
-        self.assertEqual(presence.public_context(self.shop)["going_total"], 0)
+        self.assertIsNone(presence.public_context(self.shop, self.a)["own_plan"])
         with self.assertRaises(EconomyError):
             presence.plan_visit(self.shop, self.a, mode="manual", date_value="2000-01-01", time_value="12:00")
         self.shop.presence_enabled = False
@@ -192,7 +195,7 @@ class BusinessPresenceTests(TestCase):
             presence.plan_visit(self.shop, self.a, mode="plus30")
         self.assertEqual(self.client.get(reverse("community:business_presence_usage", args=[self.shop.pk])).status_code, 404)
 
-    def test_public_usage_counts_distinct_verified_visitors_and_masks_small_groups(self):
+    def test_private_usage_counts_distinct_verified_visitors_and_masks_small_groups(self):
         row = self.checkin(self.a)
         other = self.checkin(self.b)
         plan = presence.plan_visit(self.shop, self.c, mode="plus30")
@@ -208,7 +211,8 @@ class BusinessPresenceTests(TestCase):
             presence_source="partner_checkin", location_verification="partner_attested")
         duplicate = self.checkin(self.a)
         BillboardEntry.objects.filter(pk__in=[third.pk, duplicate.pk]).update(created_at=past)
-        data = self.client.get(reverse("community:business_presence_usage", args=[self.shop.pk])).json()
+        self.assertEqual(self.client.get(reverse("community:business_presence_usage", args=[self.shop.pk])).status_code, 404)
+        data = presence.public_usage(self.shop)
         self.assertEqual(data["total_7d"], 3)
         self.assertEqual(data["total_30d"], 3)
         self.assertEqual(max(item["count"] or 0 for item in data["hourly"]), 3)
@@ -244,7 +248,8 @@ class BusinessPresenceTests(TestCase):
         self.assertEqual(row.location_verification, "user_confirmed_ambiguous")
         self.assertTrue(row.is_anonymous)
         self.assertFalse(current_presence().exists())
-        self.assertEqual(presence.public_context(self.shop)["total"], 1)
+        self.assertTrue(presence.public_context(self.shop, self.a)["own_current"])
+        self.assertNotIn("total", presence.public_context(self.shop))
         retry = self.gps(venue_id=f"business:{self.shop.pk}", confirm_ambiguous_venue=True)
         self.assertEqual(retry.json()["entry_id"], row.pk)
         court_response = self.gps(venue_id=f"court:{self.court.pk}", confirm_ambiguous_venue=True)
@@ -308,6 +313,8 @@ class BusinessPresenceTests(TestCase):
                                       "expires": timezone.now().timestamp()+3600}
         session.save()
         self.checkin(self.a)
+        analytics_url = reverse("community:partner_presence_usage", args=[self.access.link_id])
+        self.assertEqual(self.client.get(analytics_url).status_code, 404)
         basic = self.client.get(url)
         self.assertTrue(basic.context["owner"])
         self.assertFalse(basic.context["advanced_owner"])
@@ -316,6 +323,8 @@ class BusinessPresenceTests(TestCase):
         self.shop.save(update_fields=["plan"])
         advanced = self.client.get(url)
         self.assertTrue(advanced.context["advanced_owner"])
+        self.assertEqual(self.client.get(analytics_url).json()["current"], 1)
+        self.assertEqual(self.client.get(reverse("community:partner_presence_usage", args=[self.other.partner_access.link_id])).status_code, 404)
         stats = advanced.context["advanced_stats"]
         self.assertEqual(stats["unique_visitors"], 1)
         self.assertEqual(stats["visits"], 1)
@@ -324,6 +333,7 @@ class BusinessPresenceTests(TestCase):
         session.pop(OWNER_SESSION_KEY)
         session.save()
         self.assertIsNone(self.client.get(url).context["advanced_stats"])
+        self.assertEqual(self.client.get(analytics_url).status_code, 404)
 
     def test_unverified_manual_business_entry_is_rejected(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -357,3 +367,35 @@ class BusinessPresenceTests(TestCase):
         self.assertTrue(response.json()["ok"], response.content)
         self.assertTrue(BillboardEntry.objects.filter(business=business, court_complex__isnull=True).exists())
         self.assertFalse(BillboardEntry.objects.filter(court_complex=court).exists())
+
+    def test_business_live_report_staff_scope_and_expiry(self):
+        desk = reverse("community:partner", args=[self.access.link_id])
+        public = reverse("community:business_detail", args=[self.shop.pk])
+        data = {"action": "live_status", "activity": "lively"}
+        self.assertEqual(self.client.post(desk, data).status_code, 403)
+        self.assertFalse(BusinessLiveStatus.objects.exists())
+        session = self.client.session
+        session[SESSION_KEY] = {"link": str(self.access.link_id), "version": self.access.version,
+                                "expires": timezone.now().timestamp()+3600}
+        session.save()
+        self.assertEqual(self.client.post(reverse("community:partner", args=[self.other.partner_access.link_id]), data).status_code, 403)
+        self.assertEqual(self.client.post(desk, {"action": "live_status", "activity": "invalid"}).status_code, 400)
+        for activity in BusinessLiveStatus.Activity.values:
+            self.assertEqual(self.client.post(desk, {"action": "live_status", "activity": activity}).status_code, 302)
+            self.assertEqual(BusinessLiveStatus.current_for(self.shop).activity, activity)
+        self.assertEqual(BusinessLiveStatus.objects.count(), 1)
+        self.assertContains(self.client.get(public), 'id="business-live-report"')
+        self.assertNotContains(self.client.get(public), 'id="business-usage"')
+        self.assertNotIn("total", self.client.get(public).context["live_presence"])
+        self.assertEqual(self.client.get(reverse("community:business_presence_usage", args=[self.shop.pk])).status_code, 404)
+        BusinessLiveStatus.objects.update(updated_at=timezone.now()-timedelta(minutes=30))
+        self.assertIsNone(BusinessLiveStatus.current_for(self.shop))
+        self.assertNotContains(self.client.get(public), 'id="business-live-report"')
+        self.assertEqual(BusinessLiveStatus.objects.count(), 1)
+        self.client.post(desk, data)
+        self.client.post(desk, {"action": "live_status", "activity": ""})
+        self.assertIsNone(BusinessLiveStatus.current_for(self.shop))
+        self.assertFalse(BillboardEntry.objects.filter(business=self.shop).exists())
+        self.assertFalse(LedgerTransaction.objects.filter(reason="presence").exists())
+        configure_access(self.shop, pin="87654321")
+        self.assertEqual(self.client.post(desk, data).status_code, 403)

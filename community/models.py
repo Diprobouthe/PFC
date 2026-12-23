@@ -1,5 +1,6 @@
 """Internal, non-redeemable Community Credits (1 CC = 1000 units)."""
 import uuid
+from datetime import timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -90,6 +91,26 @@ class Sponsor(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class BusinessLiveStatus(models.Model):
+    """Latest qualitative report from authorized business staff, not visitor counts."""
+
+    class Activity(models.TextChoices):
+        CALM = "calm", _("Calm")
+        LIVELY = "lively", _("Lively")
+        VERY_LIVELY = "very_lively", _("Very lively")
+        FULL = "full", _("Full")
+
+    sponsor = models.OneToOneField(Sponsor, on_delete=models.CASCADE, related_name="live_status")
+    activity = models.CharField(max_length=12, choices=Activity.choices, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def current_for(cls, sponsor):
+        from django.utils import timezone
+        return cls.objects.filter(sponsor=sponsor, activity__in=cls.Activity.values,
+            updated_at__gt=timezone.now() - timedelta(minutes=30)).first()
 
 
 class BusinessRating(models.Model):

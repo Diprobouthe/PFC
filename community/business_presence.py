@@ -154,9 +154,9 @@ def public_context(business, player=None):
     named = {p.codename: p.player.name for p in PlayerCodename.objects.select_related("player")
              .filter(codename__in=[plan.codename for plan in plans if not plan.is_anonymous])}
     own_plan = next((p for p in plans if p.codename == own_code), None)
-    return {"total": len(latest), "names": names, "own_current": bool(own),
+    return {"names": names, "own_current": bool(own),
             "own_anonymous": own.is_anonymous if own else True,
-            "can_plan": bool(own_code), "going_total": len(plans),
+            "can_plan": bool(own_code),
             "plans": [{"arrival": p.arrival_at.astimezone(zone).strftime("%d/%m %H:%M"),
                        "name": named.get(p.codename) if not p.is_anonymous else None}
                       for p in plans if not p.is_anonymous],
@@ -280,7 +280,7 @@ def cancel_visit(business, player):
 
 
 def public_usage(business):
-    """Same distinct-visitor buckets as courts, excluding today and small groups."""
+    """Private owner analytics: distinct-visitor buckets, excluding today and small groups."""
     _require_enabled(business)
     zone = business_zone(business)
     today = timezone.localdate(timezone=zone)

@@ -10,6 +10,7 @@ urlpatterns = [
     path("businesses/", business_views.business_directory, name="business_directory"),
     path("businesses/<int:business_id>/usage/", business_presence_views.usage, name="business_presence_usage"),
     path("businesses/<int:business_id>/presence/", business_presence_views.own_presence, name="business_presence_self"),
+    path("partner/<uuid:link_id>/presence/usage/", business_presence_views.owner_usage, name="partner_presence_usage"),
     path("partner/<uuid:link_id>/presence/", business_presence_views.desk, name="partner_presence"),
     path("partner/<uuid:link_id>/presence/preview/", business_presence_views.preview, name="partner_presence_preview"),
     path("partner/<uuid:link_id>/presence/confirm/", business_presence_views.confirm, name="partner_presence_confirm"),

@@ -12,6 +12,57 @@
 <button type="button" onclick="openQrScanner()">▦ {% translate "Scan Player QR" %}</button>
 <p id="locationStatus" role="status"></p>
 {% if advanced_owner %}
+<h2>{% translate "PFC visitor analytics" %}</h2>
+<p>{% translate "These figures describe PFC check-ins, not total business footfall." %}</p>
+    <details class="card mt-4" id="business-usage" data-url="{% url 'community:partner_presence_usage' link_id %}">
+        <summary class="card-header h5 mb-0"><i class="fas fa-chart-column" aria-hidden="true"></i> {% translate "When People Visit" %}</summary>
+        <div class="card-body">
+            <p class="small text-muted">{% translate "Distinct verified visitors on completed days. Groups of fewer than three visitors are not shown." %}</p>
+            <div class="row text-center mb-3">
+                <div class="col"><strong id="venue-usage-now">—</strong><div>{% translate "Now" %}</div></div>
+                <div class="col"><strong id="venue-usage-7d">—</strong><div>{% translate "7-day" %}</div></div>
+                <div class="col"><strong id="venue-usage-30d">—</strong><div>{% translate "30-day" %}</div></div>
+            </div>
+            <h3 class="h6">{% translate "Peak Hours" %}</h3>
+            <canvas id="venue-usage-hourly" height="160" role="img" aria-label="{% translate 'Peak Hours' %}"></canvas>
+            <h3 class="h6 mt-3">{% translate "Day of Week" %}</h3>
+            <canvas id="venue-usage-daily" height="140" role="img" aria-label="{% translate 'Day of Week' %}"></canvas>
+            <h3 class="h6 mt-3">{% translate "Weekly Trend" %}</h3>
+            <canvas id="venue-usage-weekly" height="140" role="img" aria-label="{% translate 'Weekly Trend' %}"></canvas>
+            <p id="venue-usage-status" class="small text-muted" hidden>{% translate "Usage information could not be loaded." %}</p>
+        </div>
+    </details>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+    {% include "partials/venue_usage_chart_script.html" %}
+    (function () {
+        const panel = document.getElementById('business-usage');
+        let loaded = false;
+        panel.addEventListener('toggle', function () {
+            if (!panel.open || loaded) return;
+            loaded = true;
+            fetch(panel.dataset.url).then(function (response) {
+                if (!response.ok) throw new Error('analytics unavailable');
+                return response.json();
+            }).then(function (data) {
+                if (!data.ok || !window.Chart) throw new Error('analytics unavailable');
+                ['current', 'total_7d', 'total_30d'].forEach(function (key, i) {
+                    document.getElementById(['venue-usage-now', 'venue-usage-7d', 'venue-usage-30d'][i]).textContent = data[key] ?? '—';
+                });
+                const dayLabels = Array.from({length: 7}, function (_, i) {
+                    return new Intl.DateTimeFormat(document.documentElement.lang || 'en', {weekday: 'short', timeZone: 'UTC'}).format(new Date(Date.UTC(2024, 0, 1 + i)));
+                });
+                renderVenueUsageChart('venue-usage-hourly', 'bar', data.hourly.map(x => x.label), data.hourly.map(x => x.count), '#3b82f6');
+                renderVenueUsageChart('venue-usage-daily', 'bar', data.daily.map(x => dayLabels[x.day]), data.daily.map(x => x.count), '#f59e0b');
+                renderVenueUsageChart('venue-usage-weekly', 'line', data.weekly.map(x => x.date), data.weekly.map(x => x.count), '#6366f1');
+            }).catch(function () {
+                loaded = false;
+                document.getElementById('venue-usage-status').hidden = false;
+            });
+        });
+    })();
+    </script>
+
 <h2>{% translate "Last seven days" %}</h2>
 <table><thead><tr><th>{% translate "Date" %}</th><th>{% translate "Check-ins" %}</th><th>{% translate "Unique visitors" %}</th></tr></thead>
 <tbody>{% for row in stats %}<tr><td>{{ row.day|date:"d/m/Y" }}</td><td>{{ row.visits }}</td><td>{{ row.unique_visitors }}</td></tr>{% endfor %}</tbody></table>
