@@ -111,6 +111,11 @@ def business_detail(request, business_id):
         privilege__player=player, redeemed_at__isnull=False,
     ).exists()
 
+    from .evidence_review_views import enabled, greek
+    from .review_readout import business_readout
+    evidence_enabled = enabled()
+    if evidence_enabled and request.method == 'POST':
+        raise PermissionDenied
     rating_form = None
     status = 200
     if request.method == "POST":
@@ -124,7 +129,7 @@ def business_detail(request, business_id):
             messages.success(request, _("Your rating was saved."))
             return redirect("community:business_detail", business_id=business.pk)
         status = 400
-    elif can_rate:
+    elif can_rate and not evidence_enabled:
         own_rating = business.ratings.filter(player=player).first()
         rating_form = BusinessRatingForm(instance=own_rating)
 
@@ -138,7 +143,7 @@ def business_detail(request, business_id):
         "api": 1,
         "destination": f"{business.latitude},{business.longitude}",
     })
-    summary = business.ratings.aggregate(average_rating=Avg("stars", default=0), rating_count=Count("pk"))
+    summary = {'rating_count': 0, 'average_rating': 0} if evidence_enabled else business.ratings.aggregate(average_rating=Avg("stars", default=0), rating_count=Count("pk"))
     return render(request, "community/business_detail.html", {
         "business": business,
         "live_report": BusinessLiveStatus.current_for(business),
@@ -150,6 +155,10 @@ def business_detail(request, business_id):
         "rows": rows,
         "can_view_offers": offer_player is not None,
         "rating_form": rating_form,
+        "evidence_enabled": evidence_enabled,
+        "evidence_el": greek(),
+        "evidence": business_readout(business) if evidence_enabled else None,
+        "evidence_player": bool(player),
         "recent_reviews": business.ratings.exclude(comment="")[:5],
         **summary,
     }, status=status)

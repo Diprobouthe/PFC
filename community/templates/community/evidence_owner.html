@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3" style="max-width:720px">
+<h1 class="h4">{{ business.name }} — {% if el %}Αξιολογήσεις{% else %}Evaluations{% endif %}</h1>
+<form method="post" class="mb-3">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">{% if el %}Σήμανση όλων ως αναγνωσμένων{% else %}Mark all as read{% endif %}</button></form>
+{% for item in items %}
+<article class="card p-3 mb-2"><strong>PFC: {{ item.score|floatformat:1 }} / 5</strong>
+{% for question, answer in item.answers %}<div class="d-flex justify-content-between gap-2 border-top py-2"><span>{{ question }}</span><strong>{% if answer == 'yes' %}{% if el %}Ναι{% else %}Yes{% endif %}{% elif answer == 'no' %}{% if el %}Όχι{% else %}No{% endif %}{% elif answer == 'unknown' %}{% if el %}Δεν γνωρίζω{% else %}Don't know{% endif %}{% else %}{% if el %}Δεν πρόσεξα{% else %}Didn't notice{% endif %}{% endif %}</strong></div>{% endfor %}
+</article>
+{% empty %}<p>{% if el %}Δεν υπάρχουν ακόμη αξιολογήσεις.{% else %}No evaluations yet.{% endif %}</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">←</a>{% endif %} {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?page={{ page.next_page_number }}">→</a>{% endif %}
+</div>
+{% endblock %}

@@ -133,6 +133,27 @@ class BusinessRating(models.Model):
         ]
 
 
+class EvidenceBusinessReview(models.Model):
+    """Structured review, isolated from legacy star ratings until rollout."""
+
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.CASCADE, related_name="evidence_reviews")
+    player = models.ForeignKey("teams.Player", on_delete=models.CASCADE, related_name="evidence_business_reviews")
+    category_key = models.CharField(max_length=20)
+    questionnaire_version = models.CharField(max_length=32)
+    answers = models.JSONField()
+    personal_score = models.FloatField()
+    visit_entry_id = models.PositiveBigIntegerField()
+    visit_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["sponsor", "player"], name="community_evidence_one_review"),
+            models.CheckConstraint(condition=Q(personal_score__gte=1, personal_score__lte=5),
+                                   name="community_evidence_score_range"),
+        ]
+
+
 class SponsorAccess(models.Model):
     """One stable partner link; rotating the PIN invalidates old sessions."""
     sponsor = models.OneToOneField(Sponsor, on_delete=models.PROTECT, related_name="partner_access")
@@ -140,6 +161,7 @@ class SponsorAccess(models.Model):
     pin_hash = models.CharField(max_length=128, blank=True)
     owner_pin_hash = models.CharField(max_length=128, blank=True)
     owner_version = models.PositiveBigIntegerField(default=1)
+    owner_reviews_seen_at = models.DateTimeField(null=True, blank=True)
     owner_failed_attempts = models.PositiveSmallIntegerField(default=0)
     owner_locked_until = models.DateTimeField(null=True, blank=True)
     player_sponsorship_enabled = models.BooleanField(default=False)

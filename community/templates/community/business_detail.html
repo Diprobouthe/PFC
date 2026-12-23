@@ -36,6 +36,7 @@
             </div>
         </div>
     </header>
+    {% if evidence_enabled %}<div class="mb-3">{% include 'community/partials/evidence_summary.html' %}</div>{% endif %}
     {% if live_presence.can_plan %}
     {% if live_presence.own_plan %}
     <div class="business-planned"><i class="fas fa-calendar-check" aria-hidden="true"></i><span>{% translate "Your planned arrival" %}: <strong>{{ live_presence.own_plan }}</strong></span>
@@ -117,6 +118,9 @@
         </section>
         {% endif %}
         <section class="tab-pane business-panel{% if rating_form.is_bound %} show active{% endif %}" id="ratings" role="tabpanel" aria-labelledby="business-reviews-tab">
+            {% if evidence_enabled %}
+            {% if evidence_player %}<a class="btn btn-outline-primary mt-3" href="{% url 'community:evidence_review' business.pk %}">{% if evidence_el %}Η αξιολόγησή μου{% else %}My evaluation{% endif %}</a>{% endif %}
+            {% else %}
             {% include "partials/place_rating_summary.html" %}
             {% if rating_form %}
             <details class="mt-3"{% if rating_form.is_bound %} open{% endif %}>
@@ -142,6 +146,7 @@
                 <p class="text-break mb-0">{{ review.comment|linebreaksbr }}</p>
             </article>
             {% endfor %}
+            {% endif %}
 
         </section>
     </div>

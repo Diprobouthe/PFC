@@ -126,6 +126,13 @@ class SponsorForm(forms.ModelForm):
         )
         widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
 
+    def clean_categories(self):
+        categories = self.cleaned_data['categories']
+        from .evidence_review_views import enabled
+        if enabled() and self.cleaned_data.get('discoverable') and len(categories) != 1:
+            raise forms.ValidationError('Select exactly one business category.')
+        return categories
+
     def clean_public_photo(self):
         photo = self.cleaned_data["public_photo"]
         if isinstance(photo, UploadedFile):

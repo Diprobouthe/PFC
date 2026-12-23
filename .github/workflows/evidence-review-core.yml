@@ -1,0 +1,28 @@
+name: Evidence review core
+on:
+  pull_request:
+    paths:
+      - 'community/review_evaluation.py'
+      - 'community/test_review_evaluation.py'
+      - 'community/review_calibration.py'
+      - 'community/test_review_calibration.py'
+      - 'community/review_questionnaires.py'
+      - 'community/review_integration.py'
+      - 'community/test_review_questionnaires.py'
+      - 'community/review_readout.py'
+      - 'community/test_review_storage.py'
+      - 'community/review_storage.py'
+      - 'community/review_publication.py'
+      - 'community/test_review_publication.py'
+      - 'community/models.py'
+      - 'community/migrations/0037_evidence_business_review.py'
+      - '.github/workflows/evidence-review-core.yml'
+jobs:
+  mathematics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest community.test_review_evaluation community.test_review_calibration community.test_review_questionnaires community.test_review_publication -v

@@ -491,3 +491,6 @@ COMMUNITY_BROADCAST_MIN_SHOTS = int(os.environ.get('COMMUNITY_BROADCAST_MIN_SHOT
 
 # Release an unassigned task after inactivity; its CB reservation remains intact.
 COMMUNITY_TASK_BUILD_IDLE_HOURS = int(os.environ.get('COMMUNITY_TASK_BUILD_IDLE_HOURS', '24'))
+
+# Experimental structured reviews; activation requires explicit rollout approval.
+EVIDENCE_BUSINESS_REVIEWS_ENABLED = os.environ.get('EVIDENCE_BUSINESS_REVIEWS_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
