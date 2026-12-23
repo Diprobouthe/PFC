@@ -135,6 +135,17 @@
     }
     .pfc-cta-btn:active { transform: scale(.95) translateY(1px); }
     .pfc-cta-btn img { height: 52px; width: auto; }
+    /* On mobile, anchor to the full header, not the unequal side groups.
+       Keep the original vertical offset (64px header, 80px ball, +20px)
+       and use translate independently of the hover/active transform. */
+    @media (max-width: 991.98px) {
+        .pfc-navbar #pfc-smart-cta {
+            position: absolute;
+            left: 50%;
+            top: 12px;
+            translate: -50% 0;
+        }
+    }
     /* Client-only SMART busy state: no polling, server locks, or extra requests. */
     .pfc-cta-btn.pfc-smart-busy { pointer-events: none; cursor: progress; }
     .pfc-cta-btn.pfc-smart-busy img { opacity: .28; }
