@@ -65,6 +65,7 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 {% endif %}
 {% if owner and sponsor.has_advanced and presence_enabled %}<a class="primary owner-panel" href="{% url 'community:partner_presence' link_id %}">{% translate "PFC visitor analytics" %}</a>{% endif %}
 {% if owner %}
+{% if evidence_enabled %}<a class="btn btn-outline-primary my-2" href="{% url 'community:evidence_owner' link_id %}">{% translate 'Reviews' %}</a>{% endif %}
 {% if sponsor.corporate_discount_enabled %}
 <section class="notice">
 <h2>{% translate "Business privileges" %}</h2>
