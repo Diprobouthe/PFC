@@ -132,6 +132,9 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
     def test_greek_directory(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "el"
         self.assertContains(self.client.get(self.nearby_url), "Βρες επιχείρηση κοντά μου")
+        self.assertContains(self.client.get(self.detail_url), "Πληροφορίες")
+        self.assertContains(self.client.get(self.detail_url), "Κριτικές")
+        self.assertContains(self.client.get(self.detail_url), "Οδηγίες")
 
     def test_offers_respect_privilege_access_rollout_and_stock(self):
         self.setup_market()
@@ -150,6 +153,17 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         session["player_codename"] = self.cb
         session.save()
         self.assertContains(self.client.get(self.detail_url), self.offer.title)
+        profile = self.client.get(self.detail_url)
+        self.assertContains(profile, 'class="nav-link active" id="business-info-tab"')
+        self.assertContains(profile, 'class="nav-link" id="business-offers-tab"')
+        self.assertContains(profile, 'class="business-tier business-tier-bronze"')
+        self.assertNotContains(profile, 'class="business-tier business-tier-silver"')
+        self.assertNotContains(profile, 'class="business-tier business-tier-gold"')
+        nav = profile.content.decode().split('class="pfc-bottom-nav', 1)[1].split('</nav>', 1)[0]
+        self.assertIn(reverse("community:discount_privileges"), nav)
+        self.assertIn(reverse("community:wallet"), nav)
+        self.assertNotIn(reverse("practice:practice_home"), nav)
+        self.assertNotIn(reverse("friendly_games:create_game"), nav)
         self.assertContains(self.client.get(reverse("community:market")), self.nearby_url + "?locate=1")
 
         rollout.mode = DiscountRollout.Mode.TESTING
@@ -228,7 +242,10 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         )
         other_url = reverse("community:business_detail", args=[other.pk])
         self.assertEqual(self.client.post(other_url, rating).status_code, 403)
-        self.assertEqual(self.client.post(self.detail_url, {**rating, "stars": "4.1"}).status_code, 400)
+        invalid = self.client.post(self.detail_url, {**rating, "stars": "4.1"})
+        self.assertEqual(invalid.status_code, 400)
+        self.assertContains(invalid, 'class="nav-link active" id="business-reviews-tab"', status_code=400)
+        self.assertContains(invalid, '<details class="mt-3" open>', status_code=400)
         self.assertFalse(BusinessRating.objects.exists())
 
         self.assertContains(self.client.get(self.detail_url), "Save rating")
@@ -251,3 +268,13 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         session["player_codename"] = self.cc
         session.save()
         self.assertEqual(self.client.post(self.detail_url, rating).status_code, 403)
+
+    def test_description_formats_bold_without_allowing_html(self):
+        self.business.public_description = "**Fresh coffee** <script>alert(1)</script>"
+        self.business.save(update_fields=["public_description"])
+        response = self.client.get(self.detail_url)
+        self.assertContains(response, "<strong>Fresh coffee</strong>")
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertContains(response, 'class="nav-link active" id="business-info-tab"')
+        self.assertNotContains(response, 'id="business-offers-tab"')

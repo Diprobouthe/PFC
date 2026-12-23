@@ -1,11 +1,26 @@
 {% load i18n %}
 <nav class="pfc-bottom-nav{% if not pwa_nav_wallet %} pfc-bottom-nav-no-wallet{% endif %}" aria-label="PFC">
+    {% if pwa_nav_section == "business" %}
+    <a class="pfc-bottom-link" href="{% url 'community:nearby_businesses' %}?locate=1"{% if request.resolver_match.view_name == "community:nearby_businesses" %} aria-current="page"{% endif %}>
+        <i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>{% translate "Near me" %}</span>
+    </a>
+    {% if pwa_nav_wallet %}
+    <a class="pfc-bottom-link" href="{% url 'community:discount_privileges' %}">
+        <i class="fas fa-ticket-alt" aria-hidden="true"></i><span>{% translate "Privileges" %}</span>
+    </a>
+    {% else %}
+    <a class="pfc-bottom-link" href="{% url 'community:business_directory' %}">
+        <i class="fas fa-store" aria-hidden="true"></i><span>{% translate "Businesses" %}</span>
+    </a>
+    {% endif %}
+    {% else %}
     <a class="pfc-bottom-link" href="{% url 'practice:practice_home' %}"{% if pwa_nav_section == "practice" %} aria-current="page"{% endif %}>
         <i class="fas fa-bullseye" aria-hidden="true"></i><span>{% translate "Practice" %}</span>
     </a>
     <a class="pfc-bottom-link pfc-bottom-friendly" href="{% url 'friendly_games:create_game' %}" aria-label="{% translate 'Create Friendly' %}">
         <i class="fas fa-plus-circle" aria-hidden="true"></i><span>{% translate "Friendly" %}</span>
     </a>
+    {% endif %}
     {% if pwa_nav_player %}
     <button type="button" class="pfc-bottom-link pfc-bottom-scan" data-pfc-player-scan data-feedback="pfc-nav-scan-feedback" aria-label="{% translate 'Scan Player QR' %}">
         <span class="pfc-bottom-scan-icon"><i class="fas fa-qrcode" aria-hidden="true"></i></span><span>QR</span>

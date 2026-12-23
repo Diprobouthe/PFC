@@ -1,68 +1,50 @@
 {% extends "base.html" %}
-{% load i18n static %}
+{% load i18n static business_display %}
 {% block title %}{{ business.name }} — PFC{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/place_profile.css' %}">
-<div class="container py-4" style="max-width:680px">
-    <a class="btn btn-outline-secondary mb-3" href="{% url 'community:nearby_businesses' %}">
+<div class="container business-profile py-3">
+    <a class="business-back" href="{% url 'community:nearby_businesses' %}">
         <i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "Find a business near me" %}
     </a>
     {% translate "PFC partner" as partner_label %}
-    <header class="venue-hero mb-3">
-        {% include "partials/place_cover.html" with place_name=business.name place_location=business.public_address place_image=business.public_photo place_kind=partner_label place_icon="fa-store" only %}
-    </header>
-    {% for category in business.categories.all %}<span class="badge text-bg-secondary">{% include "community/partials/category_icon.html" with key=category.key only %} {{ category }}</span> {% endfor %}
-    {% if business.public_description %}
-    <div class="text-break">{{ business.public_description|linebreaks }}</div>
-    {% endif %}
-    <a class="btn btn-success" href="{{ directions_url }}" target="_blank" rel="noopener noreferrer">
-        <i class="fas fa-directions" aria-hidden="true"></i> {% translate "Directions" %}
-    </a>
-
-    {% if business.public_url %}
-    <a id="business-website" class="btn btn-outline-primary" href="{{ business.public_url }}" target="_blank" rel="noopener noreferrer">
-        <i class="fas fa-external-link-alt" aria-hidden="true"></i> {% translate "Visit website" %}
-    </a>
-    {% endif %}
-
-    {% if can_message_business %}
-    <a class="btn btn-primary" href="{% url 'invites:hub' %}?peer={{ business.messaging_representative_id }}">{% translate "Message business" %}</a>
-    {% endif %}
-
-    {% if live_report %}
-    <section class="card mt-4" id="business-live-report">
-        <div class="card-body">
-            <h2 class="h6">{% translate "Business Live Report" %}</h2>
-            <strong class="fs-4">{{ live_report.get_activity_display }}</strong>
-            <p class="small text-muted mb-0">{% translate "Reported by the business" %} · {{ live_report.updated_at|timesince }} {% translate "ago" %}</p>
+    <header class="business-identity mb-3">
+        <div class="venue-hero">
+            {% include "partials/place_cover.html" with place_name=business.name place_image=business.public_photo place_kind=partner_label place_icon="fa-store" only %}
         </div>
-    </section>
+        <div class="business-identity-body">
+            <div class="business-location-row">
+                {% if live_report %}
+                <details id="business-live-report" class="business-live-report">
+                    <summary aria-label="{% translate 'Business Live Report' %}: {{ live_report.get_activity_display }}">
+                        <span class="business-live-bars {{ live_report.activity }}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                        <strong>{{ live_report.get_activity_display }}</strong>
+                    </summary>
+                    <div class="business-live-time">{% translate "Reported by the business" %} · <time datetime="{{ live_report.updated_at|date:'c' }}">{{ live_report.updated_at|date:"d/m H:i" }}</time></div>
+                </details>
+                {% endif %}
+                <span class="business-address"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ business.public_address }}</span>
+            </div>
+            {% if business.categories.all %}
+            <div class="business-categories">{% for category in business.categories.all %}<span>{% include "community/partials/category_icon.html" with key=category.key only %} {{ category }}</span>{% endfor %}</div>
+            {% endif %}
+            <div class="business-actions">
+                <a href="{{ directions_url }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-directions" aria-hidden="true"></i><span>{% translate "Directions" %}</span></a>
+                {% if business.public_url %}<a id="business-website" href="{{ business.public_url }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-globe" aria-hidden="true"></i><span aria-label="{% translate 'Visit website' %}">{% translate "Website" %}</span></a>{% endif %}
+                {% if can_message_business %}<a href="{% url 'invites:hub' %}?peer={{ business.messaging_representative_id }}"><i class="fas fa-comment" aria-hidden="true"></i><span aria-label="{% translate 'Message business' %}">{% translate "Message" %}</span></a>{% endif %}
+                {% if live_presence.can_plan %}<button type="button" data-bs-toggle="collapse" data-bs-target="#business-visit" aria-controls="business-visit" aria-expanded="false"><i class="fas fa-calendar-check" aria-hidden="true"></i><span>{% translate "I'm going there" %}</span></button>{% endif %}
+            </div>
+        </div>
+    </header>
+    {% if live_presence.can_plan %}
+    {% if live_presence.own_plan %}
+    <div class="business-planned"><i class="fas fa-calendar-check" aria-hidden="true"></i><span>{% translate "Your planned arrival" %}: <strong>{{ live_presence.own_plan }}</strong></span>
+        <button type="button" class="btn btn-sm" aria-label="{% translate 'Manage planned visit' %}" data-bs-toggle="collapse" data-bs-target="#business-visit" aria-controls="business-visit" aria-expanded="false"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
+    </div>
     {% endif %}
-
-    {% if live_presence %}
-    <section class="mt-4" aria-labelledby="business-presence">
-        <h2 class="h5" id="business-presence">{% translate 'Visitor check-in' %}</h2>
-        <p>{% translate 'Check in using Home arrival hints or the shared I’m here button. The authorized partner desk can also scan your Player QR. Presence is anonymous by default.' %}</p>
-        {% if live_presence.names %}<ul>{% for name in live_presence.names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
-        {% if live_presence.own_current %}
-        <form method="post" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
-            {% if live_presence.own_anonymous %}<button class="btn btn-outline-primary" name="action" value="named">{% translate 'Show my name' %}</button>{% else %}<button class="btn btn-outline-primary" name="action" value="anonymous">{% translate 'Hide my name' %}</button>{% endif %}
-            <button class="btn btn-outline-secondary" name="action" value="leave">{% translate 'Leave' %}</button>
-        </form>
-        {% endif %}
-        <hr>
-        <h3 class="h6"><i class="fas fa-clock" aria-hidden="true"></i> {% translate "Planning to visit" %}</h3>
-        {% if live_presence.plans %}<ul class="list-unstyled">{% for plan in live_presence.plans %}<li>{{ plan.name }} · {{ plan.arrival }}</li>{% endfor %}</ul>{% endif %}
-        {% if live_presence.can_plan %}
-        {% if live_presence.own_plan %}
-        <p>{% translate "Your planned arrival" %}: <strong>{{ live_presence.own_plan }}</strong></p>
-        <form method="post" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
-            <button class="btn btn-outline-secondary" name="action" value="cancel_plan">{% translate "Cancel planned visit" %}</button>
-        </form>
-        {% endif %}
-        <details class="mt-3">
-            <summary class="btn btn-primary">{% translate "I'm going there" %}</summary>
-            <form method="post" class="mt-3" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
+    <div class="collapse mb-3" id="business-visit">
+        <div class="business-panel">
+            <form method="post" class="mt-2" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
                 <div class="row g-2">
                     <div class="col-7"><label for="visit-date" class="form-label">{% translate "Date" %}</label>
                     <input type="date" id="visit-date" name="date" class="form-control" value="{{ live_presence.default_date }}" min="{{ live_presence.local_today }}" max="{{ live_presence.local_max_date }}" required></div>
@@ -76,37 +58,69 @@
                 <button class="btn btn-outline-primary" name="action" value="plus30" formnovalidate>{% translate "In 30 minutes" %}</button>
             </form>
             <p class="small text-muted mt-2">{% translate "Planning a visit does not earn CB. Confirm your actual visit using Home or your Player QR." %}</p>
-        </details>
-        {% endif %}
-    </section>
+
+            {% if live_presence.own_plan %}
+            <form method="post" action="{% url 'community:business_presence_self' business.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" name="action" value="cancel_plan">{% translate "Cancel planned visit" %}</button></form>
+            {% endif %}
+        </div>
+    </div>
     {% endif %}
-    {% if can_view_offers %}
-    <section class="mt-4" aria-labelledby="business-offers">
-        <h2 class="h5" id="business-offers">{% translate "Active offers" %}</h2>
-        {% for row in rows %}
-        <article class="card mb-2">
-            <div class="card-body">
-                {% if row.offer.image %}<img class="img-fluid rounded mb-2" src="{{ row.offer.image.url }}" alt="" loading="lazy">{% endif %}
-                <h3 class="h6">{{ row.offer.title }}</h3>
-                {% if row.offer.description %}<p>{{ row.offer.description }}</p>{% endif %}
-                {% include "community/partials/discount_prices.html" with offer=row.offer %}
-                {% if row.offer.reservation_required %}<a class="btn btn-outline-primary mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>{% endif %}
-                {% if row.offer.expires_at %}<small class="text-muted">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
-            </div>
-        </article>
-        {% empty %}
-        <p class="text-muted">{% translate "No offers are currently available." %}</p>
-        {% endfor %}
-        {% if rows %}
-        <a class="btn btn-primary mt-2" href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
+    <ul class="nav nav-pills business-tabs" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link{% if not rating_form.is_bound %} active{% endif %}" id="business-info-tab" data-bs-toggle="tab" data-bs-target="#business-info" type="button" role="tab" aria-controls="business-info" aria-selected="{% if rating_form.is_bound %}false{% else %}true{% endif %}">{% translate "Information" %}</button></li>
+        {% if can_view_offers %}<li class="nav-item" role="presentation"><button class="nav-link" id="business-offers-tab" data-bs-toggle="tab" data-bs-target="#business-offers" type="button" role="tab" aria-controls="business-offers" aria-selected="false">{% translate "Offers" %}{% if rows %} ({{ rows|length }}){% endif %}</button></li>{% endif %}
+        <li class="nav-item" role="presentation"><button class="nav-link{% if rating_form.is_bound %} active{% endif %}" id="business-reviews-tab" data-bs-toggle="tab" data-bs-target="#ratings" type="button" role="tab" aria-controls="ratings" aria-selected="{% if rating_form.is_bound %}true{% else %}false{% endif %}">{% translate "Reviews" %}{% if rating_count %} ({{ rating_count }}){% endif %}</button></li>
+    </ul>
+    <div class="tab-content">
+        <section class="tab-pane business-panel{% if not rating_form.is_bound %} show active{% endif %}" id="business-info" role="tabpanel" aria-labelledby="business-info-tab">
+            {% if business.public_description %}<div class="business-description text-break" id="business-description">{{ business.public_description|business_description }}</div><button type="button" class="btn btn-link btn-sm px-0" id="business-description-toggle" aria-controls="business-description" aria-expanded="false" hidden>{% translate "More" %}</button>{% endif %}
+            {% if live_presence %}
+            <details class="business-presence-details">
+                <summary>{% translate "Visitor check-in" %}</summary>
+                <p class="small">{% translate 'Check in using Home arrival hints or the shared I’m here button. The authorized partner desk can also scan your Player QR. Presence is anonymous by default.' %}</p>
+                {% if live_presence.names %}<ul>{% for name in live_presence.names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+        {% if live_presence.own_current %}
+        <form method="post" action="{% url 'community:business_presence_self' business.pk %}">{% csrf_token %}
+            {% if live_presence.own_anonymous %}<button class="btn btn-outline-primary" name="action" value="named">{% translate 'Show my name' %}</button>{% else %}<button class="btn btn-outline-primary" name="action" value="anonymous">{% translate 'Hide my name' %}</button>{% endif %}
+            <button class="btn btn-outline-secondary" name="action" value="leave">{% translate 'Leave' %}</button>
+        </form>
         {% endif %}
-    </section>
-    {% endif %}
-    <section class="card mt-4" aria-labelledby="business-ratings" id="ratings">
-        <div class="card-body">
-            <h2 class="h5" id="business-ratings">{% translate "Ratings and reviews" %}</h2>
+
+                {% if live_presence.plans %}<h3 class="h6">{% translate "Planning to visit" %}</h3><ul class="list-unstyled">{% for plan in live_presence.plans %}<li>{{ plan.name }} · {{ plan.arrival }}</li>{% endfor %}</ul>{% endif %}
+            </details>
+            {% endif %}
+        </section>
+        {% if can_view_offers %}
+        <section class="tab-pane" id="business-offers" role="tabpanel" aria-labelledby="business-offers-tab">
+            {% for row in rows %}
+            <article class="business-panel business-offer mb-2">
+                <div class="business-offer-heading">
+                    {% if row.offer.image %}<img src="{{ row.offer.image.url }}" alt="" loading="lazy">{% endif %}
+                    <div><h3 class="h6 mb-1">{{ row.offer.title }}</h3>
+                    {% if row.offer.euro_price != None %}<small class="text-muted">{% translate "Regular price" %} <strong>{{ row.offer.euro_price|floatformat:2 }} €</strong></small>{% endif %}</div>
+                </div>
+                {% if row.offer.description %}<p class="small mt-2 mb-2 text-break">{{ row.offer.description|linebreaksbr }}</p>{% endif %}
+                {% if row.offer.euro_price != None %}
+                <div class="business-tier-prices">
+                    {% for tier in row.discount_prices %}{% if tier.price != None %}
+                    <div class="business-tier business-tier-{{ tier.name|lower }}"><small>{{ tier.name }}</small><strong>{{ tier.price|floatformat:2 }} €</strong><small class="text-success">−{{ tier.saving|floatformat:2 }} €</small></div>
+                    {% endif %}{% endfor %}
+                </div>
+                {% endif %}
+                {% if row.offer.reservation_required %}<a class="btn btn-outline-primary btn-sm mt-2" href="{% url 'community:remote_discount_start' row.offer.pk %}">{% translate "Reservation / coupon request" %}</a>{% endif %}
+                {% if row.offer.expires_at %}<small class="d-block text-muted mt-2">{% translate "Available until" %} {{ row.offer.expires_at|date:"d/m/Y" }}</small>{% endif %}
+            </article>
+            {% empty %}<p class="business-panel text-muted">{% translate "No offers are currently available." %}</p>{% endfor %}
+            {% if rows %}
+            <a class="btn btn-primary w-100" href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
+            <p class="small text-muted mt-2">{% translate "Euro payment directly to the provider, not through PFC." %}</p>
+            {% endif %}
+        </section>
+        {% endif %}
+        <section class="tab-pane business-panel{% if rating_form.is_bound %} show active{% endif %}" id="ratings" role="tabpanel" aria-labelledby="business-reviews-tab">
             {% include "partials/place_rating_summary.html" %}
             {% if rating_form %}
+            <details class="mt-3"{% if rating_form.is_bound %} open{% endif %}>
+            <summary class="btn btn-outline-primary btn-sm">{% translate "Write a review" %}</summary>
             <form method="post" class="mt-3">
                 {% csrf_token %}
                 {{ rating_form.non_field_errors }}
@@ -118,7 +132,7 @@
                 </div>
                 {% endfor %}
                 <button class="btn btn-outline-primary mt-1" type="submit">{% translate "Save rating" %}</button>
-            </form>
+            </form></details>
             {% else %}
             <p class="small text-muted mt-3 mb-0">{% translate "You can rate this business after it confirms the use of your PFC coupon." %}</p>
             {% endif %}
@@ -128,7 +142,35 @@
                 <p class="text-break mb-0">{{ review.comment|linebreaksbr }}</p>
             </article>
             {% endfor %}
-        </div>
-    </section>
+
+        </section>
+    </div>
 </div>
+{% endblock %}
+{% block extra_js %}
+{{ block.super }}
+<script>
+(function () {
+    const description = document.getElementById("business-description");
+    const toggle = document.getElementById("business-description-toggle");
+    if (!description || !toggle) return;
+    function setup() {
+        if (description.getClientRects().length === 0 || !toggle.hidden) return;
+        description.classList.add("business-description-clamped");
+        if (description.scrollHeight <= description.clientHeight + 1) {
+            description.classList.remove("business-description-clamped");
+            return;
+        }
+        toggle.hidden = false;
+    }
+    setup();
+    document.getElementById("business-info-tab").addEventListener("shown.bs.tab", setup);
+    toggle.addEventListener("click", function () {
+        const expanded = toggle.getAttribute("aria-expanded") === "true";
+        description.classList.toggle("business-description-clamped", expanded);
+        toggle.setAttribute("aria-expanded", String(!expanded));
+        toggle.textContent = expanded ? "{% translate 'More' as more %}{{ more|escapejs }}" : "{% translate 'Less' as less %}{{ less|escapejs }}";
+    });
+})();
+</script>
 {% endblock %}
