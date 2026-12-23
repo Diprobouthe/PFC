@@ -1,4 +1,5 @@
 """Business Presence uses the same durable entry and daily CB reward as courts."""
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone as utc_timezone
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -6,14 +7,17 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.conf import settings
 from django.core import signing
 from django.db import transaction
+from django.db.models.functions import Trim
 from django.utils import timezone
 
 from billboard.models import BillboardEntry
 from billboard.arrival_services import active_arrivals, close_arrivals
-from billboard.presence_query import current_business_presence, daily_presence_counts, distinct_players_by_bucket
+from billboard.presence_query import (MANUAL_PRESENCE_WINDOW, current_business_presence,
+    daily_presence_counts, distinct_players_by_bucket)
 from friendly_games.models import PlayerCodename
 from pfc_core.geography import distance_metres, valid_coordinates
 from pfc_core.qr_utils import verify_player_token
+from courts.proximity import resolve_presence_venue, presence_venue_id
 from .integration import pilot_config, schedule_reward
 from .models import Sponsor
 from .partner_access import require_partner_access
@@ -28,6 +32,13 @@ def enabled(business):
                 and business.public_address.strip() and business.latitude is not None
                 and business.longitude is not None
                 and valid_coordinates(float(business.latitude), float(business.longitude)))
+
+
+def presence_candidates():
+    """Only administrators' published, enabled physical pilot businesses."""
+    return Sponsor.objects.filter(is_active=True, discoverable=True, presence_enabled=True,
+        latitude__range=(-90, 90), longitude__range=(-180, 180)).annotate(
+        presence_address=Trim("public_address")).exclude(presence_address="")
 
 
 def _require_enabled(business):
@@ -81,13 +92,42 @@ def confirm(access, confirmation, latitude, longitude):
     if old:
         # A retry cannot re-open a departed visit or create another reward.
         return old
+    return _record_presence(business, profile, anonymous=True,
+        source=BillboardEntry.PRESENCE_SOURCE_PARTNER,
+        verification=BillboardEntry.LOCATION_VERIFICATION_PARTNER,
+        business_checkin_id=data["nonce"], business_checkin_access_version=access.version)
+
+
+@transaction.atomic
+def confirm_self(business, codename, *, latitude, longitude, accuracy, anonymous=True, venue_confirmed=False):
+    """Same GPS resolver as courts; lock and recheck venue before recording."""
+    business = Sponsor.objects.select_for_update().get(pk=business.pk)
+    _require_enabled(business)
+    profile = PlayerCodename.objects.select_for_update().filter(codename=codename).first()
+    if not profile or not _eligible(profile.player_id):
+        raise EconomyError("Player is not eligible")
+    selected, assessment = resolve_presence_venue(
+        latitude=latitude, longitude=longitude, reported_accuracy=accuracy,
+        include_businesses=True, confirmed_venue_id=presence_venue_id(business) if venue_confirmed else None)
+    if selected != business or not assessment or not assessment.allowed:
+        raise EconomyError("Business check-in could not be verified")
+    existing = current_business_presence(business).filter(codename=profile.codename).first()
+    if existing:
+        if existing.is_anonymous != anonymous:
+            BillboardEntry.objects.filter(pk=existing.pk).update(is_anonymous=anonymous)
+        return existing
+    return _record_presence(business, profile, anonymous=anonymous,
+        source=BillboardEntry.PRESENCE_SOURCE_MANUAL, verification=assessment.outcome)
+
+
+def _record_presence(business, profile, *, anonymous, source, verification, **partner_fields):
+    """Shared writer for verified player and partner arrivals (venue/player locked)."""
     # Match the two-hour presence window, without touching sporting presence.
     BillboardEntry.objects.filter(codename=profile.codename, action_type="AT_BUSINESS",
                                    is_active=True).update(is_active=False, updated_at=timezone.now())
     entry = BillboardEntry.objects.create(codename=profile.codename, action_type="AT_BUSINESS",
-        business=business, business_checkin_id=data["nonce"], business_checkin_access_version=access.version,
-        presence_source=BillboardEntry.PRESENCE_SOURCE_PARTNER,
-        location_verification=BillboardEntry.LOCATION_VERIFICATION_PARTNER, is_anonymous=True)
+        business=business, presence_source=source, location_verification=verification,
+        is_anonymous=anonymous, **partner_fields)
     now = timezone.now()
     close_arrivals(_active_plans(business, profile.codename).filter(
         arrival_at__gte=now-timedelta(hours=2), arrival_at__lte=now+timedelta(hours=2)), arrived=True, now=now)
@@ -159,6 +199,38 @@ def aggregate_stats(business):
     return [dict(day=day, visits=by_day.get(day, {}).get("visits", 0),
                  unique_visitors=by_day.get(day, {}).get("unique_visitors", 0))
             for day in (today-timedelta(days=i) for i in range(7))]
+
+
+
+def advanced_stats(business):
+    """Owner-facing 30-day aggregates, never visitor identities or locations.
+
+    Returning visitors have recorded visits on at least two local dates.
+    Presence time is an estimate capped at the existing two-hour window.
+    A recorded check-in is not evidence that someone stayed for that duration.
+    """
+    now = timezone.now()
+    zone = business_zone(business)
+    today = now.astimezone(zone).date()
+    start = datetime.combine(today-timedelta(days=29), datetime.min.time(), tzinfo=zone)
+    rows = business.presence_entries.filter(action_type="AT_BUSINESS",
+        created_at__gte=start, created_at__lte=now).order_by()
+    days = defaultdict(set)
+    visits = 0
+    seconds = 0
+    for code, created, updated, active in rows.values_list("codename", "created_at", "updated_at", "is_active"):
+        days[code].add(created.astimezone(zone).date())
+        visits += 1
+        end = min(now, created+MANUAL_PRESENCE_WINDOW, now if active else updated)
+        seconds += max(0, (end-created).total_seconds())
+    hours = distinct_players_by_bucket(rows, zone, lambda dt: dt.hour)
+    return {
+        "visits": visits, "unique_visitors": len(days),
+        "returning_visitors": sum(len(visited_days)>1 for visited_days in days.values()),
+        "estimated_presence_hours": round(seconds/3600, 1),
+        "average_presence_minutes": round(seconds/60/visits) if visits else 0,
+        "hourly": [{"hour": f"{h:02d}:00", "visitors": len(hours.get(h, ()))} for h in range(24)],
+    }
 
 
 def _active_plans(business, codename=None):

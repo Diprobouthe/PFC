@@ -22,13 +22,14 @@ function adapter(page) {
     assert.ok(start>=0&&end>start);
     return page.slice(start,end);
 }
-function setup(page,responses,errors=[],url="/") {
+function setup(page,responses,errors=[],url="/",typed=false) {
     const now=Date.now();
     const requests=[],gps=[],nav=[],messages=[],options=[];
     const button={dataset:{readyLabel:"Ready",busyLabel:"Busy",successLabel:"Success"},style:{},setAttribute(){}};
+    if(typed)button.dataset.presenceScope="all";
     const label={};
     const panel={style:{},innerHTML:"",querySelectorAll(){return options;}};
-    const option={dataset:{confirmVenue:"8"},addEventListener(n,fn){this.click=fn;}};
+    const option={dataset:{confirmVenue:typed?"business:8":"8"},addEventListener(n,fn){this.click=fn;}};
     options.push(option);
     const elements={"btn-im-here":button,"here-label":label,"bb-venue-confirmation":panel,"anon-toggle":{checked:false}};
     const location=new URL(url,"https://pfc.events");
@@ -100,6 +101,15 @@ async function boot(url) {
         x=setup(page,[new Error("offline")]);await x.tap();assert.equal(x.nav.length,0);
         assert.ok(x.messages.at(-1).includes("check-in request could not be completed"));
     }
+    const typed = setup(home,[{ok:false,requires_venue_confirmation:true,verification:{venues:[
+        {id:8,venue_id:"court:8",name:"Lab"},
+        {id:8,venue_id:"business:8",name:"Godzilla"}
+    ]}},{ok:true,venue:"Godzilla",business_id:8}],[],"/",true);
+    await typed.tap();
+    assert.equal(typed.requests[0].body.presence_scope,"all");
+    await typed.option.click();
+    assert.equal(typed.requests[1].body.venue_id,"business:8");
+    assert.equal(typed.messages.at(-1),"✅ You're at Godzilla!");
     assert.deepEqual(await boot("/billboard/"),{here:0,going:0});
     assert.deepEqual(await boot("/billboard/?action=here"),{here:0,going:0});
     assert.deepEqual(await boot("/billboard/?action=going"),{here:0,going:1});

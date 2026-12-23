@@ -175,6 +175,10 @@ class BillboardEntry(models.Model):
                 models.Q(action_type='AT_BUSINESS', court_complex__isnull=True, business__isnull=False,
                          business_checkin_id__isnull=False, business_checkin_access_version__isnull=False,
                          presence_source='partner_checkin', location_verification='partner_attested') |
+                models.Q(action_type='AT_BUSINESS', court_complex__isnull=True, business__isnull=False,
+                         business_checkin_id__isnull=True, business_checkin_access_version__isnull=True,
+                         presence_source='manual', location_verification__in=[
+                             'normal_radius', 'accuracy_assisted', 'user_confirmed_ambiguous']) |
                 models.Q(action_type='GOING_TO_BUSINESS', court_complex__isnull=True, business__isnull=False,
                          business_checkin_id__isnull=True, business_checkin_access_version__isnull=True,
                          presence_source='manual', location_verification='', arrival_at__isnull=False) |

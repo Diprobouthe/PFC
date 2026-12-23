@@ -162,11 +162,17 @@ def _home_presence_prompt(request, player, prefs, here_available):
     codename = request.session.get("player_codename")
     if not player or not codename or not here_available:
         return None
-    from billboard.presence_query import current_player_court_presence
+    from billboard.presence_query import current_player_court_presence, MANUAL_PRESENCE_WINDOW
+    from billboard.models import BillboardEntry
+    from community.business_presence import presence_candidates
+    # Like court hints, don't repeatedly prompt during an active presence.
+    active_business = BillboardEntry.objects.filter(codename=codename.upper(), action_type="AT_BUSINESS",
+        business__in=presence_candidates(), is_active=True,
+        created_at__gte=timezone.now()-MANUAL_PRESENCE_WINDOW, created_at__lte=timezone.now()).exists()
     return {
         "player_id": player.pk,
         "radius": float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
-        "eligible": not current_player_court_presence(codename.upper()).exists(),
+        "eligible": not active_business and not current_player_court_presence(codename.upper()).exists(),
         "show_name": not bool(prefs and prefs.last_anonymous_choice),
     }
 
@@ -197,7 +203,19 @@ def home_presence_candidates(request):
         CourtComplex.objects.filter(operational_enabled=True), latitude, longitude,
         2 * float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS),
     )
-    return JsonResponse({"ok": True, "venues": rows, "truncated": truncated})
+    from community.business_presence import presence_candidates
+    from pfc_core.geography import DISCOVERY_LIMIT, distance_metres
+    businesses, business_truncated = local_discovery(presence_candidates(), latitude, longitude,
+        2 * float(settings.PFC_FRIENDLY_COURT_PROXIMITY_METERS))
+    # Preserve the numeric legacy court id; the shared Home UI uses the typed key.
+    for row in rows:
+        row["venue_id"] = f"court:{row['id']}"
+    for row in businesses:
+        row["venue_id"] = f"business:{row['id']}"
+    rows.extend(businesses)
+    rows.sort(key=lambda row: (distance_metres(latitude, longitude, row["latitude"], row["longitude"]), row["venue_id"]))
+    truncated = truncated or business_truncated or len(rows) > DISCOVERY_LIMIT
+    return JsonResponse({"ok": True, "venues": rows[:DISCOVERY_LIMIT], "truncated": truncated})
 
 
 def home(request):
@@ -241,6 +259,9 @@ def home(request):
 
     # Same manual check-in defaults as Billboard; no location check on GET.
     here_available = bool(codename and valid_coordinate_rows(CourtComplex.objects.filter(operational_enabled=True)).exists())
+    if codename and not here_available:
+        from community.business_presence import presence_candidates
+        here_available = presence_candidates().exists()
     presence_prompt = _home_presence_prompt(request, logged_in_player, here_prefs, here_available)
     live_count, live_preview = _get_home_live_scoreboards()
     context = {
