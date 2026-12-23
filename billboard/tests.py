@@ -55,7 +55,9 @@ class ManualHereLocationRetryTemplateTests(SimpleTestCase):
         end = self.template.index("async function oneTapHere()", start)
         handler = self.template[start:end]
         self.assertNotIn("getPayload()", handler)
-        self.assertIn("if(confirmedCourtId)payload.court_id=confirmedCourtId;", handler)
+        self.assertIn("if(confirmedCourtId) {\n    if(payload.presence_scope==='all')payload.venue_id=confirmedCourtId;\n    else payload.court_id=confirmedCourtId;\n  }", handler)
+        self.assertNotIn("payload.going_date", handler)
+        self.assertNotIn("sel-court", handler)
         self.assertIn("manualHereSuccess(d);", handler)
         self.assertIn("clean.searchParams.set('court_id',String(d.court_id))", self.template)
 
