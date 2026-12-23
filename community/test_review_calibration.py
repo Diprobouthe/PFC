@@ -123,3 +123,97 @@ class SmallReviewerPilot(unittest.TestCase):
         self.assertTrue(all(0 < w <= 1 for w in candidate.values()))
         self.assertTrue(all(v.information_prior == 1 for v in p.values()))
         # No superiority assertion: this fixture is a diagnostic, not validation.
+
+
+    def test_five_dimension_pilot(self):
+        """Research-only: vary all five dimensions and preserve question evidence."""
+        import json
+        from math import log2
+        from community.review_evaluation import assess, aggregate, eligible_reviews
+
+        weights = dict.fromkeys("abcdef", 1)
+        reference = ["yyyyyn", "yyyynn", "yyyyyy", "yyynnn", "yyyyyn", "yyyyyn"]
+        businesses = {str(b): weights for b in range(6)}
+        roles = (["ordinary"]*8 + ["strict"]*2 + ["lenient"]*2 +
+                 ["all_no", "all_yes", "alternating", "incomplete",
+                  "inconsistent", "unverified", "new", "minority"])
+        history, target = [], []
+        for u, role in enumerate(roles):
+            for b, pattern in enumerate(reference):
+                if role == "new" and b in (0,1):
+                    continue
+                a = ["yes" if c == "y" else "no" for c in pattern]
+                if role == "ordinary" and (u+b)%3 == 0:
+                    i = (u+2*b)%6
+                    a[i] = "no" if a[i] == "yes" else "yes"
+                if role in ("strict","minority"):
+                    for i in [i for i,x in enumerate(a) if x=="yes"][:(2 if role=="minority" else 1)]:
+                        a[i]="no"
+                if role == "lenient" and "no" in a:
+                    a[a.index("no")]="yes"
+                if role in ("all_no","all_yes","alternating"):
+                    a = [("no" if role=="all_no" or (role=="alternating" and b%2==0) else "yes")]*6
+                if role == "incomplete":
+                    for i in (0,2,4):
+                        a[i]="unknown"
+                answers=dict(zip(weights,a))
+                known=[x for x in a if x!="unknown"]
+                personal=1+4*known.count("yes")/len(known)
+                if role=="inconsistent":
+                    personal=1 if personal>=3 else 5
+                r=Review(str(u),str(b),answers,personal,role!="unverified")
+                (history if b<5 else target).append(r)
+        p=profiles(history,businesses,exclude_business="5")
+        eligible=eligible_reviews(history+target).get("5",[])
+        # Five PRIOR verified businesses for candidate history; no target leakage.
+        eligible=[r for r in eligible if p[r.reviewer].businesses>=5]
+        self.assertEqual(len(eligible),18)
+        diagnostics={}
+        candidate={}
+        for u,v in p.items():
+            observations=[]
+            for r in history:
+                if r.reviewer!=u or not r.verified:
+                    continue
+                for q,x in r.answers.items():
+                    if x not in ("yes","no"):
+                        continue
+                    peers=[z.answers[q] for z in history if z.business==r.business
+                           and z.reviewer!=u and z.verified and z.answers[q] in ("yes","no")]
+                    if len(peers)<4:
+                        continue
+                    # Beta(1,1) smoothing. Excess surprise relative to expected
+                    # binary entropy; opposite signed score deviations cannot cancel.
+                    py=(1+peers.count("yes"))/(2+len(peers))
+                    surprise=-log2(py if x=="yes" else 1-py)
+                    entropy=-py*log2(py)-(1-py)*log2(1-py)
+                    observations.append(surprise-entropy)
+            excess=sum(observations)/len(observations) if observations else None
+            # Provisional scales: 1 bit and 1 star. Experience shrinkage,
+            # verification gate, historical coverage and current coverage
+            # (the latter inside aggregate). No fitted parameters.
+            shrink=v.businesses/(5+v.businesses)
+            anomaly=max(0,excess or 0)
+            internal=v.internal_rmse or 0
+            w=v.information_prior/(1+shrink*(anomaly**2+internal**2))
+            if v.businesses>=5:
+                candidate[u]=w
+            diagnostics[u]={"role":roles[int(u)],"verified_fraction":v.verified_fraction,
+                            "history_n":v.businesses,"coverage":v.coverage,
+                            "internal_rmse":v.internal_rmse,"question_excess_bits":excess,
+                            "question_observations":len(observations),
+                            "current_prior":v.information_prior,
+                            "candidate_prior":candidate.get(u)}
+        current=aggregate(eligible,weights,reviewer_weights={u:v.information_prior for u,v in p.items()})
+        trial=aggregate(eligible,weights,reviewer_weights=candidate)
+        report={"history_reviews":len(history),"target_reviews":len(target),
+                "eligible":len(eligible),"reference":1+4*reference[-1].count("y")/6,
+                "stars_same_eligible":sum(r.personal_score for r in eligible)/len(eligible),
+                "current_score":current.score,"candidate_score":trial.score,
+                "current_dispersion":current.dispersion,"candidate_dispersion":trial.dispersion,
+                "raw_dispersion":trial.raw_dispersion,"reviewers":diagnostics}
+        print("\\nFIVE_DIMENSION_PILOT "+json.dumps(report,sort_keys=True),flush=True)
+        self.assertIsNone(diagnostics["17"]["candidate_prior"])
+        self.assertIsNone(diagnostics["18"]["candidate_prior"])
+        self.assertTrue(all(0<w<=1 for w in candidate.values()))
+        # No claim of superiority, or of inferring intent from disagreement.
