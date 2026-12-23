@@ -1,0 +1,16 @@
+name: Evidence review core
+on:
+  pull_request:
+    paths:
+      - 'community/review_evaluation.py'
+      - 'community/test_review_evaluation.py'
+      - '.github/workflows/evidence-review-core.yml'
+jobs:
+  mathematics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest community.test_review_evaluation -v
