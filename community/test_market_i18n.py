@@ -35,7 +35,7 @@ class MarketGreekTests(MarketFixture, TestCase):
         self.assertContains(response, "Αγορά κοινότητας")
         self.assertContains(response, "Οι συλλογικές αγορές μου")
         response = self.client.get(reverse("community:wallet"))
-        self.assertContains(response, "Εκπτωτικά προνόμια")
+        self.assertContains(response, "Κουπόνια")
         self.assertContains(response, "Δωρεά CB")
         self.set_language("en")
         response = self.client.get(reverse("community:market"))
