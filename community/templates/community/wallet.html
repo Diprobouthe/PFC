@@ -3,30 +3,32 @@
 {% block title %}{% translate "My Wallet" %} — PFC{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'community/wallet.css' %}">
-<div class="cb-shell">
+<div class="cb-shell cb-wallet-compact">
 <a class="cb-back" href="{% url 'player_profile' player.pk %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "My Profile" %}</a>
-{% include "community/partials/wallet_summary.html" %}
-{% include "community/partials/treasury_card.html" %}
-<a class="btn btn-primary btn-sm mb-3 pfc-app-only" href="{% url 'community:market' %}"><i class="fas fa-store" aria-hidden="true"></i> {% translate "Community Market" %}</a>
-<a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:discount_privileges' %}">{% translate "Discount privileges" %}</a>
-<a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:prize_plans' %}">{% translate "My funded tournaments" %}</a>
-<a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'community:entry_plans' %}">{% translate "Tournament entry income" %}</a>
-<section class="cb-panel cb-collection mt-3" aria-label="{% translate 'Chinese Boules banknotes' %}">
+{% include "community/partials/wallet_summary.html" with compact_wallet=True %}
+<div class="cb-wallet-secondary">
+<a class="cb-wallet-row" href="{% url 'community:treasury' %}"><i class="fas fa-landmark" aria-hidden="true"></i><span>{% translate "Community Treasury" %}</span><strong>{{ treasury.available|floatformat:"-3" }} CB</strong><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+<details class="cb-wallet-fold"><summary><i class="fas fa-trophy" aria-hidden="true"></i> {% translate "Tournaments" %}</summary>
+<a class="cb-wallet-row" href="{% url 'community:prize_plans' %}">{% translate "My funded tournaments" %}</a>
+<a class="cb-wallet-row" href="{% url 'community:entry_plans' %}">{% translate "Tournament entry income" %}</a></details>
+<details class="cb-wallet-fold"><summary><i class="fas fa-users" aria-hidden="true"></i> {% translate "My Collective Purchases" %}</summary><a class="cb-wallet-row" href="{% url 'community:collective_list' %}">{% translate "My Collective Purchases" %}</a></details>
+<details class="cb-wallet-fold"><summary><i class="fas fa-heart" aria-hidden="true"></i> {% translate "Donate CB" %}</summary>{% include "community/partials/treasury_card.html" %}</details>
+</div>
+<details class="cb-wallet-fold cb-collection mt-2"><summary><i class="fas fa-ellipsis-h" aria-hidden="true"></i> {% translate "Chinese Boules banknotes" %}</summary>
 <div class="cb-collection-head"><h2 class="h6 mb-0">{% translate "Chinese Boules banknotes" %}</h2><small class="text-muted">{% translate "Christmas Edition 2024" %}</small></div>
 <div class="cb-notes">
 <figure><img src="{% static 'community/chinese-boule-1.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="1 CB"><figcaption>1 CB</figcaption></figure>
 <figure><img src="{% static 'community/chinese-boule-5.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="5 CB"><figcaption>5 CB</figcaption></figure>
 <figure><img src="{% static 'community/chinese-boule-10.webp' %}" width="120" height="69" loading="lazy" decoding="async" alt="10 CB"><figcaption>10 CB</figcaption></figure>
 </div>
-</section>
-<section class="cb-panel mt-3">
-<h2 class="h5">{% translate "Transaction History" %}</h2>
+</details>
+<details class="cb-wallet-fold mt-2"><summary><i class="fas fa-history" aria-hidden="true"></i> {% translate "Transaction History" %}</summary>
 <p class="small text-muted">{% translate "Latest 30 transactions" %}</p>
 <ul class="cb-history">
 {% for row in history %}
 <li><span>{% if row.entry.transaction.reason == 'discount_pass_activation' %}{% translate 'Discount privilege activation' %}{% elif row.entry.transaction.reason == 'tournament_entry_fee' %}{% translate 'Tournament entry fee' %}{% elif row.entry.transaction.reason == 'tournament_entry_revenue' %}{% translate 'Tournament entry income' %}{% elif row.entry.transaction.reason == 'tournament_entry_refund' %}{% translate 'Tournament entry refund' %}{% elif row.entry.transaction.reason == 'tournament_prize_reserve' %}{% translate 'Tournament prize budget' %}{% elif row.entry.transaction.reason == 'tournament_prize_settle' %}{% translate 'Athletic prize' %}{% elif row.entry.transaction.reason == 'tournament_prize_unused' or row.entry.transaction.reason == 'tournament_prize_cancel' or row.entry.transaction.reason == 'tournament_prize_refund' %}{% translate 'Prize budget returned' %}{% elif row.entry.transaction.reason == 'treasury_contribution' %}{% translate 'Community contribution' %}{% elif row.entry.transaction.reason == 'practice_deposit' %}{% translate 'Practice deposit' %}{% elif row.entry.transaction.reason == 'practice_refund' %}{% translate 'Practice deposit returned' %}{% elif row.entry.transaction.reason == 'practice_fee' %}{% translate 'Expired practice deposit' %}{% elif row.entry.transaction.reason == 'coach_deposit' %}{% translate 'Coach Report reservation' %}{% elif row.entry.transaction.reason == 'coach_refund' %}{% translate 'Coach Report refund' %}{% elif row.entry.transaction.reason == 'match_broadcast' %}{% translate 'Match Broadcast reward' %}{% else %}{{ row.entry.transaction.get_kind_display }}{% endif %}<small>{{ row.entry.transaction.created_at|date:"d/m/Y H:i" }}</small></span><strong>{% if row.amount > 0 %}+{% endif %}{{ row.amount|floatformat:"-3" }} CB</strong></li>
 {% empty %}<li>{% translate "No transactions yet." %}</li>{% endfor %}
 </ul>
-</section>
+</details>
 </div>
 {% endblock %}
