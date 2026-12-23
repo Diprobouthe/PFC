@@ -9,6 +9,8 @@ on:
       - 'community/review_questionnaires.py'
       - 'community/review_integration.py'
       - 'community/test_review_questionnaires.py'
+      - 'community/review_readout.py'
+      - 'community/test_review_storage.py'
       - 'community/review_storage.py'
       - 'community/review_publication.py'
       - 'community/test_review_publication.py'
