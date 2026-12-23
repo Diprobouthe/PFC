@@ -11,7 +11,7 @@ class PublishedAssessment:
     color: str | None
 
 
-def publication(reviews, weights_by_business, *, historical_reviews=()):
+def publication(reviews, weights_by_business, *, historical_reviews=(), target_business=None):
     """Input: current, version-compatible reviews; historical snapshot precedes target.
 
     No score before both eligibility gates. No color when some questions have
@@ -23,6 +23,8 @@ def publication(reviews, weights_by_business, *, historical_reviews=()):
         assess(r.answers, weights_by_business[r.business], r.personal_score)
     result = {}
     for business, group in eligible_reviews(reviews).items():
+        if target_business is not None and business != target_business:
+            continue
         history = profiles(historical_reviews, weights_by_business, exclude_business=business)
         priors = {key: value.information_prior for key, value in history.items()}
         a = aggregate(group, weights_by_business[business], reviewer_weights=priors)
