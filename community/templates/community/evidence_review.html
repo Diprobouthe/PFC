@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3" style="max-width:640px">
+<a href="{% url 'community:business_detail' business.pk %}">← {{ business.name }}</a>
+<h1 class="h4 mt-3">{% if el %}Αξιολόγηση{% else %}Evaluation{% endif %}</h1>
+{% if form %}
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+{% for field in form %}
+<fieldset class="border rounded p-3 mb-2"><legend class="h6">{{ field.label }}</legend>{{ field.errors }}{{ field }}</fieldset>
+{% endfor %}
+<button class="btn btn-primary w-100">{% if el %}Οριστική υποβολή{% else %}Submit evaluation{% endif %}</button>
+</form>
+{% elif own %}
+{% if assessment %}
+<div class="card p-3"><p>{% if el %}Η εκτίμησή σας{% else %}Your estimate{% endif %}: {{ own.personal_score|floatformat:1 }}</p>
+<h2 class="h4">PFC: {{ assessment.score|floatformat:1 }} / 5</h2>
+<p>{% if el %}Εύρος συμβατό με τις απαντήσεις{% else %}Answer-compatible range{% endif %}: {{ assessment.lower|floatformat:1 }}–{{ assessment.upper|floatformat:1 }}</p></div>
+{% endif %}
+{% else %}
+<p>{% if el %}Απαιτείται επιβεβαιωμένη επίσκεψη.{% else %}A verified visit is required.{% endif %}</p>
+{% endif %}
+</div>
+{% endblock %}
