@@ -24,3 +24,28 @@ class SmartDiscoveryRoutingTests(SimpleTestCase):
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response["Location"], nearby.return_value["url"])
             discovery.assert_not_called()
+
+
+from django.test import TestCase
+from django.urls import reverse
+
+
+class SmartDiscoveryEndpointTests(TestCase):
+    def test_requires_player(self):
+        response = self.client.post(reverse("smart_discovery_search"),
+                                    {"latitude": 38, "longitude": 23.7},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_empty_database_and_coarse_validation(self):
+        with patch("pfc_core.smart_discovery._session_player", return_value=1):
+            response = self.client.post(reverse("smart_discovery_search"),
+                                        {"latitude": 38, "longitude": 23.7},
+                                        content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {"ok": True, "businesses": [], "courts": [],
+                                               "friendlies": [], "tournaments": []})
+            response = self.client.post(reverse("smart_discovery_search"),
+                                        {"latitude": 38.123456, "longitude": 23.7},
+                                        content_type="application/json")
+            self.assertEqual(response.status_code, 400)

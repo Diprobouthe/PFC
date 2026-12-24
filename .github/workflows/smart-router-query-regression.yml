@@ -8,6 +8,8 @@ on:
       - main
     paths:
       - pfc_core/smart_router.py
+      - pfc_core/smart_discovery.py
+      - pfc_core/test_smart_discovery.py
       - matches/test_melee_round_assignment_consumers.py
       - .github/workflows/smart-router-query-regression.yml
   workflow_dispatch:
@@ -56,4 +58,5 @@ jobs:
           python manage.py test \
             matches.test_melee_round_assignment_consumers \
             tournaments.test_team_vs_scenarios_regression \
+            pfc_core.test_smart_discovery \
             --verbosity 2
