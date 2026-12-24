@@ -67,6 +67,7 @@ class Sponsor(models.Model):
         default=False,
         help_text="Publish the business name, address and location in the PFC directory.",
     )
+    experience_profile = models.JSONField(default=dict, blank=True)
     pick_expires_at = models.DateTimeField(null=True, blank=True, help_text="PFC Pick expiry; keep inactive until collaboration is accepted.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -81,6 +82,8 @@ class Sponsor(models.Model):
 
     def clean(self):
         super().clean()
+        from .experience import validate_experience
+        validate_experience(self.experience_profile)
         if self.pick_expires_at and (self.is_active or self.presence_enabled or self.corporate_discount_enabled or self.messaging_representative_id):
             raise ValidationError("PFC Picks must remain inactive as partners until accepted.")
         if self.timezone_name:

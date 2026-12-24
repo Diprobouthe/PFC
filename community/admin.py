@@ -104,7 +104,17 @@ class MarketPermissionAdmin(admin.ModelAdmin):
         return super().changelist_view(request, context)
 
 
+from .experience import DIMENSIONS
+
 class SponsorForm(forms.ModelForm):
+    for _key, _label in DIMENSIONS:
+        locals()["experience_" + _key] = forms.TypedChoiceField(
+            label=_label, required=False, coerce=int, empty_value=None,
+            choices=(("", "Unknown / Άγνωστο"), (1, "Low / Λίγο"),
+                     (2, "Medium / Μέτρια"), (3, "High / Πολύ")),
+        )
+    del _key, _label
+
     partner_pin = forms.RegexField(regex=r"^[0-9]{8}$", required=False,
         widget=forms.PasswordInput(render_value=False),
         label="Set / change Staff PIN",
@@ -144,6 +154,8 @@ class SponsorForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for key, _label in DIMENSIONS:
+            self.fields["experience_" + key].initial = self.instance.experience_profile.get(key)
         # Older administrative clients may omit the new plan field.
         self.fields["plan"].required = False
         self.fields["corporate_discount_tier"].required = False
@@ -162,6 +174,15 @@ class SponsorForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        profile = dict(self.instance.experience_profile)
+        for key, _label in DIMENSIONS:
+            field = "experience_" + key
+            if field in self.data and field in data:
+                if data[field] is None:
+                    profile.pop(key, None)
+                else:
+                    profile[key] = data[field]
+        self.instance.experience_profile = profile
         staff, owner = data.get("partner_pin"), data.get("owner_pin")
         if data.get("pick_expires_at") and (staff or owner or data.get("player_sponsorship_enabled")):
             raise forms.ValidationError("PFC Picks cannot receive partner access.")
@@ -192,7 +213,7 @@ class SponsorAdmin(admin.ModelAdmin):
               "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "pick_expires_at", "categories", "messaging_representative",
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
-              "player_sponsorship_enabled", "created_at", "updated_at")
+              "player_sponsorship_enabled", "created_at", "updated_at") + tuple("experience_" + key for key, _label in DIMENSIONS)
     readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at", "messaging_representative")
     list_display = ("name", "is_active", "plan", "discoverable", "presence_enabled", "pick_expires_at", "wallet_balance", "updated_at")
     list_filter = ("is_active", "plan", "corporate_discount_enabled", "discoverable", "presence_enabled")

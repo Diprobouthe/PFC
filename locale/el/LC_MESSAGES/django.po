@@ -3014,3 +3014,15 @@ msgstr "Συνέχεια"
 
 msgid "Enough for today"
 msgstr "Αρκετά για σήμερα"
+
+msgid "Learning opportunities"
+msgstr "Ευκαιρίες εκμάθησης"
+
+msgid "Activity opportunities"
+msgstr "Ευκαιρίες δραστηριοτήτων"
+
+msgid "Local business"
+msgstr "Τοπική επιχείρηση"
+
+msgid "Invalid experience profile."
+msgstr "Μη έγκυρο προφίλ εμπειρίας."
