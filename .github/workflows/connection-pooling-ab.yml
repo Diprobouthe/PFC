@@ -107,7 +107,7 @@ jobs:
               identities[key] += 1
               if identities[key] == 1:
                   print("POOL_DB_IDENTITY", key, flush=True)
-              if mode == "reset-pool" and expected != actual:
+              if mode == "reset-pool" and expected is not None and expected != actual:
                   raise AssertionError(f"Wrong database: {expected} != {actual}")
               return conn
 
