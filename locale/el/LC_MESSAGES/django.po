@@ -3029,3 +3029,6 @@ msgstr "Μη έγκυρο προφίλ εμπειρίας."
 
 msgid "Suggest something to me"
 msgstr "Πρότεινέ μου κάτι"
+
+msgid "PFC Partner"
+msgstr "Συνεργάτης PFC"

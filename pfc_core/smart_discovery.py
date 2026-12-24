@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 
 from django.core.cache import cache
+from community.models import Sponsor
 from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -25,22 +26,29 @@ LIMIT = 5
 RADIUS_METRES = 5000
 
 
+def decorate_business(row):
+    photo = row.pop("public_photo", "")
+    row["photo_url"] = (Sponsor._meta.get_field("public_photo").storage.url(photo)
+                        if photo and not row.get("pick_expires_at") else "")
+    return row
+
+
 def _build_public_business_list(day):
     # Rotate a bounded public list daily, without a random sort or user tracking.
-    qs = _published_businesses().order_by("pk").values("id", "name", "public_address", "pick_expires_at")
+    qs = _published_businesses().order_by("pick_expires_at", "pk").values("id", "name", "public_address", "pick_expires_at", "public_photo")
     count = qs.count()
     offset = day.toordinal() % count if count else 0
     rows = list(qs[offset:offset + LIMIT])
     if len(rows) < min(count, LIMIT):
         rows += list(qs[:min(count, LIMIT) - len(rows)])
-    return rows
+    return [decorate_business(row) for row in rows]
 
 
 def public_business_list():
     # Shared public data only. A new date selects a new list on demand.
     # No scheduled refresh; the previous date's key expires automatically.
     day = timezone.now().date()
-    key = f"smart-discovery:public-businesses:v2:{day.isoformat()}"
+    key = f"smart-discovery:public-businesses:v3:{day.isoformat()}"
     rows = cache.get_or_set(key, lambda: _build_public_business_list(day), timeout=86400)
     now = timezone.now()
     return [row for row in rows if not row.get("pick_expires_at") or row["pick_expires_at"] > now]
@@ -75,7 +83,7 @@ def discovery_search(request):
         explicit = payload.get("suggest") is True
     except (ValueError, KeyError, TypeError, OverflowError):
         return JsonResponse({"ok": False}, status=400)
-    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES, fields=("pick_expires_at", "experience_profile"))
+    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES, fields=("pick_expires_at", "experience_profile", "public_photo", "public_description"))
     courts, _ = local_discovery(CourtComplex.objects.filter(
         discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
     from teams.models import PlayerProfile
@@ -100,6 +108,7 @@ def discovery_search(request):
         row["match_utility"] = utility
         row["match_coverage"] = coverage
         row["distance_weight"] = distance_weight
+        decorate_business(row)
         row["is_pick"] = bool(row.pop("pick_expires_at"))
         row["url"] = reverse("community:business_detail", args=[row["id"]])
     if predictions:

@@ -24,7 +24,8 @@
             .filter(row => row.distance <= 5).sort((a,b) => {
                 if (personalized) {
                     const utility = r => (r.match_utility ?? 0.5) -
-                        0.15 * (r.distance_weight ?? 1) * r.distance / 5;
+                        0.15 * (r.distance_weight ?? 1) * r.distance / 5 +
+                        (r.is_pick ? 0 : 0.10);
                     const delta = utility(b) - utility(a);
                     if (delta) return delta;
                 }
@@ -40,6 +41,43 @@
             a.href = row.url;
             a.textContent = row.name + (row.is_pick ? " · PFC Pick" : "") + " · " + row.distance.toFixed(1) + " km" +
                 (row.count ? " · " + labels.players + ": " + row.count : "");
+            if (target === businesses) {
+                a.classList.add("d-flex", "align-items-center", "gap-3", "py-3");
+                a.textContent = "";
+                if (!row.is_pick && row.photo_url) {
+                    const img = document.createElement("img");
+                    img.src = row.photo_url;
+                    img.alt = "";
+                    img.loading = "lazy";
+                    img.width = 88;
+                    img.height = 88;
+                    img.className = "rounded";
+                    img.style.objectFit = "cover";
+                    a.append(img);
+                } else {
+                    const icon = document.createElement("i");
+                    icon.className = "fas fa-store fa-2x text-secondary";
+                    icon.setAttribute("aria-hidden", "true");
+                    a.append(icon);
+                }
+                const body = document.createElement("div");
+                const label = document.createElement("div");
+                label.className = row.is_pick ? "small text-muted" : "small text-success";
+                label.textContent = row.is_pick ? "PFC Pick" : labels.partner;
+                const name = document.createElement("strong");
+                name.textContent = row.name;
+                const details = document.createElement("div");
+                details.className = "small text-muted";
+                details.textContent = row.distance.toFixed(1) + " km";
+                body.append(label, name, details);
+                if (!row.is_pick && row.public_description) {
+                    const desc = document.createElement("div");
+                    desc.className = "small";
+                    desc.textContent = row.public_description;
+                    body.append(desc);
+                }
+                a.append(body);
+            }
             target.append(a);
         }
     }

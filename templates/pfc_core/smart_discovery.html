@@ -49,7 +49,7 @@
     <button id="smart-locate" class="btn btn-primary" type="button"><i class="fas fa-location-arrow me-2"></i>{% translate "Use my location" %}</button>
     <div id="smart-businesses" class="list-group mt-3">
       {% for business in businesses %}
-      <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.id %}"><strong>{{ business.name }}</strong>{% if business.pick_expires_at %} · PFC Pick{% endif %}<div class="small text-muted">{{ business.public_address }}</div></a>
+      <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.id %}"><div class="d-flex align-items-center gap-3">{% if business.photo_url and not business.pick_expires_at %}<img src="{{ business.photo_url }}" alt="" loading="lazy" width="88" height="88" class="rounded" style="object-fit:cover">{% else %}<i class="fas fa-store fa-2x text-secondary" aria-hidden="true"></i>{% endif %}<div><div class="small {% if business.pick_expires_at %}text-muted{% else %}text-success{% endif %}">{% if business.pick_expires_at %}PFC Pick{% else %}{% translate "PFC Partner" %}{% endif %}</div><strong>{{ business.name }}</strong><div class="small text-muted">{{ business.public_address }}</div></div></div></a>
       {% empty %}<p>{% translate "No partner businesses have been published yet." %}</p>{% endfor %}
     </div>
     <a class="btn btn-link px-0" href="{% url 'community:business_directory' %}">{% translate "Browse all businesses" %}</a>
@@ -58,7 +58,7 @@
   <section id="smart-tournaments" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Active tournaments nearby" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-friendlies" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Join Friendly Game" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-courts" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Players present nearby" %}</h2><div class="list-group"></div></div></section>
-  <span hidden id="smart-labels" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
+  <span hidden id="smart-labels" data-partner="{% translate 'PFC Partner' %}" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
 </div>
 <script src="{% static 'js/smart_discovery.js' %}" defer></script>
 <script src="{% static 'js/smart_preferences.js' %}" defer></script>
