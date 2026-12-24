@@ -72,22 +72,22 @@
     </div>
     <a class="btn btn-link px-0" href="{% url 'community:business_directory' %}">{% translate "Browse all businesses" %}</a>
   </div></div>
-  <section id="smart-activities" class="card mb-3" tabindex="-1">
-    <div class="card-body">
-      <h2 class="h5">{% translate "I feel like playing" %}</h2>
-      <div class="list-group">
-        <a class="list-group-item list-group-item-action" href="{% url 'tournament_list' %}"><i class="fas fa-trophy me-2" aria-hidden="true"></i>{% translate "Tournaments" %}</a>
-        <a class="list-group-item list-group-item-action" href="{% url 'friendly_games:join_game' %}"><i class="fas fa-users me-2" aria-hidden="true"></i>{% translate "Join Friendly Game" %}</a>
-        <a class="list-group-item list-group-item-action" href="{% url 'nearby_courts' %}"><i class="fas fa-map-marker-alt me-2" aria-hidden="true"></i>{% translate "Players present nearby" %}</a>
-        <a class="list-group-item list-group-item-action" href="{% url 'court_complex_list' %}"><i class="fas fa-map me-2" aria-hidden="true"></i>{% translate "Courts" %}</a>
-      </div>
-      <p id="smart-play-status" class="small mt-2 mb-0" role="status"></p>
-    </div>
+  <section id="smart-activities" class="rounded-4 border p-3 mb-3" tabindex="-1" hidden>
+    <div class="small text-primary text-uppercase mb-2"><i class="fas fa-users me-2"></i>{% translate "I feel like playing" %}</div>
+    <p id="smart-play-status" role="status"></p>
+    <a id="smart-play-hero" class="d-block rounded-4 bg-success text-white p-3 text-decoration-none mb-3" hidden>
+      <div id="smart-play-live" class="small fw-bold"></div>
+      <h2 id="smart-play-name" class="h4 mt-2"></h2>
+      <p id="smart-play-message"></p>
+      <strong>{% translate "Courts" %} <i class="fas fa-arrow-right ms-2"></i></strong>
+    </a>
+    <div id="smart-play-events" class="list-group mb-3"></div>
+    <a class="btn btn-outline-primary w-100" href="{% url 'court_complex_list' %}">{% translate "Courts" %}</a>
   </section>
   <section id="smart-tournaments" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Active tournaments nearby" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-friendlies" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Join Friendly Game" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-courts" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Players present nearby" %}</h2><div class="list-group"></div></div></section>
-  <span hidden id="smart-labels" data-benefit="{% translate 'You can use your privilege here' %}" data-partner="{% translate 'PFC Partner' %}" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
+  <span hidden id="smart-labels" data-play-live="{% translate 'Players present' %}" data-play-invite="{% translate 'Come and play pétanque with others!' %}" data-play-nearest="{% translate 'Discover a pétanque court near you.' %}" data-play-empty="{% translate 'No courts found.' %}" data-play-events="{% translate 'Tournaments' %}" data-benefit="{% translate 'You can use your privilege here' %}" data-partner="{% translate 'PFC Partner' %}" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
 </div>
 <script src="{% static 'js/smart_discovery.js' %}" defer></script>
 <script src="{% static 'js/smart_preferences.js' %}" defer></script>
