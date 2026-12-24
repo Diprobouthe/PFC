@@ -1,0 +1,146 @@
+name: PostgreSQL pooling isolated A/B
+on:
+  push:
+    branches: [research/connection-pooling-ab]
+    paths: [.github/workflows/connection-pooling-ab.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_vtl_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfc_vtl_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_vtl_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      PFC_VTL_ISOLATED: "1"
+      SECRET_KEY: isolated-smart-ab-not-for-production
+      DEBUG: "False"
+      PYTHONPATH: ".:scripts"
+      TOURNAMENT_LINEUP_CLOCK_ENABLED: "false"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3bf79620b4fcf2411e51bb50f24e4fa04dde852d
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Prepare identical isolated historical Smart fixture
+        run: |
+          git fetch --no-tags --depth=1 origin 7ee479472cfc1ab2edba6dd6ce4987c11dea5cd0
+          for path in pfc_core/smart_router.py billboard/presence_query.py scripts/smart_router_http_load.py; do
+            git show FETCH_HEAD:"$path" > "$path"
+          done
+          pip install -r requirements.txt
+          python manage.py migrate --noinput
+          python scripts/virtual_tournament_lab.py seed --players 30
+          python scripts/virtual_tournament_browser_load.py prepare
+          mkdir -p pooling-results
+          pg=$(docker ps --filter ancestor=postgres:16 --format '{{.ID}}' | head -1)
+          test -n "$pg"
+          echo "$pg" > /tmp/pool-pg-container
+          docker exec "$pg" pg_dump -U postgres -Fc pfc_vtl_test > /tmp/pool-fixture.dump
+          cat >> pfc_core/settings.py <<'PY'
+
+          # Isolated benchmark only. No production settings modified.
+          import os as _pool_os
+          if _pool_os.environ.get("PFC_EXPERIMENT_POOL") == "1":
+              assert _pool_os.environ.get("PFC_VTL_ISOLATED") == "1"
+              DATABASES["default"].setdefault("OPTIONS", {})["pool"] = {
+                  "min_size": 0, "max_size": 20, "timeout": 15, "max_idle": 30
+              }
+          PY
+      - name: Compare existing driver, same new driver without pool, and with pool
+        run: |
+          set -eu
+          pg=$(cat /tmp/pool-pg-container)
+          redis=$(docker ps --filter ancestor=redis:7-alpine --format '{{.ID}}' | head -1)
+          test -n "$redis"
+          for variant in psycopg2-direct psycopg3-direct psycopg3-pool; do
+            if [ "$variant" = psycopg3-direct ]; then
+              pip install 'psycopg[binary,pool]==3.2.9' 'psycopg-pool==3.2.6'
+            fi
+            export VARIANT="$variant"
+            export PFC_EXPERIMENT_POOL=0
+            if [ "$variant" = psycopg3-pool ]; then export PFC_EXPERIMENT_POOL=1; fi
+            docker exec -i "$pg" pg_restore -U postgres --clean --if-exists --exit-on-error -d pfc_vtl_test < /tmp/pool-fixture.dump
+            docker exec "$redis" redis-cli FLUSHALL
+            python - <<'PY'
+          import os
+          import django
+          os.environ.setdefault("DJANGO_SETTINGS_MODULE","pfc_core.settings")
+          django.setup()
+          from django.db import connection
+          print("DRIVER",connection.Database.__name__,connection.Database.__version__,"POOL",connection.settings_dict["OPTIONS"].get("pool"))
+          assert (connection.Database.__name__ == "psycopg") == (os.environ["VARIANT"] != "psycopg2-direct")
+          PY
+            daphne -b 127.0.0.1 -p 8765 pfc_core.asgi:application > "pooling-results/server-$variant.log" 2>&1 &
+            pid=$!
+            echo "$pid" > /tmp/daphne.pid
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            ready=0
+            for i in $(seq 1 35); do
+              if curl -fsS -o /dev/null http://127.0.0.1:8765/; then ready=1; break; fi
+              sleep 1
+            done
+            test "$ready" = 1
+            docker exec "$pg" cat /sys/fs/cgroup/cpu.stat > "pooling-results/db-cpu-before-$variant.txt" || true
+            (
+              while kill -0 "$pid" 2>/dev/null; do
+                date +%s.%N
+                docker exec "$pg" cat /sys/fs/cgroup/memory.current || true
+                ps -o rss= -p "$pid" || true
+                sleep 1
+              done
+            ) > "pooling-results/memory-$variant.txt" &
+            monitor=$!
+            python scripts/smart_router_http_load.py --version "$variant" --output "pooling-results/$variant.json" || echo "Stress errors recorded for $variant"
+            test -s "pooling-results/$variant.json"
+            docker exec "$pg" cat /sys/fs/cgroup/cpu.stat > "pooling-results/db-cpu-after-$variant.txt" || true
+            sleep 35
+            docker exec "$pg" psql -U postgres -d pfc_vtl_test -Atc "select state,count(*) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() group by state" > "pooling-results/idle-$variant.txt"
+            kill "$pid" || true
+            wait "$pid" || true
+            wait "$monitor" || true
+            trap - EXIT
+          done
+      - name: Compare results without hiding failed requests
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          variants=("psycopg2-direct","psycopg3-direct","psycopg3-pool")
+          reports={v:json.loads(Path(f"pooling-results/{v}.json").read_text())["results"] for v in variants}
+          for load in ("1","10","30","burst_2","burst_5","burst_10"):
+              print("POOL_COMPARE",load,json.dumps({v:reports[v][load] for v in variants}))
+              assert len({reports[v][load]["requests"] for v in variants}) == 1
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-pooling-results
+          path: pooling-results/
+          retention-days: 14
