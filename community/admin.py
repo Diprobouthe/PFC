@@ -3,7 +3,10 @@ from django import forms
 from django.contrib import admin
 from django.contrib.auth.hashers import check_password
 from django.core.files.uploadedfile import UploadedFile
-from django.urls import reverse
+from django.urls import reverse, path
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.template.response import TemplateResponse
+from .pick_import import import_picks
 from urllib.parse import urlencode
 
 from pfc_core.media_uploads import normalize_market_photo
@@ -195,6 +198,29 @@ class SponsorAdmin(admin.ModelAdmin):
     list_filter = ("is_active", "plan", "corporate_discount_enabled", "discoverable", "presence_enabled")
     search_fields = ("name",)
     actions = None
+
+    change_list_template = "admin/community/sponsor/change_list.html"
+
+    def get_urls(self):
+        return [path("import-picks/", self.admin_site.admin_view(self.import_picks_view),
+                     name="community_sponsor_import_picks")] + super().get_urls()
+
+    def import_picks_view(self, request):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+        class UploadForm(forms.Form):
+            file = forms.FileField()
+        form = UploadForm(request.POST or None, request.FILES or None)
+        result = None
+        if request.method == "POST" and form.is_valid():
+            try:
+                result = import_picks(form.cleaned_data["file"], apply=request.POST.get("mode") == "import")
+            except ValidationError as exc:
+                form.add_error("file", exc)
+        return TemplateResponse(request, "admin/community/sponsor/import_picks.html", {
+            **self.admin_site.each_context(request), "opts": self.model._meta,
+            "title": "Import PFC Picks", "form": form, "result": result,
+        })
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("wallet")

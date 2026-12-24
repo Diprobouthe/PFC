@@ -296,3 +296,45 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         pick.save(update_fields=["pick_expires_at"])
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertNotContains(self.client.get(reverse("community:business_directory")), pick.name)
+
+
+class PickImportTests(TestCase):
+    def test_preview_import_repeat_and_invalid_batch(self):
+        from .pick_import import import_picks
+        from django.core.exceptions import ValidationError
+        from .models import SponsorAccess, Wallet
+        rows = [{"name": "Pick A", "category": "food", "address": "Athens"},
+                {"name": "Pick B", "category": "shopping", "address": "Athens",
+                 "latitude": 37.98, "longitude": 23.72}]
+        def upload(data):
+            return BytesIO(json.dumps(data).encode())
+        self.assertEqual(import_picks(upload(rows))["created"], 2)
+        self.assertFalse(Sponsor.objects.filter(name__startswith="Pick ").exists())
+        self.assertEqual(import_picks(upload(rows), apply=True)["unpublished"], 1)
+        a = Sponsor.objects.get(name="Pick A")
+        b = Sponsor.objects.get(name="Pick B")
+        self.assertFalse(a.discoverable)
+        self.assertTrue(b.discoverable)
+        self.assertFalse(a.is_active or b.is_active)
+        self.assertEqual(b.categories.get().key, "shopping")
+        self.assertFalse(SponsorAccess.objects.filter(sponsor__in=[a,b]).exists())
+        self.assertFalse(Wallet.objects.filter(sponsor__in=[a,b]).exists())
+        self.assertEqual(import_picks(upload(rows), apply=True)["skipped"], 2)
+        with self.assertRaises(ValidationError):
+            import_picks(upload([{"name":"New", "category":"food"},
+                                 {"name":"Invalid", "category":"bad"}]), apply=True)
+        self.assertFalse(Sponsor.objects.filter(name="New").exists())
+
+    def test_import_admin_requires_superuser(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user(username="pick-staff", is_staff=True)
+        self.client.force_login(user)
+        url = reverse("admin:community_sponsor_import_picks")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        user.is_superuser = True
+        user.save(update_fields=["is_superuser"])
+        self.assertContains(self.client.get(url), "Preview JSON")
+        response = self.client.post(url, {"mode": "import", "file": SimpleUploadedFile(
+            "picks.json", b'[{"name":"Admin Pick","category":"food"}]')})
+        self.assertContains(response, "Imported")
+        self.assertFalse(Sponsor.objects.get(name="Admin Pick").is_active)
