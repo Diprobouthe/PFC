@@ -27,7 +27,7 @@ RADIUS_METRES = 5000
 
 def _build_public_business_list(day):
     # Rotate a bounded public list daily, without a random sort or user tracking.
-    qs = _published_businesses().order_by("pk").values("id", "name", "public_address")
+    qs = _published_businesses().order_by("pk").values("id", "name", "public_address", "pick_expires_at")
     count = qs.count()
     offset = day.toordinal() % count if count else 0
     rows = list(qs[offset:offset + LIMIT])
@@ -40,8 +40,10 @@ def public_business_list():
     # Shared public data only. A new date selects a new list on demand.
     # No scheduled refresh; the previous date's key expires automatically.
     day = timezone.now().date()
-    key = f"smart-discovery:public-businesses:v1:{day.isoformat()}"
-    return cache.get_or_set(key, lambda: _build_public_business_list(day), timeout=86400)
+    key = f"smart-discovery:public-businesses:v2:{day.isoformat()}"
+    rows = cache.get_or_set(key, lambda: _build_public_business_list(day), timeout=86400)
+    now = timezone.now()
+    return [row for row in rows if not row.get("pick_expires_at") or row["pick_expires_at"] > now]
 
 
 def discovery_page(request, *, codename, player):
@@ -66,10 +68,11 @@ def discovery_search(request):
         lat, lon = coarse_coordinates(json.loads(request.body))
     except (ValueError, KeyError, TypeError, OverflowError):
         return JsonResponse({"ok": False}, status=400)
-    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES)
+    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES, fields=("pick_expires_at",))
     courts, _ = local_discovery(CourtComplex.objects.filter(
         discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
     for row in businesses:
+        row["is_pick"] = bool(row.pop("pick_expires_at"))
         row["url"] = reverse("community:business_detail", args=[row["id"]])
     ids = [row["id"] for row in courts]
     now = timezone.now()

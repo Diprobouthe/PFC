@@ -77,3 +77,17 @@ class SmartDiscoveryCacheTests(SimpleTestCase):
             self.assertEqual(public_business_list(), [])
             self.assertEqual(public_business_list(), [])
             build.assert_called_once()
+
+
+    def test_expired_cached_pick_is_not_suggested(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        now = timezone.now()
+        rows = [{"id": 1, "pick_expires_at": now + timedelta(seconds=1)},
+                {"id": 2, "pick_expires_at": None}]
+        with patch("pfc_core.smart_discovery._build_public_business_list", return_value=rows) as build:
+            with patch("pfc_core.smart_discovery.timezone.now", return_value=now):
+                self.assertEqual(len(public_business_list()), 2)
+            with patch("pfc_core.smart_discovery.timezone.now", return_value=now + timedelta(seconds=2)):
+                self.assertEqual(public_business_list(), [rows[1]])
+            build.assert_called_once()

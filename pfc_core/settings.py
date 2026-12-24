@@ -225,6 +225,16 @@ DATABASES = {
     )
 }
 
+# Opt-in per-process PostgreSQL pool. ASGI uses CONN_MAX_AGE=0.
+# Changing the flag requires a process restart.
+if os.environ.get("PFC_DB_POOL_ENABLED", "false").lower() == "true":
+    if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
+        raise RuntimeError("PFC_DB_POOL_ENABLED requires PostgreSQL")
+    DATABASES["default"].setdefault("OPTIONS", {})["pool"] = {
+        "min_size": 0, "max_size": 20, "timeout": 15, "max_idle": 30,
+    }
+    TEST_RUNNER = "pfc_core.pool_test_runner.PoolIsolationRunner"
+
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 

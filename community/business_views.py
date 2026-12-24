@@ -7,7 +7,8 @@ from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_POST
 from pfc_core.nearby_views import discovery_response
 from pfc_core.directory import directory_context
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
+from django.utils import timezone
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -28,7 +29,7 @@ from .task_views import _pilot_player
 
 def _published_businesses():
     return Sponsor.objects.filter(
-        is_active=True,
+        Q(is_active=True, pick_expires_at__isnull=True) | Q(is_active=False, pick_expires_at__gt=timezone.now()),
         discoverable=True,
         latitude__range=(-90, 90),
         longitude__range=(-180, 180),
@@ -44,10 +45,12 @@ def nearby_businesses_search(request):
     def decorate(rows):
         for row in rows:
             row["address"] = row.pop("public_address")
+            if row.pop("pick_expires_at", None):
+                row["is_pick"] = True
             row["detail_url"] = reverse("community:business_detail", args=[row["id"]])
 
     return discovery_response(request, _published_businesses(), BUSINESS_DISCOVERY_RADII,
-                              decorate, fields=("public_address",))
+                              decorate, fields=("public_address", "pick_expires_at"))
 
 
 @require_GET
@@ -57,7 +60,7 @@ def business_directory(request):
     if category in BusinessCategory.Key.values:
         businesses = businesses.filter(categories__key=category)
     context = directory_context(
-        request, businesses.only("id", "name", "public_address"),
+        request, businesses.only("id", "name", "public_address", "pick_expires_at"),
         search_fields=("name", "public_address"),
         page_size=50,
     )
@@ -71,12 +74,12 @@ def nearby_businesses(request):
         "nearby_search_url": reverse("community:nearby_businesses_search"),
         "auto_locate": request.GET.get("locate") == "1",
         "nearby_title": _("Find a business near me"),
-        "nearby_intro": _("Discover PFC partner businesses near your current location."),
+        "nearby_intro": _("Discover businesses and PFC Picks near your current location."),
         "nearby_icon": "fa-store",
         "nearby_unavailable": _("Location is unavailable. Try again or browse all businesses."),
-        "nearby_empty": _("No partner businesses within this radius."),
-        "nearby_none": _("No partner businesses have been published yet."),
-        "nearby_nearest": _("Nearest partner business outside your radius"),
+        "nearby_empty": _("No businesses within this radius."),
+        "nearby_none": _("No businesses have been published yet."),
+        "nearby_nearest": _("Nearest business outside your radius"),
         "nearby_radii": BUSINESS_DISCOVERY_RADII,
         "nearby_default_radius": 5,
     })
@@ -101,6 +104,13 @@ class BusinessRatingForm(forms.ModelForm):
 @require_http_methods(["GET", "POST"])
 def business_detail(request, business_id):
     business = get_object_or_404(_published_businesses(), pk=business_id)
+    if business.pick_expires_at:
+        if request.method != "GET":
+            raise PermissionDenied
+        destination = urlencode({"api": 1, "destination": f"{business.latitude},{business.longitude}"})
+        return render(request, "community/business_pick.html", {
+            "business": business, "directions_url": f"https://www.google.com/maps/dir/?{destination}",
+        })
     try:
         offer_player = _pilot_player(request)
     except Http404:

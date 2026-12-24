@@ -39,6 +39,7 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/smart_regressions
       SECRET_KEY: isolated-smart-regression-only
       DEBUG: "False"
+      PFC_DB_POOL_ENABLED: "true"
       PYTHONPATH: "."
       PYTHONUNBUFFERED: "1"
     steps:
@@ -59,4 +60,5 @@ jobs:
             matches.test_melee_round_assignment_consumers \
             tournaments.test_team_vs_scenarios_regression \
             pfc_core.test_smart_discovery \
+            community.test_business_discovery \
             --verbosity 2

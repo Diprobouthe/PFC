@@ -12,7 +12,7 @@
     <button id="smart-locate" class="btn btn-primary" type="button"><i class="fas fa-location-arrow me-2"></i>{% translate "Use my location" %}</button>
     <div id="smart-businesses" class="list-group mt-3">
       {% for business in businesses %}
-      <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.id %}"><strong>{{ business.name }}</strong><div class="small text-muted">{{ business.public_address }}</div></a>
+      <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.id %}"><strong>{{ business.name }}</strong>{% if business.pick_expires_at %} · PFC Pick{% endif %}<div class="small text-muted">{{ business.public_address }}</div></a>
       {% empty %}<p>{% translate "No partner businesses have been published yet." %}</p>{% endfor %}
     </div>
     <a class="btn btn-link px-0" href="{% url 'community:business_directory' %}">{% translate "Browse all businesses" %}</a>

@@ -61,7 +61,7 @@
         const card = el("article", "card shadow-sm border-0 mb-2");
         const body = el("div", "card-body");
         const heading = el("div", "d-flex justify-content-between align-items-start gap-2");
-        heading.append(el("h2", "h6 mb-1", v.name),
+        heading.append(el("h2", "h6 mb-1", v.name + (v.is_pick ? " · PFC Pick" : "")),
             el("strong", "text-success text-nowrap",
                 v.distance < 1 ? number.format(Math.round(v.distance * 1000)) + " m" :
                     number.format(v.distance) + " km"));

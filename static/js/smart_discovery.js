@@ -30,7 +30,7 @@
             const a = document.createElement("a");
             a.className = "list-group-item list-group-item-action";
             a.href = row.url;
-            a.textContent = row.name + " · " + row.distance.toFixed(1) + " km" +
+            a.textContent = row.name + (row.is_pick ? " · PFC Pick" : "") + " · " + row.distance.toFixed(1) + " km" +
                 (row.count ? " · " + labels.players + ": " + row.count : "");
             target.append(a);
         }
