@@ -1,4 +1,4 @@
-name: PostgreSQL driver regression controls
+name: PostgreSQL pool test database isolation
 on:
   push:
     branches: [research/connection-pooling-ab]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        driver: [psycopg2-direct, psycopg3-direct]
+        mode: [observe, reset-pool]
     services:
       postgres:
         image: postgres:16
@@ -74,22 +74,79 @@ jobs:
                   "min_size": 0, "max_size": 20, "timeout": 15, "max_idle": 30
               }
           PY
-      - name: Install comparison driver
-        if: matrix.driver == 'psycopg3-direct'
+      - name: Install tested driver
         run: pip install 'psycopg[binary,pool]==3.2.9' 'psycopg-pool==3.2.6'
-      - name: Verify driver and run identical full Django suite without pooling
+      - name: Instrument actual database identity and isolate pool lifecycle
         env:
-          PFC_EXPERIMENT_POOL: "0"
-          EXPECTED_DRIVER: ${{ matrix.driver }}
+          PFC_EXPERIMENT_POOL: "1"
+          POOL_TEST_MODE: ${{ matrix.mode }}
         run: |
           set -o pipefail
-          python manage.py shell -c 'import os; from django.db import connection; expected=os.environ["EXPECTED_DRIVER"].split("-")[0]; actual=connection.Database.__name__; print("DRIVER",actual,"POOL",connection.settings_dict["OPTIONS"].get("pool")); assert actual==("psycopg" if expected=="psycopg3" else "psycopg2"); assert not connection.settings_dict["OPTIONS"].get("pool")'
-          python manage.py check
-          python manage.py makemigrations --check --dry-run
-          python manage.py test --verbosity 1 2>&1 | tee pooling-results/full-suite.log
+          cat > pool_test_runner.py <<'PY'
+          import atexit
+          import os
+          from collections import Counter
+          from django.db import connections
+          from django.db.backends.postgresql.base import DatabaseWrapper
+          from django.db.backends.postgresql.creation import DatabaseCreation
+          from django.test.runner import DiscoverRunner
+
+          assert os.environ["PFC_VTL_ISOLATED"] == "1"
+          assert os.environ["DATABASE_URL"].endswith("@127.0.0.1:5432/pfc_vtl_test")
+          mode = os.environ["POOL_TEST_MODE"]
+          identities = Counter()
+          original_connect = DatabaseWrapper.get_new_connection
+          original_create = DatabaseCreation._create_test_db
+          original_destroy = DatabaseCreation._destroy_test_db
+
+          def tracked_connect(self, params):
+              conn = original_connect(self, params)
+              expected = self.settings_dict["NAME"]
+              actual = conn.info.dbname
+              key = (str(expected), actual)
+              identities[key] += 1
+              if identities[key] == 1:
+                  print("POOL_DB_IDENTITY", key, flush=True)
+              if mode == "reset-pool" and expected != actual:
+                  raise AssertionError(f"Wrong database: {expected} != {actual}")
+              return conn
+
+          def reset(wrapper):
+              wrapper.close()
+              wrapper.close_pool()
+
+          def create(self, *args, **kwargs):
+              result = original_create(self, *args, **kwargs)
+              if mode == "reset-pool":
+                  reset(self.connection)
+              return result
+
+          def destroy(self, *args, **kwargs):
+              if mode == "reset-pool":
+                  reset(self.connection)
+              return original_destroy(self, *args, **kwargs)
+
+          DatabaseWrapper.get_new_connection = tracked_connect
+          DatabaseCreation._create_test_db = create
+          DatabaseCreation._destroy_test_db = destroy
+          atexit.register(lambda: print("POOL_DB_COUNTS", dict(identities), flush=True))
+
+          class IsolationRunner(DiscoverRunner):
+              def setup_databases(self, **kwargs):
+                  result = super().setup_databases(**kwargs)
+                  with connections["default"].cursor() as cursor:
+                      cursor.execute("SELECT current_database()")
+                      actual = cursor.fetchone()[0]
+                  expected = connections["default"].settings_dict["NAME"]
+                  print("AFTER_SETUP", expected, actual, flush=True)
+                  if mode == "reset-pool":
+                      assert actual == expected == "test_pfc_vtl_test"
+                  return result
+          PY
+          python manage.py test --testrunner=pool_test_runner.IsolationRunner --verbosity 1 2>&1 | tee pooling-results/full-suite.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: regression-${{ matrix.driver }}
+          name: isolation-${{ matrix.mode }}
           path: pooling-results/
           retention-days: 14
