@@ -203,7 +203,7 @@ def resolve_decision_url(request):
     # ---- Step 4: Pick highest priority ----
     if not candidates:
         from .smart_discovery import discovery_page
-        return discovery_page(request)
+        return discovery_page(request, codename=codename, player=player)
 
     candidates.sort(key=lambda c: c['priority'])
     best = candidates[0]

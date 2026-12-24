@@ -15,7 +15,7 @@ class SmartDiscoveryRoutingTests(SimpleTestCase):
               patch("pfc_core.smart_router._resolve_nearby_friendly_games", return_value=None) as nearby,
               patch("pfc_core.smart_discovery.discovery_page") as discovery):
             resolve_decision_url(request)
-            discovery.assert_called_once_with(request)
+            discovery.assert_called_once_with(request, codename="TEST", player=SimpleNamespace(pk=1))
             discovery.reset_mock()
             resolve_next_url(request)
             discovery.assert_not_called()
@@ -49,3 +49,31 @@ class SmartDiscoveryEndpointTests(TestCase):
                                         {"latitude": 38.123456, "longitude": 23.7},
                                         content_type="application/json")
             self.assertEqual(response.status_code, 400)
+
+
+from django.core.cache import cache
+from django.test import override_settings
+from .smart_discovery import public_business_list
+
+
+@override_settings(CACHES={"default": {
+    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    "LOCATION": "smart-discovery-cache-test",
+}})
+class SmartDiscoveryCacheTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_public_list_reused_across_requests(self):
+        rows = [{"id": 1, "name": "Public business", "public_address": "Public address"}]
+        with patch("pfc_core.smart_discovery._build_public_business_list", return_value=rows) as build:
+            self.assertEqual(public_business_list(), rows)
+            self.assertEqual(public_business_list(), rows)
+            build.assert_called_once()
+
+    def test_empty_list_is_cached(self):
+        with patch("pfc_core.smart_discovery._build_public_business_list", return_value=[]) as build:
+            self.assertEqual(public_business_list(), [])
+            self.assertEqual(public_business_list(), [])
+            build.assert_called_once()

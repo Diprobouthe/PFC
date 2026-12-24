@@ -2,6 +2,7 @@
 import json
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -24,15 +25,33 @@ LIMIT = 5
 RADIUS_METRES = 5000
 
 
-def discovery_page(request):
+def _build_public_business_list(day):
     # Rotate a bounded public list daily, without a random sort or user tracking.
     qs = _published_businesses().order_by("pk").values("id", "name", "public_address")
     count = qs.count()
-    offset = timezone.now().date().toordinal() % count if count else 0
+    offset = day.toordinal() % count if count else 0
     rows = list(qs[offset:offset + LIMIT])
     if len(rows) < min(count, LIMIT):
         rows += list(qs[:min(count, LIMIT) - len(rows)])
-    return render(request, "pfc_core/smart_discovery.html", {"businesses": rows})
+    return rows
+
+
+def public_business_list():
+    # Shared public data only. Keep the daily rotation stable, but refresh
+    # every five minutes so publication changes do not remain stale all day.
+    day = timezone.now().date()
+    key = f"smart-discovery:public-businesses:v1:{day.isoformat()}"
+    return cache.get_or_set(key, lambda: _build_public_business_list(day), timeout=300)
+
+
+def discovery_page(request, *, codename, player):
+    return render(request, "pfc_core/smart_discovery.html", {
+        "businesses": public_business_list(),
+        "matches": [],
+        "total_count": 0,
+        "codename": codename,
+        "player": player,
+    })
 
 
 @never_cache
