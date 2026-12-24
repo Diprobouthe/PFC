@@ -25,7 +25,7 @@
                 if (personalized) {
                     const utility = r => (r.match_utility ?? 0.5) -
                         0.15 * (r.distance_weight ?? 1) * r.distance / 5 +
-                        (r.is_pick ? 0 : 0.10);
+                        (r.is_pick ? 0 : 0.10) + (r.has_benefit ? 0.05 * (r.benefit_weight ?? 1) : 0);
                     const delta = utility(b) - utility(a);
                     if (delta) return delta;
                 }
@@ -56,7 +56,8 @@
                     a.append(img);
                 } else {
                     const icon = document.createElement("i");
-                    icon.className = "fas fa-store fa-2x text-secondary";
+                    const icons = {food:"fa-utensils", accommodation:"fa-bed", transport:"fa-bus", sports:"fa-trophy", shopping:"fa-shopping-bag", health:"fa-heartbeat", entertainment:"fa-theater-masks", services:"fa-tools"};
+                    icon.className = "fas " + (icons[row.categories?.[0]?.key] || "fa-store") + " fa-2x text-secondary";
                     icon.setAttribute("aria-hidden", "true");
                     a.append(icon);
                 }
@@ -68,8 +69,14 @@
                 name.textContent = row.name;
                 const details = document.createElement("div");
                 details.className = "small text-muted";
-                details.textContent = row.distance.toFixed(1) + " km";
+                details.textContent = [...(row.categories || []).map(c => c.label), row.distance.toFixed(1) + " km"].join(" · ");
                 body.append(label, name, details);
+                if (row.has_benefit) {
+                    const hint = document.createElement("div");
+                    hint.className = "small text-success";
+                    hint.textContent = "🎁 " + labels.benefit;
+                    body.append(hint);
+                }
                 if (!row.is_pick && row.public_description) {
                     const desc = document.createElement("div");
                     desc.className = "small";

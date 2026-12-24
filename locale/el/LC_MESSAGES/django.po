@@ -3032,3 +3032,6 @@ msgstr "Πρότεινέ μου κάτι"
 
 msgid "PFC Partner"
 msgstr "Συνεργάτης PFC"
+
+msgid "You can use your privilege here"
+msgstr "Μπορείς να αξιοποιήσεις το προνόμιό σου εδώ"

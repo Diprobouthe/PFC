@@ -99,7 +99,18 @@ def discovery_search(request):
     distance_weight = preferences.get("distance", 1)
     if type(distance_weight) is not int or distance_weight not in (1, 2, 3):
         distance_weight = 1
+    from .smart_benefits import eligible_partners
+    from community.models import BusinessCategory
+    from collections import defaultdict
+    categories = defaultdict(list)
+    for sponsor_id, key in Sponsor.objects.filter(pk__in=[r["id"] for r in businesses]).values_list("pk", "categories__key"):
+        if key:
+            categories[sponsor_id].append(key)
+    benefits = eligible_partners(player, [r["id"] for r in businesses if not r["pick_expires_at"]])
     for row in businesses:
+        row["categories"] = [{"key": k, "label": str(BusinessCategory.Key(k).label)} for k in sorted(categories[row["id"]])]
+        row["has_benefit"] = row["id"] in benefits
+        row["benefit_weight"] = preferences.get("benefits", 1)
         experience = row.pop("experience_profile")
         utility, coverage = match_experience(preferences, experience)
         if explicit:
