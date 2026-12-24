@@ -3047,3 +3047,12 @@ msgstr "Αξιολόγησε την εμπειρία σου"
 
 msgid "Maybe later"
 msgstr "Ίσως αργότερα"
+
+msgid "You are participating in an active tournament"
+msgstr "Συμμετέχεις σε ενεργή διοργάνωση"
+
+msgid "You have no immediate match action. Stay aware of your tournament while exploring nearby food and drink."
+msgstr "Δεν έχεις άμεση αγωνιστική υποχρέωση. Μπορείς να ανακαλύψεις κοντινές επιλογές για φαγητό και ποτό, παραμένοντας ενήμερος για τη διοργάνωση."
+
+msgid "Food and drink within 1 km"
+msgstr "Φαγητό και ποτό σε ακτίνα 1 χλμ."

@@ -27,10 +27,10 @@
             Math.sin(rad(row.longitude - p.longitude) / 2) ** 2;
         return 12742 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h))));
     }
-    function rank(rows, p, personalized = false) {
+    function rank(rows, p, personalized = false, radius = 5) {
         const seen = new Set();
         return rows.map(row => ({...row, distance: distance(p, row)}))
-            .filter(row => row.distance <= 5).sort((a,b) => {
+            .filter(row => row.distance <= radius).sort((a,b) => {
                 if (personalized) {
                     const utility = r => (r.match_utility ?? 0.5) -
                         0.15 * (r.distance_weight ?? 1) * r.distance / 5 +
@@ -107,7 +107,7 @@
             if (!response.ok) throw Error();
             const data = await response.json();
             if (!data.ok) throw Error();
-            const local = rank(data.businesses, p, true);
+            const local = rank(data.businesses, p, true, data.competition_context ? 1 : 5);
             if (local.length) fill(businesses, local);
             if (explicit && local.length && "IntersectionObserver" in window) {
                 const observer = new IntersectionObserver(entries => {
@@ -131,7 +131,7 @@
                     }
                 });
             }
-            status.textContent = local.length ? labels.nearby : labels.empty;
+            status.textContent = local.length ? (data.competition_context ? labels.competitionNearby : labels.nearby) : labels.empty;
             sections.forEach(key => {
                 const section = document.getElementById("smart-" + key);
                 const rows = rank(data[key], p);
