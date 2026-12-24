@@ -9,11 +9,12 @@
     <p class="mb-0">{% translate "What would you like to do today?" %}</p>
   </div>
   <div class="row g-2 mb-4">
-    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-primary bg-opacity-10" href="/friendly-games/create/"><i class="fas fa-bullseye fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Create Friendly" %}</a></div>
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-primary bg-opacity-10" href="#smart-activities"><i class="fas fa-users fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "I feel like playing" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-warning bg-opacity-10" href="#smart-businesses"><i class="fas fa-coffee fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Discover a new hangout" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-success bg-opacity-10" href="{% url 'community:discount_privileges' %}"><i class="fas fa-gift fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Explore discount privileges" %}</a></div>
-    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-info bg-opacity-10" href="{% url 'tournament_signin_list' %}"><i class="fas fa-trophy fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Join Tournament" %}</a></div>
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none" style="background-color:rgba(111,66,193,.12)" href="#smart-preferences"><i class="fas fa-fingerprint fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "What do I like?" %}</a></div>
   </div>
+  <details id="smart-preferences" class="card mb-3"><summary class="card-header">{% translate "What do I like?" %}</summary><div class="card-body"><h2 class="h5">{% translate "Help PFC get to know you better" %}</h2><p>{% translate "Answer a few short questions so we can suggest activities, places and experiences that suit you." %}</p></div></details>
   <form hidden>{% csrf_token %}</form>
   <div class="card shadow-sm mb-3"><div class="card-body">
     <h2 class="h5">{% translate "Discover a new hangout" %}</h2>
@@ -26,6 +27,7 @@
     </div>
     <a class="btn btn-link px-0" href="{% url 'community:business_directory' %}">{% translate "Browse all businesses" %}</a>
   </div></div>
+  <div id="smart-activities"></div>
   <section id="smart-tournaments" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Active tournaments nearby" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-friendlies" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Join Friendly Game" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-courts" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Players present nearby" %}</h2><div class="list-group"></div></div></section>
