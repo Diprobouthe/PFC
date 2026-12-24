@@ -9,6 +9,17 @@
     <p class="mb-2">{% translate "What would you like to do today?" %}</p>
     <button type="button" class="btn btn-primary w-100" id="smart-suggest">{% translate "Suggest something to me" %}</button>
   </div>
+  {% if review_prompt %}
+  <section class="card mb-3" id="smart-review-prompt" data-business="{{ review_prompt.pk }}">
+    <div class="card-body">
+      <h2 class="h5">{% translate "How was your experience?" %}</h2>
+      <strong>{{ review_prompt.name }}</strong>
+      <p class="small">{% translate "Help PFC make better suggestions for you." %}</p>
+      <a class="btn btn-primary" href="{% url 'community:evidence_review' review_prompt.pk %}">{% translate "Review your experience" %}</a>
+      <button class="btn btn-outline-secondary" type="button" id="smart-review-later">{% translate "Maybe later" %}</button>
+    </div>
+  </section>
+  {% endif %}
   <div class="row g-2 mb-4">
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-primary bg-opacity-10" href="#smart-activities"><i class="fas fa-users fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "I feel like playing" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-warning bg-opacity-10" href="#smart-businesses"><i class="fas fa-coffee fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Discover a new hangout" %}</a></div>

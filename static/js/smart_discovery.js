@@ -1,6 +1,15 @@
 (() => {
     const root = document.getElementById("smart-discovery");
     if (!root) return;
+    const prompt = document.getElementById("smart-review-prompt");
+    if (prompt) {
+        const key = "smart-review-later:" + prompt.dataset.business;
+        try { if (Number(sessionStorage.getItem(key)) > Date.now()) prompt.hidden = true; } catch (_) {}
+        document.getElementById("smart-review-later").addEventListener("click", () => {
+            prompt.hidden = true;
+            try { sessionStorage.setItem(key, String(Date.now() + 86400000)); } catch (_) {}
+        });
+    }
     const button = document.getElementById("smart-locate");
     const status = document.getElementById("smart-location-status");
     const labels = document.getElementById("smart-labels").dataset;

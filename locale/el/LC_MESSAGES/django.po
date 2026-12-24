@@ -3035,3 +3035,15 @@ msgstr "Συνεργάτης PFC"
 
 msgid "You can use your privilege here"
 msgstr "Μπορείς να αξιοποιήσεις το προνόμιό σου εδώ"
+
+msgid "How was your experience?"
+msgstr "Πώς ήταν η εμπειρία σου;"
+
+msgid "Help PFC make better suggestions for you."
+msgstr "Βοήθησε το PFC να σου κάνει καλύτερες προτάσεις."
+
+msgid "Review your experience"
+msgstr "Αξιολόγησε την εμπειρία σου"
+
+msgid "Maybe later"
+msgstr "Ίσως αργότερα"

@@ -56,10 +56,12 @@ def public_business_list():
 
 def discovery_page(request, *, codename, player):
     from .smart_preferences import GROUPS
+    from .smart_review_prompt import review_prompt
     from teams.models import PlayerProfile
     preferences = PlayerProfile.objects.filter(player=player).values_list("smart_preferences", flat=True).first() or {}
     return render(request, "pfc_core/smart_discovery.html", {
         "preference_groups": GROUPS,
+        "review_prompt": review_prompt(player),
         "preferences": preferences,
         "businesses": public_business_list(),
         "matches": [],
