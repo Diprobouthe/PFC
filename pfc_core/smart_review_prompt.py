@@ -11,7 +11,8 @@ from community.review_integration import business_questionnaire, verified_visit
 def review_prompt(player):
     if not enabled():
         return None
-    code = PlayerCodename.objects.filter(player=player).values_list("codename", flat=True).first()
+    player_id = getattr(player, "pk", player)
+    code = PlayerCodename.objects.filter(player_id=player_id).values_list("codename", flat=True).first()
     if not code:
         return None
     now = timezone.now()
@@ -19,7 +20,7 @@ def review_prompt(player):
     ids = list(BillboardEntry.objects.filter(codename=code, action_type="AT_BUSINESS",
         business_id__isnull=False, created_at__gte=now-timedelta(days=7),
         created_at__lte=now-timedelta(hours=2)).exclude(
-        business_id__in=EvidenceBusinessReview.objects.filter(player=player).values("sponsor_id")
+        business_id__in=EvidenceBusinessReview.objects.filter(player_id=player_id).values("sponsor_id")
         ).order_by("-created_at").values_list("business_id", flat=True)[:10])
     businesses = _published_businesses().filter(pk__in=ids, is_active=True).in_bulk()
     for pk in dict.fromkeys(ids):

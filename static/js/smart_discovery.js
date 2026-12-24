@@ -107,7 +107,7 @@
             if (!response.ok) throw Error();
             const data = await response.json();
             if (!data.ok) throw Error();
-            const local = rank(data.businesses, p, true, data.competition_context ? 1 : 5);
+            const local = rank(data.businesses, p, true, 5);
             if (local.length) fill(businesses, local);
             if (explicit && local.length && "IntersectionObserver" in window) {
                 const observer = new IntersectionObserver(entries => {
@@ -131,7 +131,7 @@
                     }
                 });
             }
-            status.textContent = local.length ? (data.competition_context ? labels.competitionNearby : labels.nearby) : labels.empty;
+            status.textContent = local.length ? labels.nearby : labels.empty;
             sections.forEach(key => {
                 const section = document.getElementById("smart-" + key);
                 const rows = rank(data[key], p);

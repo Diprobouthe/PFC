@@ -187,16 +187,6 @@ def resolve_decision_url(request):
         if practice:
             candidates.append(practice)
 
-    # A running competition is context, not a new match obligation.
-    # Do not offer unrelated practice or nearby games during a round gap.
-    if not candidates:
-        from .smart_competition import active_competitions
-        competitions = active_competitions(player)
-        if competitions:
-            from .smart_discovery import discovery_page
-            return discovery_page(request, codename=codename, player=player,
-                                  competitions=competitions)
-
     # 3d. Location-aware friendly game join (only if no score actions exist)
     #     This is the key safety gate: if the player has ANY score-related
     #     responsibility (priority <= 30), we skip the location shortcut

@@ -54,17 +54,20 @@ def public_business_list():
     return [row for row in rows if not row.get("pick_expires_at") or row["pick_expires_at"] > now]
 
 
-def discovery_page(request, *, codename, player, competitions=()):
+def discovery_page(request, *, codename, player):
+    from .smart_competition import active_competitions
+    competitions = active_competitions(player)
+    player_id = getattr(player, 'pk', player)
     from .smart_preferences import GROUPS
     from .smart_review_prompt import review_prompt
     from teams.models import PlayerProfile
-    preferences = PlayerProfile.objects.filter(player=player).values_list("smart_preferences", flat=True).first() or {}
+    preferences = PlayerProfile.objects.filter(player_id=player_id).values_list("smart_preferences", flat=True).first() or {}
     return render(request, "pfc_core/smart_discovery.html", {
         "preference_groups": GROUPS,
         "review_prompt": None if competitions else review_prompt(player),
         "competitions": competitions,
         "preferences": preferences,
-        "businesses": [] if competitions else public_business_list(),
+        "businesses": public_business_list(),
         "matches": [],
         "total_count": 0,
         "codename": codename,
@@ -86,14 +89,9 @@ def discovery_search(request):
         explicit = payload.get("suggest") is True
     except (ValueError, KeyError, TypeError, OverflowError):
         return JsonResponse({"ok": False}, status=400)
-    from .smart_competition import active_competitions
-    competitions = active_competitions(player)
-    radius = 1000 if competitions else RADIUS_METRES
     business_qs = _published_businesses()
-    if competitions:
-        business_qs = business_qs.filter(categories__key="food").distinct()
-    businesses, _ = local_discovery(business_qs, lat, lon, radius, fields=("pick_expires_at", "experience_profile", "public_photo", "public_description"))
-    courts, _ = ([], None) if competitions else local_discovery(CourtComplex.objects.filter(
+    businesses, _ = local_discovery(business_qs, lat, lon, RADIUS_METRES, fields=("pick_expires_at", "experience_profile", "public_photo", "public_description"))
+    courts, _ = local_discovery(CourtComplex.objects.filter(
         discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
     from teams.models import PlayerProfile
     from .smart_matching import match_experience
@@ -165,7 +163,7 @@ def discovery_search(request):
                             "latitude": venue["latitude"], "longitude": venue["longitude"]})
     return JsonResponse({"ok": True, "businesses": businesses,
                          "courts": [row for row in courts if row["count"]],
-                         "friendlies": friendlies, "tournaments": tournaments, "competition_context": bool(competitions)})
+                         "friendlies": friendlies, "tournaments": tournaments})
 
 @never_cache
 @require_POST
