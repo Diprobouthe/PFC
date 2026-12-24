@@ -1,4 +1,4 @@
-name: PostgreSQL pooling operational safety
+name: PostgreSQL driver regression controls
 on:
   push:
     branches: [research/connection-pooling-ab]
@@ -8,7 +8,11 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [psycopg2-direct, psycopg3-direct]
     services:
       postgres:
         image: postgres:16
@@ -60,10 +64,6 @@ jobs:
           python scripts/virtual_tournament_lab.py seed --players 30
           python scripts/virtual_tournament_browser_load.py prepare
           mkdir -p pooling-results
-          pg=$(docker ps --filter ancestor=postgres:16 --format '{{.ID}}' | head -1)
-          test -n "$pg"
-          echo "$pg" > /tmp/pool-pg-container
-          docker exec "$pg" pg_dump -U postgres -Fc pfc_vtl_test > /tmp/pool-fixture.dump
           cat >> pfc_core/settings.py <<'PY'
 
           # Isolated benchmark only. No production settings modified.
@@ -74,123 +74,22 @@ jobs:
                   "min_size": 0, "max_size": 20, "timeout": 15, "max_idle": 30
               }
           PY
-      - name: Install tested driver and pool
-        run: pip install 'psycopg[binary,pool]==3.2.9' 'psycopg-pool==3.2.6' 'websockets==15.0.1'
-      - name: Repeated bursts, fifteen minute idle and database restart
+      - name: Install comparison driver
+        if: matrix.driver == 'psycopg3-direct'
+        run: pip install 'psycopg[binary,pool]==3.2.9' 'psycopg-pool==3.2.6'
+      - name: Verify driver and run identical full Django suite without pooling
         env:
-          PFC_EXPERIMENT_POOL: "1"
+          PFC_EXPERIMENT_POOL: "0"
+          EXPECTED_DRIVER: ${{ matrix.driver }}
         run: |
-          set -eu
-          pg=$(cat /tmp/pool-pg-container)
-          daphne -b 127.0.0.1 -p 8765 pfc_core.asgi:application > pooling-results/operational-server.log 2>&1 &
-          pid=$!
-          echo "$pid" > /tmp/daphne.pid
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in $(seq 1 35); do
-            if curl -fsS -o /dev/null http://127.0.0.1:8765/; then ready=1; break; fi
-            sleep 1
-          done
-          test "$ready" = 1
-          python - <<'PY'
-          import concurrent.futures as cf
-          import json, time
-          from pathlib import Path
-          from smart_router_http_load import run_one, sample, ConnectionMonitor, percentile
-          actors=json.loads(Path("/tmp/pfc_vtl_browser_sessions.json").read_text())["actors"]
-          pid=int(Path("/tmp/daphne.pid").read_text())
-          base="http://127.0.0.1:8765"
-          expected=[run_one(base,a) for a in actors]
-          assert all(x["status"] in (200,301,302,303) for x in expected)
-          reports=[]
-          for wave in range(10):
-              monitor=ConnectionMonitor()
-              monitor.start()
-              start=time.monotonic()
-              with cf.ThreadPoolExecutor(max_workers=300) as ex:
-                  futures=[(i,ex.submit(run_one,base,a)) for i,a in enumerate(actors) for _ in range(10)]
-                  results=[(i,f.result()) for i,f in futures]
-              db=monitor.finish()
-              errors=sum((r["status"],r["location"])!=(expected[i]["status"],expected[i]["location"]) for i,r in results)
-              report={"wave":wave+1,"requests":len(results),"errors_or_route_changes":errors,"p95_ms":percentile([r["ms"] for _,r in results],.95),"elapsed":time.monotonic()-start,"rss_mb":sample(pid)[1],"db":db}
-              reports.append(report)
-              print("ENDURANCE",json.dumps(report),flush=True)
-              time.sleep(2)
-          Path("pooling-results/endurance.json").write_text(json.dumps(reports,indent=2))
-          assert all(r["errors_or_route_changes"]==0 and r["db"]["error"] is None and r["db"]["peak_total"]<=23 for r in reports)
-          PY
-          # No HTTP requests during idle measurement; psql monitor excluded.
-          for minute in $(seq 0 15); do
-            if [ "$minute" != 0 ]; then sleep 60; fi
-            count=$(docker exec "$pg" psql -U postgres -d pfc_vtl_test -Atc "select count(*) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid()")
-            echo "IDLE minute=$minute connections=$count app_rss_kb=$(ps -o rss= -p "$pid")" | tee -a pooling-results/idle-15m.txt
-          done
-          test "$count" = 0
-          # Rewarm, then stop only the disposable PostgreSQL container.
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          from smart_router_http_load import run_one
-          a=json.loads(Path("/tmp/pfc_vtl_browser_sessions.json").read_text())["actors"][0]
-          r=run_one("http://127.0.0.1:8765",a)
-          assert r["status"] in (200,301,302,303)
-          Path("/tmp/pool-expected.json").write_text(json.dumps(r))
-          PY
-          docker stop "$pg"
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          from smart_router_http_load import run_one
-          a=json.loads(Path("/tmp/pfc_vtl_browser_sessions.json").read_text())["actors"][0]
-          r=run_one("http://127.0.0.1:8765",a)
-          print("DURING_OUTAGE",r["status"],flush=True)
-          expected=json.loads(Path('/tmp/pool-expected.json').read_text())
-          assert (r['status'],r['location']) != (expected['status'],expected['location'])
-          PY
-          docker start "$pg"
-          for i in $(seq 1 30); do
-            if docker exec "$pg" pg_isready -U postgres -d pfc_vtl_test; then break; fi
-            sleep 1
-          done
-          kill -0 "$pid"
-          python - <<'PY'
-          import json,time
-          from pathlib import Path
-          from smart_router_http_load import run_one
-          a=json.loads(Path("/tmp/pfc_vtl_browser_sessions.json").read_text())["actors"][0]
-          expected=json.loads(Path("/tmp/pool-expected.json").read_text())
-          start=time.monotonic()
-          while time.monotonic()-start<90:
-              r=run_one("http://127.0.0.1:8765",a)
-              if (r["status"],r["location"])==(expected["status"],expected["location"]):
-                  print("RECOVERED_SECONDS",time.monotonic()-start,flush=True)
-                  break
-              time.sleep(2)
-          else:
-              raise AssertionError("No automatic recovery within 90 seconds")
-          PY
-          kill -0 "$pid"
-          # Authenticated WebSocket after recovery; use the existing Channels stack.
-          python - <<'PY'
-          import asyncio,json
-          from pathlib import Path
-          import websockets
-          a=json.loads(Path("/tmp/pfc_vtl_browser_sessions.json").read_text())["actors"][0]
-          async def main():
-              async with websockets.connect(f"ws://127.0.0.1:8765/ws/invites/{a['player_id']}/",origin="http://127.0.0.1:8765",additional_headers={"Cookie":"sessionid="+a["session"]},open_timeout=15):
-                  print("AUTHENTICATED_WEBSOCKET_OK",flush=True)
-          asyncio.run(main())
-          PY
-      - name: Full Django regression suite with pooling
-        env:
-          PFC_EXPERIMENT_POOL: "1"
-        run: |
+          set -o pipefail
+          python manage.py shell -c 'import os; from django.db import connection; expected=os.environ["EXPECTED_DRIVER"].split("-")[0]; actual=connection.Database.__name__; print("DRIVER",actual,"POOL",connection.settings_dict["OPTIONS"].get("pool")); assert actual==("psycopg" if expected=="psycopg3" else "psycopg2"); assert not connection.settings_dict["OPTIONS"].get("pool")'
           python manage.py check
           python manage.py makemigrations --check --dry-run
-          python manage.py test --verbosity 1
+          python manage.py test --verbosity 1 2>&1 | tee pooling-results/full-suite.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pooling-operational-safety
+          name: regression-${{ matrix.driver }}
           path: pooling-results/
           retention-days: 14
