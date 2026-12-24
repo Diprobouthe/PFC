@@ -24,4 +24,6 @@ def submit_review(*, business, player, answers, personal_score):
         personal_score=personal_score, visit_entry_id=visit.pk,
         visit_at=visit.created_at,
     )
+    from pfc_core.smart_learning import incorporate_review
+    incorporate_review(row)
     return row, assessment

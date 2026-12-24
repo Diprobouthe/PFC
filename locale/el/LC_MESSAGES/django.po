@@ -2900,3 +2900,159 @@ msgstr "Δεν υπάρχουν συνεργαζόμενες επιχειρήσ�
 
 msgid "No partner businesses have been published yet."
 msgstr "Δεν έχουν δημοσιευτεί ακόμη συνεργαζόμενες επιχειρήσεις."
+
+msgid "Hello, %(name)s!"
+msgstr "Γεια σου, %(name)s!"
+
+msgid "Welcome!"
+msgstr "Καλώς ήρθες!"
+
+msgid "What would you like to do today?"
+msgstr "Τι θα ήθελες να κάνεις σήμερα;"
+
+msgid "I feel like playing"
+msgstr "Έχω όρεξη για παιχνίδι"
+
+msgid "What do I like?"
+msgstr "Τι μου αρέσει;"
+
+msgid "The better we know you, the better we can suggest things you will enjoy."
+msgstr "Όσο καλύτερα σε γνωρίζουμε, τόσο καλύτερα μπορούμε να σου προτείνουμε πράγματα που θα σου αρέσουν."
+
+msgid "What do you value in a place?"
+msgstr "Τι εκτιμάς σε έναν χώρο;"
+
+msgid "Cleanliness"
+msgstr "Καθαριότητα"
+
+msgid "Speed of service"
+msgstr "Ταχύτητα εξυπηρέτησης"
+
+msgid "Value for money"
+msgstr "Σχέση ποιότητας και τιμής"
+
+msgid "Product quality"
+msgstr "Ποιότητα προϊόντων"
+
+msgid "Wide variety"
+msgstr "Μεγάλη ποικιλία"
+
+msgid "Friendly service"
+msgstr "Φιλική εξυπηρέτηση"
+
+msgid "Where do you feel comfortable?"
+msgstr "Πού αισθάνεσαι όμορφα;"
+
+msgid "Quiet surroundings"
+msgstr "Ήσυχο περιβάλλον"
+
+msgid "Lively social atmosphere"
+msgstr "Κοινωνικότητα και ζωντάνια"
+
+msgid "Aesthetics"
+msgstr "Αισθητική του χώρου"
+
+msgid "Contact with nature"
+msgstr "Επαφή με τη φύση"
+
+msgid "What excites you?"
+msgstr "Τι σε συναρπάζει;"
+
+msgid "Discovering new places"
+msgstr "Ανακάλυψη νέων χώρων"
+
+msgid "Innovation and originality"
+msgstr "Καινοτομία και πρωτοτυπία"
+
+msgid "Learning new things"
+msgstr "Εκμάθηση νέων πραγμάτων"
+
+msgid "Trying new activities"
+msgstr "Νέες δραστηριότητες"
+
+msgid "Meeting new people"
+msgstr "Γνωριμία με νέους ανθρώπους"
+
+msgid "Competitive challenges"
+msgstr "Αγωνιστικές προκλήσεις"
+
+msgid "What matters in everyday life?"
+msgstr "Τι μετράει στην καθημερινότητά σου;"
+
+msgid "Short distance"
+msgstr "Μικρή απόσταση"
+
+msgid "Affordable options"
+msgstr "Οικονομικές επιλογές"
+
+msgid "Using benefits"
+msgstr "Αξιοποίηση προνομίων"
+
+msgid "Supporting local businesses"
+msgstr "Στήριξη τοπικών επιχειρήσεων"
+
+msgid "A little"
+msgstr "Λίγο"
+
+msgid "Moderately"
+msgstr "Μέτρια"
+
+msgid "A lot"
+msgstr "Πολύ"
+
+msgid "Clear answer"
+msgstr "Διαγραφή απάντησης"
+
+msgid "Could not save. Please try again."
+msgstr "Η αποθήκευση απέτυχε. Δοκίμασε ξανά."
+
+msgid "Finish"
+msgstr "Ολοκλήρωση"
+
+msgid "Continue"
+msgstr "Συνέχεια"
+
+msgid "Enough for today"
+msgstr "Αρκετά για σήμερα"
+
+msgid "Learning opportunities"
+msgstr "Ευκαιρίες εκμάθησης"
+
+msgid "Activity opportunities"
+msgstr "Ευκαιρίες δραστηριοτήτων"
+
+msgid "Local business"
+msgstr "Τοπική επιχείρηση"
+
+msgid "Invalid experience profile."
+msgstr "Μη έγκυρο προφίλ εμπειρίας."
+
+msgid "Suggest something to me"
+msgstr "Πρότεινέ μου κάτι"
+
+msgid "PFC Partner"
+msgstr "Συνεργάτης PFC"
+
+msgid "You can use your privilege here"
+msgstr "Μπορείς να αξιοποιήσεις το προνόμιό σου εδώ"
+
+msgid "How was your experience?"
+msgstr "Πώς ήταν η εμπειρία σου;"
+
+msgid "Help PFC make better suggestions for you."
+msgstr "Βοήθησε το PFC να σου κάνει καλύτερες προτάσεις."
+
+msgid "Review your experience"
+msgstr "Αξιολόγησε την εμπειρία σου"
+
+msgid "Maybe later"
+msgstr "Ίσως αργότερα"
+
+msgid "You are participating in an active tournament"
+msgstr "Συμμετέχεις σε ενεργή διοργάνωση"
+
+msgid "You have no immediate match action. Stay aware of your tournament while exploring nearby food and drink."
+msgstr "Δεν έχεις άμεση αγωνιστική υποχρέωση. Μπορείς να ανακαλύψεις κοντινές επιλογές για φαγητό και ποτό, παραμένοντας ενήμερος για τη διοργάνωση."
+
+msgid "Food and drink within 1 km"
+msgstr "Φαγητό και ποτό σε ακτίνα 1 χλμ."

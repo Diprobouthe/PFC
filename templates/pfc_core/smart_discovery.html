@@ -2,9 +2,64 @@
 {% load static i18n %}
 {% block title %}{% translate "Discover PFC" %}{% endblock %}
 {% block content %}
-<div class="container py-4" id="smart-discovery" data-url="{% url 'smart_discovery_search' %}">
-  <h1 class="h3"><i class="fas fa-compass text-primary me-2"></i>{% translate "Discover PFC" %}</h1>
-  <p class="text-muted">{% translate "You have no pending or active matches at the moment." %}</p>
+<div class="container py-4" id="smart-discovery" data-url="{% url 'smart_discovery_search' %}" data-impressions-url="{% url 'smart_record_impressions' %}">
+  <div class="rounded-4 p-3 mb-3 bg-primary bg-opacity-10">
+    <div class="small text-primary mb-2"><i class="fas fa-compass me-2" aria-hidden="true"></i>{% translate "Discover PFC" %}</div>
+    <h1 class="h3">{% if player.name %}{% blocktranslate with name=player.name %}Hello, {{ name }}!{% endblocktranslate %}{% else %}{% translate "Welcome!" %}{% endif %}</h1>
+    <p class="mb-2">{% translate "What would you like to do today?" %}</p>
+    <button type="button" class="btn btn-primary w-100" id="smart-suggest">{% translate "Suggest something to me" %}</button>
+  </div>
+  {% if competitions %}
+  <section class="alert alert-info" role="status">
+    <h2 class="h5"><i class="fas fa-trophy me-2"></i>{% translate "You are participating in an active tournament" %}</h2>
+    <p>{% translate "You have no immediate match action. Stay aware of your tournament while exploring nearby food and drink." %}</p>
+    {% for competition in competitions %}<a class="btn btn-outline-primary d-block mb-2" href="{% url 'tournament_detail' competition.id %}">{{ competition.name }}</a>{% endfor %}
+  </section>
+  {% endif %}
+  {% if review_prompt %}
+  <section class="card mb-3" id="smart-review-prompt" data-business="{{ review_prompt.pk }}">
+    <div class="card-body">
+      <h2 class="h5">{% translate "How was your experience?" %}</h2>
+      <strong>{{ review_prompt.name }}</strong>
+      <p class="small">{% translate "Help PFC make better suggestions for you." %}</p>
+      <a class="btn btn-primary" href="{% url 'community:evidence_review' review_prompt.pk %}">{% translate "Review your experience" %}</a>
+      <button class="btn btn-outline-secondary" type="button" id="smart-review-later">{% translate "Maybe later" %}</button>
+    </div>
+  </section>
+  {% endif %}
+  <div class="row g-2 mb-4">
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-primary bg-opacity-10" href="#smart-activities"><i class="fas fa-users fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "I feel like playing" %}</a></div>
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-warning bg-opacity-10" href="#smart-businesses"><i class="fas fa-coffee fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Discover a new hangout" %}</a></div>
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-success bg-opacity-10" href="{% url 'community:discount_privileges' %}"><i class="fas fa-gift fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Explore discount privileges" %}</a></div>
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none" style="background-color:rgba(111,66,193,.12)" href="#smart-preferences"><i class="fas fa-fingerprint fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "What do I like?" %}</a></div>
+  </div>
+  <section id="smart-preferences" class="card mb-3" hidden data-url="{% url 'smart_save_preferences' %}">
+    <div class="card-body">
+      <h2 class="h5"><i class="fas fa-fingerprint me-2"></i>{% translate "What do I like?" %}</h2>
+      <p>{% translate "The better we know you, the better we can suggest things you will enjoy." %}</p>
+      {% for heading, questions in preference_groups %}
+      <div data-preference-page {% if not forloop.first %}hidden{% endif %}>
+        <h3 class="h6">{{ heading }}</h3>
+        {% for key, question in questions %}
+        <fieldset class="mb-3" data-preference-key="{{ key }}">
+          <legend class="fs-6">{{ question }}</legend>
+          <div class="btn-group w-100" role="group">
+            <button type="button" class="btn btn-outline-primary" data-value="1" aria-pressed="false">{% translate "A little" %}</button>
+            <button type="button" class="btn btn-outline-primary" data-value="2" aria-pressed="false">{% translate "Moderately" %}</button>
+            <button type="button" class="btn btn-outline-primary" data-value="3" aria-pressed="false">{% translate "A lot" %}</button>
+            <button type="button" class="btn btn-outline-secondary" data-value="" aria-label="{% translate 'Clear answer' %}">×</button>
+          </div>
+        </fieldset>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <p role="status" id="preference-status" data-error="{% translate 'Could not save. Please try again.' %}"></p>
+      <button type="button" class="btn btn-primary" id="preference-next" data-finish="{% translate 'Finish' %}">{% translate "Continue" %}</button>
+      <button type="button" class="btn btn-outline-secondary" id="preference-stop">{% translate "Enough for today" %}</button>
+      <button type="button" class="btn btn-link" id="preference-back">{% translate "Previous" %}</button>
+    </div>
+  </section>
+  {{ preferences|json_script:"smart-preference-data" }}
   <form hidden>{% csrf_token %}</form>
   <div class="card shadow-sm mb-3"><div class="card-body">
     <h2 class="h5">{% translate "Discover a new hangout" %}</h2>
@@ -12,20 +67,17 @@
     <button id="smart-locate" class="btn btn-primary" type="button"><i class="fas fa-location-arrow me-2"></i>{% translate "Use my location" %}</button>
     <div id="smart-businesses" class="list-group mt-3">
       {% for business in businesses %}
-      <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.id %}"><strong>{{ business.name }}</strong>{% if business.pick_expires_at %} · PFC Pick{% endif %}<div class="small text-muted">{{ business.public_address }}</div></a>
+      <a class="list-group-item list-group-item-action" href="{% url 'community:business_detail' business.id %}"><div class="d-flex align-items-center gap-3">{% if business.photo_url and not business.pick_expires_at %}<img src="{{ business.photo_url }}" alt="" loading="lazy" width="88" height="88" class="rounded" style="object-fit:cover">{% else %}<i class="fas fa-store fa-2x text-secondary" aria-hidden="true"></i>{% endif %}<div><div class="small {% if business.pick_expires_at %}text-muted{% else %}text-success{% endif %}">{% if business.pick_expires_at %}PFC Pick{% else %}{% translate "PFC Partner" %}{% endif %}</div><strong>{{ business.name }}</strong><div class="small text-muted">{{ business.public_address }}</div></div></div></a>
       {% empty %}<p>{% translate "No partner businesses have been published yet." %}</p>{% endfor %}
     </div>
     <a class="btn btn-link px-0" href="{% url 'community:business_directory' %}">{% translate "Browse all businesses" %}</a>
   </div></div>
+  <div id="smart-activities"></div>
   <section id="smart-tournaments" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Active tournaments nearby" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-friendlies" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Join Friendly Game" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-courts" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Players present nearby" %}</h2><div class="list-group"></div></div></section>
-  <div class="d-grid gap-2">
-    <a class="btn btn-outline-primary" href="{% url 'community:discount_privileges' %}">{% translate "Explore discount privileges" %}</a>
-    <a class="btn btn-outline-secondary" href="/friendly-games/create/">{% translate "Create Friendly" %}</a>
-    <a class="btn btn-outline-secondary" href="{% url 'tournament_signin_list' %}">{% translate "Join Tournament" %}</a>
-  </div>
-  <span hidden id="smart-labels" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
+  <span hidden id="smart-labels" data-benefit="{% translate 'You can use your privilege here' %}" data-partner="{% translate 'PFC Partner' %}" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
 </div>
 <script src="{% static 'js/smart_discovery.js' %}" defer></script>
+<script src="{% static 'js/smart_preferences.js' %}" defer></script>
 {% endblock %}
