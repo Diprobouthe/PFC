@@ -1,4 +1,4 @@
-name: PostgreSQL pooling isolated A/B
+name: PostgreSQL pooling current PFC validation
 on:
   push:
     branches: [research/connection-pooling-ab]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16
@@ -44,17 +44,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3bf79620b4fcf2411e51bb50f24e4fa04dde852d
+          ref: 6315ce72221ee251b6b26af306f165928b639ade
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Prepare identical isolated historical Smart fixture
+      - name: Prepare current PR161 with identical isolated fixture
         run: |
-          git fetch --no-tags --depth=1 origin 7ee479472cfc1ab2edba6dd6ce4987c11dea5cd0
-          for path in pfc_core/smart_router.py billboard/presence_query.py scripts/smart_router_http_load.py; do
+          git fetch --no-tags --depth=1 origin 3bf79620b4fcf2411e51bb50f24e4fa04dde852d
+          for path in scripts/virtual_tournament_lab.py scripts/virtual_tournament_browser_load.py; do
             git show FETCH_HEAD:"$path" > "$path"
           done
           pip install -r requirements.txt
+          python manage.py check
           python manage.py migrate --noinput
           python scripts/virtual_tournament_lab.py seed --players 30
           python scripts/virtual_tournament_browser_load.py prepare
@@ -138,6 +139,24 @@ jobs:
               print("POOL_COMPARE",load,json.dumps({v:reports[v][load] for v in variants}))
               assert len({reports[v][load]["requests"] for v in variants}) == 1
           PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for v in ("psycopg2-direct","psycopg3-direct","psycopg3-pool"):
+              p=Path("pooling-results")
+              def cpu(phase):
+                  return int(dict(line.split() for line in (p/f"db-cpu-{phase}-{v}.txt").read_text().splitlines())["usage_usec"])/1e6
+              lines=(p/f"memory-{v}.txt").read_text().splitlines()
+              samples=[(int(lines[i+1])/1048576,int(lines[i+2])/1024) for i in range(0,len(lines)-2,3) if lines[i+1].isdigit() and lines[i+2].strip().isdigit()]
+              print("RESOURCE_COMPARE",v,json.dumps({"db_cpu_seconds":cpu("after")-cpu("before"),"peak_db_cgroup_mb":max(x[0] for x in samples),"peak_app_rss_mb":max(x[1] for x in samples),"idle_after_35s":(p/f"idle-{v}.txt").read_text()}))
+          PY
+      - name: Current PostgreSQL compatibility with psycopg3 and pooling
+        env:
+          PFC_EXPERIMENT_POOL: "1"
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test pfc_core.test_smart_discovery pfc_core.test_smart_identity_presence pfc_core.test_smart_router_no_global_expiration practice.test_delegated_qr community.test_business_presence community.test_discount_redemption community.test_evidence_review_views community.test_review_storage matches.test_melee_round_assignment_consumers tournaments.test_team_vs_scenarios_regression --verbosity 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
