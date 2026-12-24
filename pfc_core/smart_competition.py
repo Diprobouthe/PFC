@@ -5,9 +5,13 @@ from tournaments.models import Tournament
 
 def active_competitions(player):
     now = timezone.now()
-    membership = Q(melee_players__player=player)
-    if player.team_id:
-        membership |= Q(is_melee=False, teams__pk=player.team_id)
+    player_id = getattr(player, "pk", player)
+    if not isinstance(player_id, int):
+        return []
+    membership = Q(melee_players__player_id=player_id)
+    team_id = getattr(player, "team_id", None)
+    if team_id:
+        membership |= Q(is_melee=False, teams__pk=team_id)
     return list(Tournament.objects.filter(
         membership, is_active=True, is_archived=False,
         start_date__lte=now, end_date__gte=now,
