@@ -37,11 +37,11 @@ def _build_public_business_list(day):
 
 
 def public_business_list():
-    # Shared public data only. Keep the daily rotation stable, but refresh
-    # every five minutes so publication changes do not remain stale all day.
+    # Shared public data only. A new date selects a new list on demand.
+    # No scheduled refresh; the previous date's key expires automatically.
     day = timezone.now().date()
     key = f"smart-discovery:public-businesses:v1:{day.isoformat()}"
-    return cache.get_or_set(key, lambda: _build_public_business_list(day), timeout=300)
+    return cache.get_or_set(key, lambda: _build_public_business_list(day), timeout=86400)
 
 
 def discovery_page(request, *, codename, player):
