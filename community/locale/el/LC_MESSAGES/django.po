@@ -1874,9 +1874,6 @@ msgstr "Κράτηση / αίτημα κουπονιού"
 msgid "Write a review"
 msgstr "Γράψε αξιολόγηση"
 
-msgid "You can rate this business after it confirms the use of your PFC coupon."
-msgstr "Μπορείς να αξιολογήσεις την επιχείρηση αφού επιβεβαιώσει τη χρήση του κουπονιού σου."
-
 msgid "Near me"
 msgstr "Κοντά μου"
 
