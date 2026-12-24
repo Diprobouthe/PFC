@@ -14,7 +14,33 @@
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-success bg-opacity-10" href="{% url 'community:discount_privileges' %}"><i class="fas fa-gift fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Explore discount privileges" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none" style="background-color:rgba(111,66,193,.12)" href="#smart-preferences"><i class="fas fa-fingerprint fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "What do I like?" %}</a></div>
   </div>
-  <details id="smart-preferences" class="card mb-3"><summary class="card-header">{% translate "What do I like?" %}</summary><div class="card-body"><h2 class="h5">{% translate "Help PFC get to know you better" %}</h2><p>{% translate "Answer a few short questions so we can suggest activities, places and experiences that suit you." %}</p></div></details>
+  <section id="smart-preferences" class="card mb-3" hidden data-url="{% url 'smart_save_preferences' %}">
+    <div class="card-body">
+      <h2 class="h5"><i class="fas fa-fingerprint me-2"></i>{% translate "What do I like?" %}</h2>
+      <p>{% translate "The better we know you, the better we can suggest things you will enjoy." %}</p>
+      {% for heading, questions in preference_groups %}
+      <div data-preference-page {% if not forloop.first %}hidden{% endif %}>
+        <h3 class="h6">{{ heading }}</h3>
+        {% for key, question in questions %}
+        <fieldset class="mb-3" data-preference-key="{{ key }}">
+          <legend class="fs-6">{{ question }}</legend>
+          <div class="btn-group w-100" role="group">
+            <button type="button" class="btn btn-outline-primary" data-value="1" aria-pressed="false">{% translate "A little" %}</button>
+            <button type="button" class="btn btn-outline-primary" data-value="2" aria-pressed="false">{% translate "Moderately" %}</button>
+            <button type="button" class="btn btn-outline-primary" data-value="3" aria-pressed="false">{% translate "A lot" %}</button>
+            <button type="button" class="btn btn-outline-secondary" data-value="" aria-label="{% translate 'Clear answer' %}">×</button>
+          </div>
+        </fieldset>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <p role="status" id="preference-status" data-error="{% translate 'Could not save. Please try again.' %}"></p>
+      <button type="button" class="btn btn-primary" id="preference-next" data-finish="{% translate 'Finish' %}">{% translate "Continue" %}</button>
+      <button type="button" class="btn btn-outline-secondary" id="preference-stop">{% translate "Enough for today" %}</button>
+      <button type="button" class="btn btn-link" id="preference-back">{% translate "Previous" %}</button>
+    </div>
+  </section>
+  {{ preferences|json_script:"smart-preference-data" }}
   <form hidden>{% csrf_token %}</form>
   <div class="card shadow-sm mb-3"><div class="card-body">
     <h2 class="h5">{% translate "Discover a new hangout" %}</h2>
@@ -34,4 +60,5 @@
   <span hidden id="smart-labels" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
 </div>
 <script src="{% static 'js/smart_discovery.js' %}" defer></script>
+<script src="{% static 'js/smart_preferences.js' %}" defer></script>
 {% endblock %}

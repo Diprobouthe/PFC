@@ -47,7 +47,12 @@ def public_business_list():
 
 
 def discovery_page(request, *, codename, player):
+    from .smart_preferences import GROUPS
+    from teams.models import PlayerProfile
+    preferences = PlayerProfile.objects.filter(player=player).values_list("smart_preferences", flat=True).first() or {}
     return render(request, "pfc_core/smart_discovery.html", {
+        "preference_groups": GROUPS,
+        "preferences": preferences,
         "businesses": public_business_list(),
         "matches": [],
         "total_count": 0,
@@ -106,3 +111,35 @@ def discovery_search(request):
     return JsonResponse({"ok": True, "businesses": businesses,
                          "courts": [row for row in courts if row["count"]],
                          "friendlies": friendlies, "tournaments": tournaments})
+
+@never_cache
+@require_POST
+def save_preferences(request):
+    from django.db import transaction
+    from teams.models import Player, PlayerProfile
+    from .smart_preferences import KEYS
+    player = _session_player(request)
+    if player is None:
+        return JsonResponse({"ok": False}, status=401)
+    try:
+        if len(request.body) > 2048:
+            raise ValueError
+        data = json.loads(request.body)
+        if not isinstance(data, dict) or set(data) != {"key", "value"}:
+            raise ValueError
+        key, value = data["key"], data["value"]
+        if not isinstance(key, str) or key not in KEYS or (value is not None and (type(value) is not int or value not in (1, 2, 3))):
+            raise ValueError
+    except (ValueError, TypeError, KeyError):
+        return JsonResponse({"ok": False}, status=400)
+    with transaction.atomic():
+        Player.objects.select_for_update().get(pk=player.pk)
+        profile, _ = PlayerProfile.objects.get_or_create(player=player)
+        answers = dict(profile.smart_preferences)
+        if value is None:
+            answers.pop(key, None)
+        else:
+            answers[key] = value
+        profile.smart_preferences = answers
+        profile.save(update_fields=["smart_preferences"])
+    return JsonResponse({"ok": True})

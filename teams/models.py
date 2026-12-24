@@ -181,6 +181,8 @@ class PlayerProfile(models.Model):
         help_text="History of rating changes with timestamps and match details"
     )
     
+    smart_preferences = models.JSONField(default=dict, blank=True)
+
     # Preferences
     preferred_position = models.CharField(
         max_length=20,
