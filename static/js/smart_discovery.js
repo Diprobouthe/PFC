@@ -93,6 +93,28 @@
             if (!data.ok) throw Error();
             const local = rank(data.businesses, p, true);
             if (local.length) fill(businesses, local);
+            if (explicit && local.length && "IntersectionObserver" in window) {
+                const observer = new IntersectionObserver(entries => {
+                    const tokens = [];
+                    for (const entry of entries) {
+                        if (!entry.isIntersecting || entry.intersectionRatio < 0.5) continue;
+                        const token = entry.target.dataset.predictionToken;
+                        if (token) tokens.push(token);
+                        observer.unobserve(entry.target);
+                    }
+                    if (tokens.length) fetch(root.dataset.impressionsUrl, {
+                        method: "POST", credentials: "same-origin", keepalive: true,
+                        headers: {"Content-Type": "application/json", "X-CSRFToken": root.querySelector("[name=csrfmiddlewaretoken]").value},
+                        body: JSON.stringify(tokens)
+                    }).catch(() => {});
+                }, {threshold: 0.5});
+                [...businesses.children].forEach((node, i) => {
+                    if (local[i]?.prediction_token) {
+                        node.dataset.predictionToken = local[i].prediction_token;
+                        observer.observe(node);
+                    }
+                });
+            }
             status.textContent = local.length ? labels.nearby : labels.empty;
             sections.forEach(key => {
                 const section = document.getElementById("smart-" + key);

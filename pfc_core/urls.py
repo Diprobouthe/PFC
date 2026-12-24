@@ -38,6 +38,7 @@ urlpatterns = [
     path('dashboard/', views.dashboard, name='dashboard'),
     path('my-matches/', smart_router.resolve_decision_url, name='my_active_matches'),
     path('my-matches/preferences/', smart_discovery.save_preferences, name='smart_save_preferences'),
+    path('my-matches/impressions/', smart_discovery.record_impressions, name='smart_record_impressions'),
     path('my-matches/discovery/', smart_discovery.discovery_search, name='smart_discovery_search'),
     path('my-matches/next-url/', smart_router.resolve_next_url, name='pfc_next_url'),
     path('my-matches/qr-next-action/', smart_router.resolve_scanned_player_next_url, name='pfc_qr_next_action'),

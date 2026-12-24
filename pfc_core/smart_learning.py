@@ -1,4 +1,5 @@
 """Conservative V1 association estimates from verified reviews, not causal effects."""
+from datetime import timedelta
 from community.models import EvidenceBusinessReview, SmartPrediction
 from teams.models import Player, PlayerProfile
 
@@ -47,6 +48,7 @@ def incorporate_review(review):
     prediction = SmartPrediction.objects.filter(
         player_id=review.player_id, sponsor_id=review.sponsor_id,
         created_at__lt=review.visit_at, review__isnull=True,
+        created_at__gte=review.visit_at - timedelta(days=7),
     ).order_by("-created_at").first()
     if prediction:
         prediction.review = review

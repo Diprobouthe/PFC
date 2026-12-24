@@ -93,7 +93,7 @@ def discovery_search(request):
     profile = PlayerProfile.objects.filter(player=player).values("smart_preferences", "smart_learned").first() or {}
     declared = profile.get("smart_preferences", {})
     preferences = effective_preferences(declared, profile.get("smart_learned", {}))
-    predictions = []
+    from django.core import signing
     distance_weight = preferences.get("distance", 1)
     if type(distance_weight) is not int or distance_weight not in (1, 2, 3):
         distance_weight = 1
@@ -101,18 +101,17 @@ def discovery_search(request):
         experience = row.pop("experience_profile")
         utility, coverage = match_experience(preferences, experience)
         if explicit:
-            predictions.append(SmartPrediction(player_id=getattr(player, "pk", player),
-                sponsor_id=row["id"], day=timezone.localdate(), version=1,
-                utility=utility, coverage=coverage,
-                snapshot={"preferences": preferences, "experience": experience}))
+            row["prediction_token"] = signing.dumps({
+                "player": getattr(player, "pk", player), "sponsor": row["id"],
+                "utility": utility, "coverage": coverage,
+                "snapshot": {"preferences": preferences, "experience": experience},
+            }, salt="smart-impression-v1", compress=True)
         row["match_utility"] = utility
         row["match_coverage"] = coverage
         row["distance_weight"] = distance_weight
         decorate_business(row)
         row["is_pick"] = bool(row.pop("pick_expires_at"))
         row["url"] = reverse("community:business_detail", args=[row["id"]])
-    if predictions:
-        SmartPrediction.objects.bulk_create(predictions, ignore_conflicts=True)
     ids = [row["id"] for row in courts]
     now = timezone.now()
     counts = dict(current_presence(now=now).filter(court_complex_id__in=ids)
@@ -176,4 +175,33 @@ def save_preferences(request):
             answers[key] = value
         profile.smart_preferences = answers
         profile.save(update_fields=["smart_preferences"])
+    return JsonResponse({"ok": True})
+
+
+@never_cache
+@require_POST
+def record_impressions(request):
+    from django.core import signing
+    from community.models import SmartPrediction
+    player = _session_player(request)
+    if player is None:
+        return JsonResponse({"ok": False}, status=401)
+    try:
+        if len(request.body) > 32768:
+            raise ValueError
+        tokens = json.loads(request.body)
+        if not isinstance(tokens, list) or not 1 <= len(tokens) <= LIMIT:
+            raise ValueError
+        rows = []
+        for token in tokens:
+            data = signing.loads(token, salt="smart-impression-v1", max_age=300)
+            if data["player"] != player.pk:
+                raise ValueError
+            rows.append(SmartPrediction(player=player, sponsor_id=data["sponsor"],
+                day=timezone.localdate(), version=1, utility=data["utility"],
+                coverage=data["coverage"], snapshot=data["snapshot"]))
+    except (ValueError, TypeError, KeyError, signing.BadSignature):
+        return JsonResponse({"ok": False}, status=400)
+    allowed = set(_published_businesses().filter(pk__in=[r.sponsor_id for r in rows]).values_list("pk", flat=True))
+    SmartPrediction.objects.bulk_create([r for r in rows if r.sponsor_id in allowed], ignore_conflicts=True)
     return JsonResponse({"ok": True})
