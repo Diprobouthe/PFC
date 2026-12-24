@@ -94,6 +94,8 @@ def discovery_search(request):
     declared = profile.get("smart_preferences", {})
     preferences = effective_preferences(declared, profile.get("smart_learned", {}))
     from django.core import signing
+    from .smart_calibration import expected_enjoyment
+    offset = profile.get("smart_learned", {}).get("_calibration", {}).get("offset", 0.0)
     distance_weight = preferences.get("distance", 1)
     if type(distance_weight) is not int or distance_weight not in (1, 2, 3):
         distance_weight = 1
@@ -106,7 +108,7 @@ def discovery_search(request):
                 "utility": utility, "coverage": coverage,
                 "snapshot": {"preferences": preferences, "experience": experience},
             }, salt="smart-impression-v1", compress=True)
-        row["match_utility"] = utility
+        row["match_utility"] = expected_enjoyment(utility, offset)
         row["match_coverage"] = coverage
         row["distance_weight"] = distance_weight
         decorate_business(row)

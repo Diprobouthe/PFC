@@ -33,6 +33,8 @@ def estimate(reviews):
 def effective_preferences(declared, learned):
     result = dict(declared)
     for key, item in learned.items():
+        if key == "_calibration":
+            continue
         n = item["n"]
         prior = declared.get(key, 2)
         result[key] = (5 * prior + n * item["estimate"]) / (5+n)
@@ -44,7 +46,6 @@ def incorporate_review(review):
     profile, _ = PlayerProfile.objects.get_or_create(player_id=review.player_id)
     rows = EvidenceBusinessReview.objects.filter(player_id=review.player_id).order_by("-created_at", "-pk")[:200]
     profile.smart_learned = estimate(rows)
-    profile.save(update_fields=["smart_learned"])
     prediction = SmartPrediction.objects.filter(
         player_id=review.player_id, sponsor_id=review.sponsor_id,
         created_at__lt=review.visit_at, review__isnull=True,
@@ -53,3 +54,10 @@ def incorporate_review(review):
     if prediction:
         prediction.review = review
         prediction.save(update_fields=["review"])
+    from .smart_calibration import calibration
+    pairs = SmartPrediction.objects.filter(
+        player_id=review.player_id, review__isnull=False, version=1,
+    ).order_by("-created_at").values_list("utility", "review__personal_score")[:200]
+    profile.smart_learned["_calibration"] = calibration(
+        (utility, (score-1)/4) for utility, score in pairs)
+    profile.save(update_fields=["smart_learned"])
