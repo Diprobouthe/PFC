@@ -283,3 +283,16 @@ class BusinessDiscoveryTests(MarketFixture, TestCase):
         self.assertNotContains(response, "<script>alert(1)</script>")
         self.assertContains(response, 'class="nav-link active" id="business-info-tab"')
         self.assertNotContains(response, 'id="business-offers-tab"')
+
+    def test_pfc_pick_is_public_only_until_expiry(self):
+        pick = Sponsor.objects.create(name="Pilot Pick", is_active=False, discoverable=True,
+            public_address="Athens", latitude=Decimal("37.98"), longitude=Decimal("23.72"),
+            pick_expires_at=timezone.now()+timedelta(days=30))
+        url = reverse("community:business_detail", args=[pick.pk])
+        self.assertContains(self.client.get(url), "PFC Pick")
+        self.assertContains(self.client.get(reverse("community:business_directory")), pick.name)
+        self.assertEqual(self.client.post(url, {}).status_code, 403)
+        pick.pick_expires_at = timezone.now()-timedelta(seconds=1)
+        pick.save(update_fields=["pick_expires_at"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("community:business_directory")), pick.name)

@@ -122,7 +122,7 @@ class SponsorForm(forms.ModelForm):
         model = Sponsor
         fields = (
             "name", "is_active", "public_address", "public_description", "public_url", "public_photo",
-            "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "categories", "plan", "corporate_discount_tier", "corporate_discount_enabled",
+            "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "pick_expires_at", "categories", "plan", "corporate_discount_tier", "corporate_discount_enabled",
         )
         widgets = {"public_description": forms.Textarea(attrs={"rows": 3})}
 
@@ -160,6 +160,10 @@ class SponsorForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         staff, owner = data.get("partner_pin"), data.get("owner_pin")
+        if data.get("pick_expires_at") and (staff or owner or data.get("player_sponsorship_enabled")):
+            raise forms.ValidationError("PFC Picks cannot receive partner access.")
+        if data.get("pick_expires_at") and self.instance.pk and not self.instance.pick_expires_at:
+            raise forms.ValidationError("Existing partner records cannot be converted into Picks.")
         if staff and data.get("revoke_partner_access") or owner and data.get("revoke_owner_access"):
             raise forms.ValidationError("Choose either a new PIN or revoke its access.")
         access = SponsorAccess.objects.filter(sponsor=self.instance).first() if self.instance.pk else None
@@ -182,12 +186,12 @@ class SponsorAdmin(admin.ModelAdmin):
     """Create and deactivate partner identities without editing CB balances."""
     form = SponsorForm
     fields = ("name", "is_active", "plan", "corporate_discount_tier", "corporate_discount_enabled", "public_address", "public_description", "public_url", "public_photo",
-              "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "categories", "messaging_representative",
+              "latitude", "longitude", "timezone_name", "discoverable", "presence_enabled", "pick_expires_at", "categories", "messaging_representative",
               "wallet_balance", "partner_link", "partner_pin",
               "revoke_partner_access", "owner_pin", "revoke_owner_access",
               "player_sponsorship_enabled", "created_at", "updated_at")
     readonly_fields = ("wallet_balance", "partner_link", "created_at", "updated_at", "messaging_representative")
-    list_display = ("name", "is_active", "plan", "discoverable", "presence_enabled", "wallet_balance", "updated_at")
+    list_display = ("name", "is_active", "plan", "discoverable", "presence_enabled", "pick_expires_at", "wallet_balance", "updated_at")
     list_filter = ("is_active", "plan", "corporate_discount_enabled", "discoverable", "presence_enabled")
     search_fields = ("name",)
     actions = None
@@ -241,6 +245,8 @@ class SponsorAdmin(admin.ModelAdmin):
         else:
             old_active = obj.is_active
         super().save_model(request, obj, form, change)
+        if obj.pick_expires_at:
+            return
         sponsor_wallet(obj.pk)
         configure_access(obj, pin=form.cleaned_data.get("partner_pin", ""),
             revoke=form.cleaned_data.get("revoke_partner_access", False),
