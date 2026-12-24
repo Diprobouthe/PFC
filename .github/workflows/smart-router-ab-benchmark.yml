@@ -1,24 +1,7 @@
 name: Smart Router A/B (30 Chromium, six Courts)
 
+# Historical comparison only: does not test the current PR or pooling configuration.
 on:
-  push:
-    branches:
-      - fix/smart-router-query-efficiency
-      - fix/friendly-billboard-presence-20261115
-    paths:
-      - pfc_core/smart_router.py
-      - scripts/smart_router_ab_benchmark.py
-      - .github/workflows/smart-router-ab-benchmark.yml
-      - scripts/smart_router_http_load.py
-      - scripts/smart_router_phase_profile.py
-      - scripts/test_smart_cta_scale.py
-  pull_request:
-    branches:
-      - main
-    paths:
-      - pfc_core/smart_router.py
-      - scripts/smart_router_ab_benchmark.py
-      - .github/workflows/smart-router-ab-benchmark.yml
   workflow_dispatch:
 
 permissions:
