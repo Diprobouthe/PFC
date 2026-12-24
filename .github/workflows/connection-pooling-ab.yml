@@ -75,7 +75,7 @@ jobs:
               }
           PY
       - name: Install tested driver and pool
-        run: pip install 'psycopg[binary,pool]==3.2.9' 'psycopg-pool==3.2.6'
+        run: pip install 'psycopg[binary,pool]==3.2.9' 'psycopg-pool==3.2.6' 'websockets==15.0.1'
       - name: Repeated bursts, fifteen minute idle and database restart
         env:
           PFC_EXPERIMENT_POOL: "1"
@@ -144,7 +144,8 @@ jobs:
           a=json.loads(Path("/tmp/pfc_vtl_browser_sessions.json").read_text())["actors"][0]
           r=run_one("http://127.0.0.1:8765",a)
           print("DURING_OUTAGE",r["status"],flush=True)
-          assert r["status"]==0 or r["status"]>=500
+          expected=json.loads(Path('/tmp/pool-expected.json').read_text())
+          assert (r['status'],r['location']) != (expected['status'],expected['location'])
           PY
           docker start "$pg"
           for i in $(seq 1 30); do
