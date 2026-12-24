@@ -1050,3 +1050,20 @@ class EvidenceReviewRollout(models.Model):
 
     def __str__(self):
         return "Evidence business reviews"
+
+
+class SmartPrediction(models.Model):
+    """Generated candidate, not evidence of an impression or a visit."""
+    player = models.ForeignKey("teams.Player", on_delete=models.CASCADE)
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.CASCADE)
+    day = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    version = models.PositiveSmallIntegerField()
+    utility = models.FloatField()
+    coverage = models.FloatField()
+    snapshot = models.JSONField(default=dict)
+    review = models.OneToOneField(EvidenceBusinessReview, null=True, blank=True,
+                                  on_delete=models.SET_NULL)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["player", "sponsor", "day"],
+                                               name="smart_prediction_daily_candidate")]

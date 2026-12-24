@@ -182,6 +182,7 @@ class PlayerProfile(models.Model):
     )
     
     smart_preferences = models.JSONField(default=dict, blank=True)
+    smart_learned = models.JSONField(default=dict, blank=True)
 
     # Preferences
     preferred_position = models.CharField(

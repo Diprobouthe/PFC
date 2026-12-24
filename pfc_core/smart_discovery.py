@@ -70,7 +70,9 @@ def discovery_search(request):
     try:
         if len(request.body) > 2048:
             raise ValueError
-        lat, lon = coarse_coordinates(json.loads(request.body))
+        payload = json.loads(request.body)
+        lat, lon = coarse_coordinates({k: payload[k] for k in ("latitude", "longitude")})
+        explicit = payload.get("suggest") is True
     except (ValueError, KeyError, TypeError, OverflowError):
         return JsonResponse({"ok": False}, status=400)
     businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES, fields=("pick_expires_at", "experience_profile"))
@@ -78,17 +80,30 @@ def discovery_search(request):
         discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
     from teams.models import PlayerProfile
     from .smart_matching import match_experience
-    preferences = PlayerProfile.objects.filter(player=player).values_list("smart_preferences", flat=True).first() or {}
+    from .smart_learning import effective_preferences
+    from community.models import SmartPrediction
+    profile = PlayerProfile.objects.filter(player=player).values("smart_preferences", "smart_learned").first() or {}
+    declared = profile.get("smart_preferences", {})
+    preferences = effective_preferences(declared, profile.get("smart_learned", {}))
+    predictions = []
     distance_weight = preferences.get("distance", 1)
     if type(distance_weight) is not int or distance_weight not in (1, 2, 3):
         distance_weight = 1
     for row in businesses:
-        utility, coverage = match_experience(preferences, row.pop("experience_profile"))
+        experience = row.pop("experience_profile")
+        utility, coverage = match_experience(preferences, experience)
+        if explicit:
+            predictions.append(SmartPrediction(player_id=getattr(player, "pk", player),
+                sponsor_id=row["id"], day=timezone.localdate(), version=1,
+                utility=utility, coverage=coverage,
+                snapshot={"preferences": preferences, "experience": experience}))
         row["match_utility"] = utility
         row["match_coverage"] = coverage
         row["distance_weight"] = distance_weight
         row["is_pick"] = bool(row.pop("pick_expires_at"))
         row["url"] = reverse("community:business_detail", args=[row["id"]])
+    if predictions:
+        SmartPrediction.objects.bulk_create(predictions, ignore_conflicts=True)
     ids = [row["id"] for row in courts]
     now = timezone.now()
     counts = dict(current_presence(now=now).filter(court_complex_id__in=ids)

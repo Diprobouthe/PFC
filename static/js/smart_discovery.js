@@ -43,12 +43,12 @@
             target.append(a);
         }
     }
-    async function search(p) {
+    async function search(p, explicit = false) {
         try {
             const response = await fetch(root.dataset.url, {
                 method: "POST", credentials: "same-origin", cache: "no-store",
                 headers: {"Content-Type": "application/json", "X-CSRFToken": root.querySelector("[name=csrfmiddlewaretoken]").value},
-                body: JSON.stringify({latitude: Number(p.latitude.toFixed(2)), longitude: Number(p.longitude.toFixed(2))})
+                body: JSON.stringify({latitude: Number(p.latitude.toFixed(2)), longitude: Number(p.longitude.toFixed(2)), suggest: explicit})
             });
             if (!response.ok) throw Error();
             const data = await response.json();
@@ -65,20 +65,20 @@
         } catch (_) { clear(); status.textContent = labels.error; }
         finally { button.disabled = false; }
     }
-    function locate() {
+    function locate(explicit = false) {
         if (button.disabled) return;
         clear();
         if (!navigator.geolocation) { status.textContent = labels.error; return; }
         button.disabled = true;
         status.textContent = labels.searching;
-        navigator.geolocation.getCurrentPosition(p => search(p.coords), () => {
+        navigator.geolocation.getCurrentPosition(p => search(p.coords, explicit === true), () => {
             button.disabled = false; status.textContent = labels.error;
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
     button.addEventListener("click", locate);
     document.getElementById("smart-suggest")?.addEventListener("click", () => {
         businesses.scrollIntoView({block: "center"});
-        locate();
+        locate(true);
     });
     // Never automatically prompt a user who has not granted permission.
     if (navigator.permissions) navigator.permissions.query({name:"geolocation"})

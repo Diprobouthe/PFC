@@ -12,7 +12,7 @@ def match_experience(preferences, experience):
     preferences = preferences if isinstance(preferences, dict) else {}
     experience = experience if isinstance(experience, dict) else {}
     weights = {k: v for k, v in preferences.items()
-               if k in KEYS and type(v) is int and 1 <= v <= 3}
+               if k in KEYS and type(v) in (int, float) and 1 <= v <= 3}
     total = sum(weights.values())
     if not total:
         return 0.5, 0.0
