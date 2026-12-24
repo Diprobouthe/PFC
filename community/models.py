@@ -67,11 +67,13 @@ class Sponsor(models.Model):
         default=False,
         help_text="Publish the business name, address and location in the PFC directory.",
     )
+    pick_expires_at = models.DateTimeField(null=True, blank=True, help_text="PFC Pick expiry; keep inactive until collaboration is accepted.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name", "pk"]
+        constraints = [models.CheckConstraint(condition=Q(pick_expires_at__isnull=True) | Q(is_active=False, presence_enabled=False, corporate_discount_enabled=False, messaging_representative__isnull=True), name="community_pick_no_partner_features")]
         indexes = [
             models.Index(fields=["latitude", "longitude"], name="community_sponsor_geo_idx"),
             models.Index(fields=["longitude"], name="community_sponsor_lon_idx"),
@@ -79,6 +81,8 @@ class Sponsor(models.Model):
 
     def clean(self):
         super().clean()
+        if self.pick_expires_at and (self.is_active or self.presence_enabled or self.corporate_discount_enabled or self.messaging_representative_id):
+            raise ValidationError("PFC Picks must remain inactive as partners until accepted.")
         if self.timezone_name:
             try:
                 ZoneInfo(self.timezone_name)

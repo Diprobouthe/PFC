@@ -73,14 +73,14 @@ def _ranked_candidates(qs, lat, lon, radius, fields):
     )
 
 
-def local_discovery(qs, latitude, longitude, radius_metres):
+def local_discovery(qs, latitude, longitude, radius_metres, *, fields=()):
     """Bounded local candidates around a coarse centre; never expand globally.
 
     Include the grid rounding margin so an exact on-device proximity test
     cannot miss a venue at a tile edge. A dense result is explicitly truncated.
     """
     rows = _ranked_candidates(
-        qs, latitude, longitude, radius_metres + DISCOVERY_GRID_MARGIN_METRES, (),
+        qs, latitude, longitude, radius_metres + DISCOVERY_GRID_MARGIN_METRES, fields,
     )
     truncated = len(rows) > DISCOVERY_LIMIT
     rows = rows[:DISCOVERY_LIMIT]

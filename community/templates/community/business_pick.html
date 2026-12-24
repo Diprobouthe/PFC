@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ business.name }} — PFC Pick{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:680px">
+<a href="{% url 'community:business_directory' %}">{% translate "All businesses" %}</a>
+<h1 class="h3 mt-3">{{ business.name }}</h1>
+<p><strong>PFC Pick</strong> — {% translate "Suggested place; not a PFC partner." %}</p>
+<p>{{ business.public_address }}</p>
+<p>{% for category in business.categories.all %}{{ category }}{% endfor %}</p>
+<a class="btn btn-outline-primary" href="{{ directions_url }}" target="_blank" rel="noopener noreferrer">{% translate "Directions" %}</a>
+</div>
+{% endblock %}

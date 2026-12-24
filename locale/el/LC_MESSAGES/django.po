@@ -2854,3 +2854,49 @@ msgstr "Ειδοποίηση άφιξης (κατά προσέγγιση θέσ�
 #: templates/partials/home_presence_prompt.html
 msgid "Location sharing information"
 msgstr "Πληροφορίες κοινοποίησης τοποθεσίας"
+
+
+msgid "Discover PFC"
+msgstr "Ανακάλυψε το PFC"
+
+msgid "Discover a new hangout"
+msgstr "Ανακάλυψε ένα νέο στέκι"
+
+msgid "Allow location access to discover places near you. Without location, these are selected businesses, not nearby recommendations."
+msgstr "Επίτρεψε την πρόσβαση στην τοποθεσία σου για να ανακαλύψεις κοντινά μέρη. Χωρίς τοποθεσία, εμφανίζονται επιλεγμένες επιχειρήσεις, όχι απαραίτητα κοντινές."
+
+msgid "Use my location"
+msgstr "Χρήση τοποθεσίας"
+
+msgid "Active tournaments nearby"
+msgstr "Ενεργά τουρνουά κοντά σου"
+
+msgid "Join Friendly Game"
+msgstr "Μπες σε φιλικό αγώνα"
+
+msgid "Players present nearby"
+msgstr "Παίκτες σε κοντινά γήπεδα"
+
+msgid "Explore discount privileges"
+msgstr "Ανακάλυψε προνόμια"
+
+msgid "Searching nearby…"
+msgstr "Αναζήτηση κοντά σου…"
+
+msgid "Places within 5 km"
+msgstr "Μέρη σε ακτίνα 5 χλμ."
+
+msgid "Players present"
+msgstr "Παρόντες παίκτες"
+
+msgid "Browse all businesses"
+msgstr "Όλες οι επιχειρήσεις"
+
+msgid "Location is unavailable. Try again or browse all businesses."
+msgstr "Η τοποθεσία δεν είναι διαθέσιμη. Δοκίμασε ξανά ή δες όλες τις επιχειρήσεις."
+
+msgid "No partner businesses within this radius."
+msgstr "Δεν υπάρχουν συνεργαζόμενες επιχειρήσεις σε αυτή την ακτίνα."
+
+msgid "No partner businesses have been published yet."
+msgstr "Δεν έχουν δημοσιευτεί ακόμη συνεργαζόμενες επιχειρήσεις."

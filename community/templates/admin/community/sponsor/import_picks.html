@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Upload a UTF-8 JSON array with name, category, address, latitude, longitude and duration_days. Incomplete locations stay unpublished. Existing names are skipped.</p>
+{% if result %}<p role="status">{% if result.applied %}Imported{% else %}Preview: would import{% endif %} {{ result.created }}; skipped {{ result.skipped }}; unpublished {{ result.unpublished }}.</p>{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}
+<button type="submit" name="mode" value="preview">Preview JSON</button>
+<button type="submit" name="mode" value="import">Import JSON</button>
+</form>
+<p><a href="{% url 'admin:community_sponsor_changelist' %}">Return to businesses</a></p>
+{% endblock %}
