@@ -3026,3 +3026,6 @@ msgstr "Τοπική επιχείρηση"
 
 msgid "Invalid experience profile."
 msgstr "Μη έγκυρο προφίλ εμπειρίας."
+
+msgid "Suggest something to me"
+msgstr "Πρότεινέ μου κάτι"

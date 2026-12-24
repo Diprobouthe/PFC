@@ -18,10 +18,18 @@
             Math.sin(rad(row.longitude - p.longitude) / 2) ** 2;
         return 12742 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h))));
     }
-    function rank(rows, p) {
+    function rank(rows, p, personalized = false) {
         const seen = new Set();
         return rows.map(row => ({...row, distance: distance(p, row)}))
-            .filter(row => row.distance <= 5).sort((a,b) => a.distance - b.distance)
+            .filter(row => row.distance <= 5).sort((a,b) => {
+                if (personalized) {
+                    const utility = r => (r.match_utility ?? 0.5) -
+                        0.15 * (r.distance_weight ?? 1) * r.distance / 5;
+                    const delta = utility(b) - utility(a);
+                    if (delta) return delta;
+                }
+                return a.distance - b.distance;
+            })
             .filter(row => { if (seen.has(row.url)) return false; seen.add(row.url); return true; }).slice(0,5);
     }
     function fill(target, rows) {
@@ -45,7 +53,7 @@
             if (!response.ok) throw Error();
             const data = await response.json();
             if (!data.ok) throw Error();
-            const local = rank(data.businesses, p);
+            const local = rank(data.businesses, p, true);
             if (local.length) fill(businesses, local);
             status.textContent = local.length ? labels.nearby : labels.empty;
             sections.forEach(key => {
@@ -68,6 +76,10 @@
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
     button.addEventListener("click", locate);
+    document.getElementById("smart-suggest")?.addEventListener("click", () => {
+        businesses.scrollIntoView({block: "center"});
+        locate();
+    });
     // Never automatically prompt a user who has not granted permission.
     if (navigator.permissions) navigator.permissions.query({name:"geolocation"})
         .then(p => { if (p.state === "granted") locate(); }).catch(() => {});

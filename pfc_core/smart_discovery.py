@@ -73,10 +73,20 @@ def discovery_search(request):
         lat, lon = coarse_coordinates(json.loads(request.body))
     except (ValueError, KeyError, TypeError, OverflowError):
         return JsonResponse({"ok": False}, status=400)
-    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES, fields=("pick_expires_at",))
+    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES, fields=("pick_expires_at", "experience_profile"))
     courts, _ = local_discovery(CourtComplex.objects.filter(
         discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
+    from teams.models import PlayerProfile
+    from .smart_matching import match_experience
+    preferences = PlayerProfile.objects.filter(player=player).values_list("smart_preferences", flat=True).first() or {}
+    distance_weight = preferences.get("distance", 1)
+    if type(distance_weight) is not int or distance_weight not in (1, 2, 3):
+        distance_weight = 1
     for row in businesses:
+        utility, coverage = match_experience(preferences, row.pop("experience_profile"))
+        row["match_utility"] = utility
+        row["match_coverage"] = coverage
+        row["distance_weight"] = distance_weight
         row["is_pick"] = bool(row.pop("pick_expires_at"))
         row["url"] = reverse("community:business_detail", args=[row["id"]])
     ids = [row["id"] for row in courts]
