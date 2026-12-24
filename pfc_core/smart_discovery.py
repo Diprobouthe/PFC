@@ -1,0 +1,86 @@
+"""Explicit Smart tap fallback; never called by the match poller."""
+import json
+from datetime import timedelta
+
+from django.db.models import Count
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+
+from billboard.presence_query import current_presence
+from community.business_views import _published_businesses
+from courts.models import CourtComplex
+from friendly_games.models import FriendlyGame
+from friendly_games.join_codes import join_game_url
+from tournaments.models import Tournament
+from .geography import local_discovery
+from .nearby_views import coarse_coordinates
+from .smart_router import _session_player
+
+LIMIT = 5
+RADIUS_METRES = 5000
+
+
+def discovery_page(request):
+    # Rotate a bounded public list daily, without a random sort or user tracking.
+    qs = _published_businesses().order_by("pk").values("id", "name", "public_address")
+    count = qs.count()
+    offset = timezone.now().date().toordinal() % count if count else 0
+    rows = list(qs[offset:offset + LIMIT])
+    if len(rows) < min(count, LIMIT):
+        rows += list(qs[:min(count, LIMIT) - len(rows)])
+    return render(request, "pfc_core/smart_discovery.html", {"businesses": rows})
+
+
+@never_cache
+@require_POST
+def discovery_search(request):
+    player = _session_player(request)
+    if player is None:
+        return JsonResponse({"ok": False}, status=401)
+    try:
+        if len(request.body) > 2048:
+            raise ValueError
+        lat, lon = coarse_coordinates(json.loads(request.body))
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return JsonResponse({"ok": False}, status=400)
+    businesses, _ = local_discovery(_published_businesses(), lat, lon, RADIUS_METRES)
+    courts, _ = local_discovery(CourtComplex.objects.filter(
+        discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
+    for row in businesses:
+        row["url"] = reverse("community:business_detail", args=[row["id"]])
+    ids = [row["id"] for row in courts]
+    now = timezone.now()
+    counts = dict(current_presence(now=now).filter(court_complex_id__in=ids)
+                  .order_by().values("court_complex_id")
+                  .annotate(n=Count("codename", distinct=True))
+                  .values_list("court_complex_id", "n"))
+    venues = {row["id"]: row for row in courts}
+    for row in courts:
+        row["count"] = counts.get(row["id"], 0)
+        row["url"] = reverse("court_complex_detail", args=[row["id"]])
+    games = FriendlyGame.objects.filter(
+        court_complex_id__in=ids, status__in=["WAITING_FOR_PLAYERS", "READY"],
+        created_at__gt=now-timedelta(hours=24), created_at__lte=now,
+    ).exclude(players__player=player).distinct().order_by("-created_at")[:LIMIT]
+    friendlies = [{"name": str(game.match_number), "url": join_game_url(game),
+                   "latitude": venues[game.court_complex_id]["latitude"],
+                   "longitude": venues[game.court_complex_id]["longitude"]}
+                  for game in games]
+    # Active events are discovery links, not a promise of open registration.
+    tournaments = []
+    events = Tournament.objects.filter(
+        is_active=True, is_archived=False, start_date__lte=now, end_date__gte=now,
+        courts__courtcomplex__pk__in=ids,
+    ).order_by("pk").values("id", "name", "courts__courtcomplex__pk").distinct()[:50]
+    for event in events:
+        venue = venues[event["courts__courtcomplex__pk"]]
+        tournaments.append({"id": event["id"], "name": event["name"],
+                            "url": reverse("tournament_detail", args=[event["id"]]),
+                            "latitude": venue["latitude"], "longitude": venue["longitude"]})
+    return JsonResponse({"ok": True, "businesses": businesses,
+                         "courts": [row for row in courts if row["count"]],
+                         "friendlies": friendlies, "tournaments": tournaments})

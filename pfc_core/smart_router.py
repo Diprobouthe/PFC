@@ -202,12 +202,8 @@ def resolve_decision_url(request):
 
     # ---- Step 4: Pick highest priority ----
     if not candidates:
-        return render(request, 'pfc_core/my_matches.html', {
-            'matches': [],
-            'codename': codename,
-            'player': player,
-            'total_count': 0,
-        })
+        from .smart_discovery import discovery_page
+        return discovery_page(request)
 
     candidates.sort(key=lambda c: c['priority'])
     best = candidates[0]
