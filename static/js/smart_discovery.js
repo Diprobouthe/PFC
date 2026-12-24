@@ -16,6 +16,8 @@
     const businesses = document.getElementById("smart-businesses");
     const fallback = [...businesses.childNodes].map(n => n.cloneNode(true));
     const sections = ["tournaments", "friendlies", "courts"];
+    const playStatus = document.getElementById("smart-play-status");
+    let playRequested = false;
     function clear() {
         businesses.replaceChildren(...fallback.map(n => n.cloneNode(true)));
         sections.forEach(key => { document.getElementById("smart-" + key).hidden = true; });
@@ -138,20 +140,27 @@
                 fill(section.querySelector(".list-group"), rows);
                 section.hidden = !rows.length;
             });
-        } catch (_) { clear(); status.textContent = labels.error; }
+            if (playStatus) playStatus.textContent = "";
+        } catch (_) { clear(); status.textContent = labels.error; if (playRequested && playStatus) playStatus.textContent = labels.error; }
         finally { button.disabled = false; }
     }
     function locate(explicit = false) {
         if (button.disabled) return;
         clear();
-        if (!navigator.geolocation) { status.textContent = labels.error; return; }
+        if (!navigator.geolocation) { status.textContent = labels.error; if (playRequested && playStatus) playStatus.textContent = labels.error; return; }
         button.disabled = true;
         status.textContent = labels.searching;
         navigator.geolocation.getCurrentPosition(p => search(p.coords, explicit === true), () => {
             button.disabled = false; status.textContent = labels.error;
+            if (playRequested && playStatus) playStatus.textContent = labels.error;
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
     button.addEventListener("click", locate);
+    document.getElementById("smart-play")?.addEventListener("click", () => {
+        playRequested = true;
+        if (playStatus) playStatus.textContent = labels.searching;
+        locate(false);
+    });
     document.getElementById("smart-suggest")?.addEventListener("click", () => {
         businesses.scrollIntoView({block: "center"});
         locate(true);
