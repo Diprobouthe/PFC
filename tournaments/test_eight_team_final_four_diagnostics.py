@@ -480,3 +480,77 @@ class EightTeamTournamentDiagnosticTests(TestCase):
             "Ordinary Knockout next Round has no lineup deadline, so teams cannot "
             "freeze official lineups and activate Courts normally",
         )
+        finalists, _ = self._complete_round(
+            second, choose_winner=lambda match: match.team1_id
+        )
+        final = Round.objects.get(tournament=tournament, number=3)
+        self.assertIsNotNone(final.lineup_deadline_at)
+        final_match = Match.objects.get(round=final)
+        self.assertEqual({final_match.team1_id, final_match.team2_id}, set(finalists))
+        champions, _ = self._complete_round(
+            final, choose_winner=lambda match: match.team1_id
+        )
+        self.assertEqual(len(champions), 1)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.automation_status, "completed")
+        self.assertIsNone(tournament.current_round_number)
+        self.assertFalse(tournament.is_active)
+        self.assertTrue(tournament.is_archived)
+        self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
+
+
+    def test_ordinary_knockout_five_teams_preserves_byes(self):
+        from tournaments.completion import _knockout_is_finished
+
+        now = timezone.now()
+        tournament = Tournament.objects.create(
+            name="E2E pure knockout with five teams",
+            format="knockout", play_format="doublets", has_doublets=True,
+            start_date=now, end_date=now + timedelta(hours=4),
+            lineup_selection_seconds=0,
+        )
+        tournament.courts.add(*self.complex.courts.all())
+        for team in self.teams[:5]:
+            activate_team_tournament_signin(team=team, tournament=tournament)
+        self.assertEqual(tournament.generate_matches(), 2)
+        eligible = {team.pk for team in self.teams[:5]}
+        for number, expected_matches in ((1, 2), (2, 1), (3, 1)):
+            round_obj = Round.objects.get(tournament=tournament, number=number)
+            matches = list(Match.objects.filter(round=round_obj))
+            self.assertEqual(len(matches), expected_matches)
+            playing = {tid for match in matches for tid in (match.team1_id, match.team2_id)}
+            byes = set(TournamentTeam.objects.filter(
+                tournament=tournament, received_bye_in_round=number,
+            ).values_list("team_id", flat=True))
+            self.assertFalse(playing & byes)
+            self.assertEqual(playing | byes, eligible)
+            self.assertEqual(len(byes), len(eligible) % 2)
+            self.assertFalse(_knockout_is_finished(tournament))
+            winners, _ = self._complete_round(round_obj, choose_winner=lambda match: match.team1_id)
+            eligible = set(winners) | byes
+            tournament.refresh_from_db()
+            if number < 3:
+                self.assertNotEqual(tournament.automation_status, "completed")
+                self.assertFalse(tournament.is_archived)
+        self.assertEqual(len(eligible), 1)
+        self.assertEqual(tournament.automation_status, "completed")
+        self.assertTrue(tournament.is_archived)
+        self.assertEqual(Match.objects.filter(tournament=tournament).count(), 4)
+        self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
+        champion_id = next(iter(eligible))
+        final_match = Match.objects.get(tournament=tournament, round__number=3)
+        finalist_id = final_match.team2_id if final_match.team1_id == champion_id else final_match.team1_id
+        for award, team_id in (
+            (PlayerTournamentAchievement.MEDAL_GOLD, champion_id),
+            (PlayerTournamentAchievement.MEDAL_SILVER, finalist_id),
+        ):
+            medals = PlayerTournamentAchievement.objects.filter(tournament=tournament, award_type=award)
+            self.assertEqual(medals.count(), 2)
+            self.assertEqual(set(medals.values_list("historical_team_id", flat=True)), {team_id})
+        self.assertTrue(process_tournament_transition(final_match.id))
+        self.assertEqual(PlayerTournamentAchievement.objects.filter(
+            tournament=tournament, award_type=PlayerTournamentAchievement.MEDAL_GOLD,
+        ).count(), 2)
+        self.assertEqual(PlayerTournamentAchievement.objects.filter(
+            tournament=tournament, award_type=PlayerTournamentAchievement.MEDAL_SILVER,
+        ).count(), 2)

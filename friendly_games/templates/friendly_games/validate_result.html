@@ -166,6 +166,12 @@
 
     <div class="vr-subtitle">Game #{{ game.match_number }}</div>
     <div class="vr-title">Validate Result</div>
+    {% if game.is_timed and game.timer_started_at and game.status == 'PENDING_VALIDATION' %}
+        {% include "partials/timer_bar.html" with timer_seconds=game.time_remaining_seconds timer_total=game.timer_total_seconds timer_expired=game.is_time_expired timer_limit=game.time_limit_minutes timer_id="fvalidate" %}
+        <script>
+        {% include "partials/timer_countdown_js.html" with timer_seconds=game.time_remaining_seconds timer_total=game.timer_total_seconds timer_id="fvalidate" timer_sound=False timer_start_epoch=game.timer_started_at|date:"U" %}
+        </script>
+    {% endif %}
 
     <!-- Score panels — same layout as submit-score -->
     <div class="vr-panels">

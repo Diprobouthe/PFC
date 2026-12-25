@@ -166,6 +166,9 @@ def build_tournament_overview_cards(tournament):
                 "court_label": str(match.court) if match.court_id else "",
                 "waiting_for_court": bool(match.waiting_for_court),
                 "status": match.status,
+                "timer_deadline_epoch": (int(match.start_time.timestamp()) + match.timer_total_seconds
+                    if match.status == "active" and match.start_time and match.timer_total_seconds else None),
+                "timer_display": match.time_remaining_display,
                 "team1_name": match.team1.name if match.team1_id else "Team 1",
                 "team2_name": match.team2.name if match.team2_id else "Team 2",
                 "team1_players": team1_players,

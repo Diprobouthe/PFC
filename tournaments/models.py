@@ -373,9 +373,12 @@ class Tournament(models.Model):
                 matches_created += 1
                 logger.debug(f"Created match: {teams[i].team} vs {teams[i + 1].team}")
                 
-            # Handle odd number of teams (bye to next round)
+            # Persist the bye using the existing TournamentTeam field.
+            TournamentTeam.objects.filter(tournament=self, received_bye_in_round=round_obj.number).update(received_bye_in_round=None)
             if len(teams) % 2 == 1:
                 bye_team = teams[-1]
+                bye_team.received_bye_in_round = round_obj.number
+                bye_team.save(update_fields=["received_bye_in_round"])
                 logger.info(f"{bye_team.team} advances with a bye")
                 
         elif self.format == "swiss" or self.format == "smart_swiss":
@@ -739,7 +742,7 @@ class Tournament(models.Model):
             })
         
         # Sort players by rating (descending)
-        player_data.sort(key=lambda x: x['rating'], reverse=True)
+        player_data.sort(key=lambda x: (-x['rating'], x['melee_player'].player_id))
         
         # Calculate number of complete teams
         num_teams = len(melee_players) // team_size
@@ -786,7 +789,23 @@ class Tournament(models.Model):
             team_name = melee_players[0].player.name
         
         # Create the mêlée team for tournament purposes, flagged as temporary
-        team = Team.objects.create(name=team_name, is_tournament_temp=True)
+        from django.db import IntegrityError
+        from teams.models import generate_pin
+
+        for attempt in range(10):
+            pin = generate_pin()
+            try:
+                with transaction.atomic():
+                    team = Team.objects.create(name=team_name, is_tournament_temp=True, pin=pin)
+                break
+            except IntegrityError as exc:
+                cause = exc.__cause__
+                constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
+                pin_collision = constraint == "teams_team_pin_key" or (
+                    constraint is None and "UNIQUE constraint failed: teams_team.pin" in str(exc)
+                )
+                if not pin_collision or attempt == 9:
+                    raise
         
         # P4 creates only a temporary competition container. A Player's normal
         # affiliation is never transferred; current tournament state lives on
@@ -1294,6 +1313,11 @@ class Tournament(models.Model):
         for match in round_obj.matches.filter(status="completed"):
             if match.winner:
                 winners.append(match.winner)
+        winner_ids = {team.pk for team in winners}
+        for entry in TournamentTeam.objects.filter(tournament=self, received_bye_in_round=round_obj.number).select_related("team"):
+            if entry.team_id not in winner_ids:
+                winners.append(entry.team)
+                winner_ids.add(entry.team_id)
         return winners
     
     def _create_next_knockout_round(self, winners):
@@ -1340,13 +1364,21 @@ class Tournament(models.Model):
         if len(winners) % 2 == 1:
             bye_team = winners[-1]
             logger.debug(f"{bye_team.name} receives a bye to the following round")
-            # For bye, we could create a "bye match" or handle it in the next iteration
-            # For now, we'll handle it in the next round generation
+            TournamentTeam.objects.filter(tournament=self, team=bye_team).update(
+                received_bye_in_round=next_round.number
+            )
         
         # Update tournament current round
         self.current_round_number = next_round_number
         self.save()
-        
+
+        if matches_created:
+            from tournaments.lineup_lifecycle import open_round_lineup_window
+            from tournaments.lineup_clock import wake_lineup_clock
+
+            open_round_lineup_window(next_round.id)
+            transaction.on_commit(wake_lineup_clock)
+
         return matches_created
     
     def _complete_knockout_tournament(self, champion):
@@ -1354,8 +1386,9 @@ class Tournament(models.Model):
         logger.info(f"Tournament {self.name} completed! Champion: {champion.name}")
         # You could add a champion field to Tournament model if needed
         # self.champion = champion
-        self.current_round_number = -1  # Special value indicating completion
-        # Could also set is_active = False if desired
+        from tournaments.completion import finalize_tournament_state
+
+        finalize_tournament_state(self)
 
 
 class PlayerTournamentHistory(models.Model):

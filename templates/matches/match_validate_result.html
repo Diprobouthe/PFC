@@ -273,6 +273,13 @@
 
     <!-- Submitted score -->
     <div class="vr-label">{% translate "Submitted Score" %}</div>
+    {% if match.time_limit_minutes and match.start_time and match.status == 'waiting_validation' %}
+        {% include "partials/timer_bar.html" with timer_seconds=match.time_remaining_seconds timer_total=match.timer_total_seconds timer_expired=match.is_time_expired timer_limit=match.time_limit_minutes timer_id="mvalidate" %}
+        <script>
+        {% include "partials/timer_countdown_js.html" with timer_seconds=match.time_remaining_seconds timer_total=match.timer_total_seconds timer_id="mvalidate" timer_sound=False timer_start_epoch=match.start_time|date:"U" %}
+        </script>
+    {% endif %}
+
     <div class="vr-score-block">
         <div class="vr-score-row">
             <div class="vr-score-col">
