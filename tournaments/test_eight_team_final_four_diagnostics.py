@@ -498,3 +498,42 @@ class EightTeamTournamentDiagnosticTests(TestCase):
         self.assertTrue(tournament.is_archived)
         self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
 
+
+    def test_ordinary_knockout_five_teams_preserves_byes(self):
+        from tournaments.completion import _knockout_is_finished
+
+        now = timezone.now()
+        tournament = Tournament.objects.create(
+            name="E2E pure knockout with five teams",
+            format="knockout", play_format="doublets", has_doublets=True,
+            start_date=now, end_date=now + timedelta(hours=4),
+            lineup_selection_seconds=0,
+        )
+        tournament.courts.add(*self.complex.courts.all())
+        for team in self.teams[:5]:
+            activate_team_tournament_signin(team=team, tournament=tournament)
+        self.assertEqual(tournament.generate_matches(), 2)
+        eligible = {team.pk for team in self.teams[:5]}
+        for number, expected_matches in ((1, 2), (2, 1), (3, 1)):
+            round_obj = Round.objects.get(tournament=tournament, number=number)
+            matches = list(Match.objects.filter(round=round_obj))
+            self.assertEqual(len(matches), expected_matches)
+            playing = {tid for match in matches for tid in (match.team1_id, match.team2_id)}
+            byes = set(TournamentTeam.objects.filter(
+                tournament=tournament, received_bye_in_round=number,
+            ).values_list("team_id", flat=True))
+            self.assertFalse(playing & byes)
+            self.assertEqual(playing | byes, eligible)
+            self.assertEqual(len(byes), len(eligible) % 2)
+            self.assertFalse(_knockout_is_finished(tournament))
+            winners, _ = self._complete_round(round_obj, choose_winner=lambda match: match.team1_id)
+            eligible = set(winners) | byes
+            tournament.refresh_from_db()
+            if number < 3:
+                self.assertNotEqual(tournament.automation_status, "completed")
+                self.assertFalse(tournament.is_archived)
+        self.assertEqual(len(eligible), 1)
+        self.assertEqual(tournament.automation_status, "completed")
+        self.assertTrue(tournament.is_archived)
+        self.assertEqual(Match.objects.filter(tournament=tournament).count(), 4)
+        self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
