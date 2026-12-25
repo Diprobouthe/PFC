@@ -1019,7 +1019,9 @@ def process_round_transition(round_id: int) -> bool:
             # Existing algorithm-specific progression remains intact but is run
             # once, after all results in this Round are durable.
             if tournament.format == "knockout":
-                tournament.check_and_advance_knockout_round()
+                advanced, matches_created, tournament_complete = tournament.check_and_advance_knockout_round()
+                if not advanced or (not tournament_complete and not matches_created):
+                    raise MatchLifecycleError("Knockout automation did not complete; the Round transition is retryable.")
             else:
                 from tournaments.automation_engine import TournamentEngine
                 if not TournamentEngine(tournament).process_automation():

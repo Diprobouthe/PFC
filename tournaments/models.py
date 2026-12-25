@@ -1361,8 +1361,9 @@ class Tournament(models.Model):
         logger.info(f"Tournament {self.name} completed! Champion: {champion.name}")
         # You could add a champion field to Tournament model if needed
         # self.champion = champion
-        self.current_round_number = -1  # Special value indicating completion
-        # Could also set is_active = False if desired
+        from tournaments.completion import finalize_tournament_state
+
+        finalize_tournament_state(self)
 
 
 class PlayerTournamentHistory(models.Model):

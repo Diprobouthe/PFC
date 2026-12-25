@@ -493,5 +493,8 @@ class EightTeamTournamentDiagnosticTests(TestCase):
         self.assertEqual(len(champions), 1)
         tournament.refresh_from_db()
         self.assertEqual(tournament.automation_status, "completed")
+        self.assertIsNone(tournament.current_round_number)
+        self.assertFalse(tournament.is_active)
+        self.assertTrue(tournament.is_archived)
         self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
 
