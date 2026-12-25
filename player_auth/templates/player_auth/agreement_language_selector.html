@@ -1,0 +1,6 @@
+{% if agreement_languages|length > 1 %}
+<nav class="d-flex flex-wrap gap-2 mb-3 align-items-center" aria-label="{{ agreement_ui.language }}">
+<span class="me-2">{{ agreement_ui.language }}</span>
+{% for code, label in agreement_languages %}<a href="?lang={{ code }}" lang="{{ code }}" hreflang="{{ code }}" class="btn btn-sm {% if code == agreement.language %}btn-primary{% else %}btn-outline-primary{% endif %}" {% if code == agreement.language %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% endif %}

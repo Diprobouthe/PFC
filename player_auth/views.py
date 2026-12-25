@@ -21,7 +21,8 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from pfc_core.session_utils import CodenameSessionManager
-from .models import PFCUser, EmailOTP, AgreementVersion, UserAgreementAcceptance
+from .models import PFCUser, EmailOTP, UserAgreementAcceptance
+from .agreement_languages import active_agreement, same_version, agreement_context
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 
@@ -50,7 +51,7 @@ def _complete_login(request, pfc_user):
         messages.error(request, 'This account is unavailable.')
         return redirect('player_auth:login')
     agreement = _current_user_agreement()
-    if agreement and not UserAgreementAcceptance.objects.filter(user=pfc_user, agreement=agreement).exists():
+    if agreement and not UserAgreementAcceptance.objects.filter(user=pfc_user, **same_version(agreement)).exists():
         CodenameSessionManager.logout_player(request)
         request.session.cycle_key()
         request.session[_KEY_PAUTH_USER_ID] = pfc_user.pk
@@ -352,12 +353,8 @@ def logout(request):
     return redirect('player_auth:login')
 
  
-def _current_user_agreement():
-    # Explicit rollout: never activate a draft merely because it exists.
-    version = getattr(settings, "PFC_USER_TERMS_VERSION", "")
-    if not version:
-        return None
-    return AgreementVersion.objects.get(kind="user", version=version, language="el")
+def _current_user_agreement(request=None):
+    return active_agreement("user", request)
 
 
 @never_cache
@@ -370,11 +367,15 @@ def accept_terms(request):
         request.session.pop(_KEY_PAUTH_USER_ID, None)
         request.session.pop("pauth_terms_started", None)
         return redirect("player_auth:login")
-    agreement = _current_user_agreement()
+    agreement = _current_user_agreement(request)
     if agreement is None:
         return _complete_login(request, user)
     if request.method == "POST":
         if request.POST.get("accept") == "yes" and request.POST.get("agreement") == str(agreement.pk):
-            UserAgreementAcceptance.objects.get_or_create(user=user, agreement=agreement)
+            with transaction.atomic():
+                # Serialize acceptances across language variants of a version.
+                PFCUser.objects.select_for_update().get(pk=user.pk)
+                if not UserAgreementAcceptance.objects.filter(user=user, **same_version(agreement)).exists():
+                    UserAgreementAcceptance.objects.create(user=user, agreement=agreement)
             return _complete_login(request, user)
-    return render(request, "player_auth/terms.html", {"agreement": agreement})
+    return render(request, "player_auth/terms.html", agreement_context(agreement))

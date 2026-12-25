@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <main class="container py-4">
-<h1>Γίνε συνεργάτης</h1>
-<p>Για να καταγράψουμε την αποδοχή στο όνομά σου, συνδέσου με Google ή με τον κωδικό email σου.</p>
-{% if player_logged_in %}<a href="{% url 'player_auth:logout' %}" class="btn btn-primary">Αποσύνδεση και νέα σύνδεση</a>{% else %}<a href="{% url 'player_auth:login' %}" class="btn btn-primary">Σύνδεση</a>{% endif %}
-<p>Μετά τη σύνδεση, επίστρεψε στην αίτηση από τον κατάλογο επιχειρήσεων.</p>
+<h1>{{ agreement_ui.apply_title }}</h1>
+{% include "player_auth/agreement_language_selector.html" %}
+<p>{{ agreement_ui.login_notice }}</p>
+{% if player_logged_in %}<a href="{% url 'player_auth:logout' %}" class="btn btn-primary">{{ agreement_ui.relogin }}</a>{% else %}<a href="{% url 'player_auth:login' %}" class="btn btn-primary">{{ agreement_ui.login }}</a>{% endif %}
+<p>{{ agreement_ui.return_notice }}</p>
 </main>
 {% endblock %}

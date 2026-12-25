@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/versioned-agreements
+      - feature/multilingual-agreements
   workflow_dispatch:
 permissions:
   contents: read

@@ -8,6 +8,7 @@ from .models import AgreementVersion, EmailOTP, PFCUser, PartnerApplication, Par
 @override_settings(PFC_PARTNER_TERMS_VERSION="1.5", PFC_USER_TERMS_VERSION="", COMMUNITY_ECONOMY_ENABLED=True)
 class PartnerAgreementTests(TestCase):
     def setUp(self):
+        self.client.cookies["django_language"] = "el"
         self.agreement = AgreementVersion.objects.get(kind="partner", version="1.5", language="el")
         self.sponsor = Sponsor.objects.create(name="Existing partner")
         configure_access(self.sponsor, pin="82197463", owner_pin="93728146")
@@ -74,3 +75,36 @@ class PartnerAgreementTests(TestCase):
 
     def test_csrf_required(self):
         self.assertEqual(Client(enforce_csrf_checks=True).post(self.terms, self.data).status_code, 403)
+
+    def test_owner_switches_language_without_reaccepting(self):
+        self.login_owner()
+        for code in ("el", "en", "fr", "th"):
+            response = self.client.get(self.terms, {"lang": code})
+            selected = AgreementVersion.objects.get(kind="partner", version="1.5", language=code)
+            self.assertEqual(response.context["agreement"], selected)
+            self.assertEqual(len(selected.body.splitlines()), len(self.agreement.body.splitlines()))
+        french = AgreementVersion.objects.get(kind="partner", version="1.5", language="fr")
+        self.assertEqual(self.client.post(self.terms + "?lang=th", {**self.data, "agreement": french.pk}).status_code, 200)
+        self.assertFalse(PartnerAgreementAcceptance.objects.exists())
+        self.assertEqual(self.client.post(self.terms + "?lang=fr", {**self.data, "agreement": french.pk}).status_code, 302)
+        response = self.client.get(self.terms, {"lang": "en"})
+        self.assertTrue(response.context["already"])
+        self.assertIsNone(response.context["form"])
+        self.assertEqual(PartnerAgreementAcceptance.objects.get().agreement, french)
+        self.assertNotContains(self.client.get(self.desk), "Νέοι όροι συνεργασίας")
+        self.client.post(self.terms, self.data)
+        self.assertEqual(PartnerAgreementAcceptance.objects.count(), 1)
+
+    def test_application_language_switch_does_not_duplicate_application(self):
+        otp = EmailOTP.create_for_email("multilingual@example.test")
+        session = self.client.session
+        session["pauth_pending_email"] = otp.email
+        session.save()
+        self.client.post(reverse("player_auth:email_verify"), {"code": otp.code})
+        thai = AgreementVersion.objects.get(kind="partner", version="1.5", language="th")
+        data = {**self.data, "business_name": "Multilingual business", "agreement": thai.pk}
+        self.assertEqual(self.client.post(self.apply + "?lang=th", data).status_code, 302)
+        self.assertEqual(self.client.post(self.apply + "?lang=el", {**data, "agreement": self.agreement.pk}).status_code, 302)
+        self.assertEqual(PartnerApplication.objects.get().agreement, thai)
+        self.assertEqual(PartnerApplication.objects.get().status, "pending")
+        self.assertEqual(PartnerApplication.objects.count(), 1)
