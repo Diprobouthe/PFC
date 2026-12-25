@@ -23,7 +23,7 @@
   }
   panel.querySelectorAll('[data-preference-key]').forEach(paint);
   document.querySelector('a[href="#smart-preferences"]').addEventListener('click', e => {
-    e.preventDefault(); panel.hidden = false; show(); panel.scrollIntoView();
+    e.preventDefault(); panel.hidden = false; show(); panel.scrollIntoView({block:'start'});
   });
   next.onclick = () => { if (!pending) { if (page === pages.length-1) panel.hidden = true; else { page++; show(); } } };
   back.onclick = () => { if (!pending && page > 0) { page--; show(); } };
@@ -33,7 +33,8 @@
     if (!b || pending) return;
     const field = b.closest('[data-preference-key]');
     const key = field.dataset.preferenceKey;
-    const value = b.dataset.value === '' ? null : Number(b.dataset.value);
+    const selected = Number(b.dataset.value);
+    const value = b.dataset.value === '' || answers[key] === selected ? null : selected;
     pending = true;
     panel.querySelectorAll('button').forEach(x => x.disabled = true);
     status.textContent = '';
