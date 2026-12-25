@@ -786,7 +786,23 @@ class Tournament(models.Model):
             team_name = melee_players[0].player.name
         
         # Create the mêlée team for tournament purposes, flagged as temporary
-        team = Team.objects.create(name=team_name, is_tournament_temp=True)
+        from django.db import IntegrityError
+        from teams.models import generate_pin
+
+        for attempt in range(10):
+            pin = generate_pin()
+            try:
+                with transaction.atomic():
+                    team = Team.objects.create(name=team_name, is_tournament_temp=True, pin=pin)
+                break
+            except IntegrityError as exc:
+                cause = exc.__cause__
+                constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
+                pin_collision = constraint == "teams_team_pin_key" or (
+                    constraint is None and "UNIQUE constraint failed: teams_team.pin" in str(exc)
+                )
+                if not pin_collision or attempt == 9:
+                    raise
         
         # P4 creates only a temporary competition container. A Player's normal
         # affiliation is never transferred; current tournament state lives on
