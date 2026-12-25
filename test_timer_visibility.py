@@ -108,7 +108,10 @@ class TimerVisibilityTests(SimpleTestCase):
             has_timer = 'timer_' in content or 'timer-badge' in content or 'timer-text' in content
             if label == 'tournament match_submit_result':
                 has_timer = all(marker in content for marker in ('match.time_remaining_display', 'srTimerDisplay', 'srTimerBar', "match.status == 'active'"))
-            test(f"{label} has timer reference", has_timer, "no timer_* reference found")
+            if label == 'tournament_overview':
+                cards = (ROOT / 'tournaments/templates/tournaments/partials/tournament_overview_cards.html').read_text()
+                has_timer = all(marker in cards for marker in ('card.timer_deadline_epoch', 'data-timer-deadline', 'data-timer-value', 'card.timer_display'))
+            test(f"{label} has timer reference", has_timer, "no timer reference found")
         
         # ─── 5. Timer countdown JS in templates ───
         print("\n=== 5. Countdown JS in patched templates ===")
@@ -128,6 +131,8 @@ class TimerVisibilityTests(SimpleTestCase):
             with open(path, 'r') as f:
                 content = f.read()
             has_countdown = 'timer_countdown_js' in content or 'remaining' in content or 'setInterval(tick' in content
+            if label == 'tournament_overview':
+                has_countdown = all(marker in content for marker in ('function tickTimers()', 'Date.now()', 'timer.dataset.timerDeadline', 'window.setInterval(tickTimers, 1000)'))
             test(f"{label} has countdown JS", has_countdown, "no countdown JS found")
         
         # ─── 6. match_detail.html still has its original timer ───
