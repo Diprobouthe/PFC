@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<main class="container py-4">
+<h1>{% trans "Terms of use" %} — {{ agreement.version }}</h1>
+<div style="white-space:pre-wrap">{{ agreement.body }}</div>
+<form method="post">
+{% csrf_token %}
+<input type="hidden" name="agreement" value="{{ agreement.pk }}">
+<label><input type="checkbox" name="accept" value="yes" required> {% trans "I accept the terms of use" %}</label>
+<button type="submit" class="btn btn-primary">{% trans "Continue" %}</button>
+</form>
+<a href="{% url 'player_auth:logout' %}">{% trans "Cancel" %}</a>
+</main>
+{% endblock %}

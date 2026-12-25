@@ -4,6 +4,7 @@ from . import views
 app_name = 'player_auth'
 
 urlpatterns = [
+    path('terms/', views.accept_terms, name='terms'),
     # Main login page
     path('login/', views.login_page, name='login'),
     path('logout/', views.logout, name='logout'),
