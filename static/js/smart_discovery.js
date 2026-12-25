@@ -148,7 +148,7 @@
             if (!data.ok) throw Error();
             if (requestId !== generation) return;
             const local = rank(data.businesses, p, true, 5);
-            if (mode !== "play") fill(businesses, local);
+            if (mode !== "play") { fill(businesses, local); businesses.hidden = false; }
             if (mode !== "play" && explicit && local.length && "IntersectionObserver" in window) {
                 const observer = new IntersectionObserver(entries => {
                     const tokens = [];
@@ -175,20 +175,21 @@
             if (mode !== "out") promote(data, p);
         } catch (_) {
             if (requestId !== generation) return;
-            clear(); status.textContent = labels.error; playStatus.textContent = labels.error;
+            clear(); businesses.hidden = false; status.textContent = labels.error; playStatus.textContent = labels.error;
         } finally { if (requestId === generation) button.disabled = false; }
     }
     function locate(explicit = false) {
         const requestId = ++generation;
         clear();
-        if (!navigator.geolocation) { status.textContent = labels.error; playStatus.textContent = labels.error; return; }
+        businesses.hidden = true;
+        if (!navigator.geolocation) { businesses.hidden = false; status.textContent = labels.error; playStatus.textContent = labels.error; return; }
         button.disabled = true;
         status.textContent = labels.searching;
         navigator.geolocation.getCurrentPosition(p => {
             if (requestId === generation) search(p.coords, explicit === true, requestId);
         }, () => {
             if (requestId !== generation) return;
-            button.disabled = false; status.textContent = labels.error; playStatus.textContent = labels.error;
+            button.disabled = false; businesses.hidden = false; status.textContent = labels.error; playStatus.textContent = labels.error;
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
     button.addEventListener("click", () => locate(mode === "both"));
