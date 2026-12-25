@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n l10n %}
 {% if has_active_matches %}
   <div class="overview-grid" id="overview-grid" aria-live="polite">
     {% for card in overview_cards %}
@@ -28,6 +28,12 @@
           {% endif %}
         </div>
 
+        {% if card.timer_deadline_epoch %}
+          <div class="overview-timer" data-timer-deadline="{{ card.timer_deadline_epoch|unlocalize }}">
+            <i class="fas fa-clock" aria-hidden="true"></i> <span>{% translate "Time Remaining" %}</span>
+            <strong data-timer-value>{{ card.timer_display }}</strong>
+          </div>
+        {% endif %}
         <div class="overview-score">
           <section class="overview-team overview-team-one">
             <h2 class="overview-team-name">{{ card.team1_name }}</h2>

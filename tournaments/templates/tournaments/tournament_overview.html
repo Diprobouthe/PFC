@@ -68,6 +68,7 @@
     .overview-status-pending_verification .overview-status-dot { background:#ffc928; box-shadow:0 0 0 4px rgba(255,201,40,.15); }
     .overview-court { display:flex; align-items:center; gap:7px; min-height:31px; margin:10px 0 9px; color:var(--muted); font-size:.76rem; font-weight:700; }
     .overview-court i { color:var(--pfc-gold); }
+    .overview-timer { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 0 12px; padding:6px; border-radius:10px; background:rgba(5,29,73,.28); font-size:.8rem; } .overview-timer strong { font-size:1.15rem; font-variant-numeric:tabular-nums; } .overview-timer.expired { color:#ffc928; }
     .overview-score { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:stretch; gap:7px; }
     .overview-team { display:flex; flex-direction:column; min-width:0; text-align:center; }
     .overview-team-name { min-height:2.4em; margin:0; overflow-wrap:anywhere; font-size:clamp(1rem,2.4vw,1.23rem); font-weight:900; line-height:1.17; text-shadow:0 2px 4px rgba(0,0,0,.16); }
@@ -164,6 +165,16 @@
       let refreshInFlight = false;
       let retryDelay = 2000;
 
+      function tickTimers() {
+        const now = Date.now() / 1000;
+        content.querySelectorAll('[data-timer-deadline]').forEach(function (timer) {
+          const remaining = Math.max(0, Math.ceil(Number(timer.dataset.timerDeadline) - now));
+          const value = timer.querySelector('[data-timer-value]');
+          if (value) value.textContent = String(Math.floor(remaining / 60)).padStart(2, '0') + ':' + String(remaining % 60).padStart(2, '0');
+          timer.classList.toggle('expired', remaining === 0);
+        });
+      }
+
       function cardForScoreboard(scoreboardId) {
         return document.querySelector('[data-scoreboard-id="' + String(scoreboardId) + '"]');
       }
@@ -252,6 +263,7 @@
           .then(function (response) { if (!response.ok) throw new Error('Overview refresh failed'); return response.json(); })
           .then(function (payload) {
             content.innerHTML = payload.html || '';
+            tickTimers();
             currentEndActions = payload.current_end_actions || {};
             if (total) {
               const count = total.querySelector('span');
@@ -282,6 +294,8 @@
       }
 
       renderAllFeeds();
+      tickTimers();
+      window.setInterval(tickTimers, 1000);
       connect();
     })();
   </script>
