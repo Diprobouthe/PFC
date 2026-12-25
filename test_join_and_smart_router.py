@@ -42,10 +42,21 @@ class JoinAndSmartRouterTests(TestCase):
             content = f.read()
         
         check("No visible codename label", 'Player Codename (Optional)' not in content)
-        check("No type=text codename input",
-              'type="text"' not in content.split('id="codename"')[0].split('\n')[-1]
-              if 'id="codename"' in content else False)
-        check("Hidden codename input exists", 'type="hidden" id="codename" name="codename"' in content)
+        from html.parser import HTMLParser
+        class CodenameInputs(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.inputs = []
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "input" and attrs.get("name") == "codename":
+                    self.inputs.append(attrs)
+        parser = CodenameInputs()
+        parser.feed(content)
+        check("No visible codename input",
+              all(field.get("type") == "hidden" for field in parser.inputs))
+        check("Exactly one hidden codename input",
+              len(parser.inputs) == 1 and parser.inputs[0].get("type") == "hidden")
         check("No codename help text", 'Enter your codename to record statistics' not in content)
         
         # ─────────────────────────────────────────────────────────────────────────────
