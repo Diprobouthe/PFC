@@ -18,7 +18,7 @@ from courts.models import CourtComplex
 from friendly_games.models import FriendlyGame
 from friendly_games.join_codes import join_game_url
 from tournaments.models import Tournament
-from .geography import local_discovery
+from .geography import local_discovery, nearby_discovery
 from .nearby_views import coarse_coordinates
 from .smart_router import _session_player
 
@@ -93,6 +93,9 @@ def discovery_search(request):
     businesses, _ = local_discovery(business_qs, lat, lon, RADIUS_METRES, fields=("pick_expires_at", "experience_profile", "public_photo", "public_description"))
     courts, _ = local_discovery(CourtComplex.objects.filter(
         discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
+    if not courts:
+        courts, _ = nearby_discovery(CourtComplex.objects.filter(
+            discoverable=True, operational_enabled=True), lat, lon, RADIUS_METRES)
     from teams.models import PlayerProfile
     from .smart_matching import match_experience
     from .smart_learning import effective_preferences
@@ -150,19 +153,32 @@ def discovery_search(request):
                    "latitude": venues[game.court_complex_id]["latitude"],
                    "longitude": venues[game.court_complex_id]["longitude"]}
                   for game in games]
-    # Active events are discovery links, not a promise of open registration.
+    # Promote upcoming or current events with registration capacity.
     tournaments = []
     events = Tournament.objects.filter(
-        is_active=True, is_archived=False, start_date__lte=now, end_date__gte=now,
+        is_active=True, is_archived=False, end_date__gte=now,
         courts__courtcomplex__pk__in=ids,
     ).order_by("pk").values("id", "name", "courts__courtcomplex__pk").distinct()[:50]
+    from tournaments.models import MeleePlayer, TournamentTeam
+    from tournaments.vs_utils import is_vs_tournament
+    event_ids = {event["id"] for event in events}
+    event_models = Tournament.objects.in_bulk(event_ids)
+    melee_counts = dict(MeleePlayer.objects.filter(tournament_id__in=event_ids).values("tournament_id").annotate(n=Count("pk")).values_list("tournament_id", "n"))
+    team_counts = dict(TournamentTeam.objects.filter(tournament_id__in=event_ids).values("tournament_id").annotate(n=Count("pk")).values_list("tournament_id", "n"))
+    active_team_counts = dict(TournamentTeam.objects.filter(tournament_id__in=event_ids, is_active=True).values("tournament_id").annotate(n=Count("pk")).values_list("tournament_id", "n"))
     for event in events:
+        t = event_models[event["id"]]
+        if t.is_melee:
+            if t.melee_teams_generated or (t.max_participants is not None and melee_counts.get(t.pk, 0) >= t.max_participants):
+                continue
+        elif (t.max_teams is not None and team_counts.get(t.pk, 0) >= t.max_teams) or (is_vs_tournament(t) and active_team_counts.get(t.pk, 0) >= 2):
+            continue
         venue = venues[event["courts__courtcomplex__pk"]]
         tournaments.append({"id": event["id"], "name": event["name"],
                             "url": reverse("tournament_detail", args=[event["id"]]),
                             "latitude": venue["latitude"], "longitude": venue["longitude"]})
     return JsonResponse({"ok": True, "businesses": businesses,
-                         "courts": [row for row in courts if row["count"]],
+                         "courts": [row for row in courts if row["count"]], "play_courts": courts,
                          "friendlies": friendlies, "tournaments": tournaments})
 
 @never_cache

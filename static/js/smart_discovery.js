@@ -16,6 +16,31 @@
     const businesses = document.getElementById("smart-businesses");
     const fallback = [...businesses.childNodes].map(n => n.cloneNode(true));
     const sections = ["tournaments", "friendlies", "courts"];
+    const playStatus = document.getElementById("smart-play-status");
+    const playPanel = document.getElementById("smart-activities");
+    const playHero = document.getElementById("smart-play-hero");
+    let playRequested = false;
+    function promote(data, p) {
+        const nearby = rank(data.play_courts || [], p, false, 5);
+        const occupied = nearby.find(row => row.count > 0);
+        const best = occupied || rank(data.play_courts || [], p, false, Infinity)[0];
+        playHero.hidden = !best;
+        if (best) {
+            playHero.href = best.url;
+            document.getElementById("smart-play-live").textContent = (best.count ? labels.playLive + ": " + best.count + " · " : "") + best.distance.toFixed(1) + " km";
+            document.getElementById("smart-play-name").textContent = best.name;
+            document.getElementById("smart-play-message").textContent = best.count ? labels.playInvite : labels.playNearest;
+        }
+        const events = document.getElementById("smart-play-events");
+        fill(events, rank(data.tournaments, p));
+        if (events.children.length) {
+            const heading = document.createElement("h3");
+            heading.className = "h6 mt-2";
+            heading.textContent = labels.playEvents;
+            events.prepend(heading);
+        }
+        playStatus.textContent = best ? "" : labels.playEmpty;
+    }
     function clear() {
         businesses.replaceChildren(...fallback.map(n => n.cloneNode(true)));
         sections.forEach(key => { document.getElementById("smart-" + key).hidden = true; });
@@ -138,22 +163,36 @@
                 fill(section.querySelector(".list-group"), rows);
                 section.hidden = !rows.length;
             });
-        } catch (_) { clear(); status.textContent = labels.error; }
+            if (playRequested || explicit) { playPanel.hidden = false; promote(data, p); }
+        } catch (_) { clear(); status.textContent = labels.error; if (playRequested && playStatus) playStatus.textContent = labels.error; }
         finally { button.disabled = false; }
     }
     function locate(explicit = false) {
         if (button.disabled) return;
         clear();
-        if (!navigator.geolocation) { status.textContent = labels.error; return; }
+        if (!navigator.geolocation) { status.textContent = labels.error; if (playRequested && playStatus) playStatus.textContent = labels.error; return; }
         button.disabled = true;
         status.textContent = labels.searching;
         navigator.geolocation.getCurrentPosition(p => search(p.coords, explicit === true), () => {
             button.disabled = false; status.textContent = labels.error;
+            if (playRequested && playStatus) playStatus.textContent = labels.error;
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
     button.addEventListener("click", locate);
+    document.getElementById("smart-play")?.addEventListener("click", () => {
+        playRequested = true;
+        playPanel.hidden = false;
+        playHero.hidden = true;
+        playPanel.scrollIntoView({block: "start"});
+        if (playStatus) playStatus.textContent = labels.searching;
+        locate(false);
+    });
     document.getElementById("smart-suggest")?.addEventListener("click", () => {
-        businesses.scrollIntoView({block: "center"});
+        playRequested = true;
+        playPanel.hidden = false;
+        playHero.hidden = true;
+        playStatus.textContent = labels.searching;
+        playPanel.scrollIntoView({block: "start"});
         locate(true);
     });
     // Never automatically prompt a user who has not granted permission.

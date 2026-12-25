@@ -28,7 +28,7 @@
   </section>
   {% endif %}
   <div class="row g-2 mb-4">
-    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-primary bg-opacity-10" href="#smart-activities"><i class="fas fa-users fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "I feel like playing" %}</a></div>
+    <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-primary bg-opacity-10" id="smart-play" href="#smart-activities"><i class="fas fa-users fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "I feel like playing" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-warning bg-opacity-10" href="#smart-businesses"><i class="fas fa-coffee fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Discover a new hangout" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none bg-success bg-opacity-10" href="{% url 'community:discount_privileges' %}"><i class="fas fa-gift fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "Explore discount privileges" %}</a></div>
     <div class="col-6"><a class="d-block h-100 rounded-3 border p-3 text-decoration-none" style="background-color:rgba(111,66,193,.12)" href="#smart-preferences"><i class="fas fa-fingerprint fa-lg mb-2 d-block" aria-hidden="true"></i>{% translate "What do I like?" %}</a></div>
@@ -72,11 +72,22 @@
     </div>
     <a class="btn btn-link px-0" href="{% url 'community:business_directory' %}">{% translate "Browse all businesses" %}</a>
   </div></div>
-  <div id="smart-activities"></div>
+  <section id="smart-activities" class="rounded-4 border p-3 mb-3" tabindex="-1" hidden>
+    <div class="small text-primary text-uppercase mb-2"><i class="fas fa-users me-2"></i>{% translate "I feel like playing" %}</div>
+    <p id="smart-play-status" role="status"></p>
+    <a id="smart-play-hero" class="d-block rounded-4 bg-success text-white p-3 text-decoration-none mb-3" hidden>
+      <div id="smart-play-live" class="small fw-bold"></div>
+      <h2 id="smart-play-name" class="h4 mt-2"></h2>
+      <p id="smart-play-message"></p>
+      <strong>{% translate "Courts" %} <i class="fas fa-arrow-right ms-2"></i></strong>
+    </a>
+    <div id="smart-play-events" class="list-group mb-3"></div>
+    <a class="btn btn-outline-primary w-100" href="{% url 'court_complex_list' %}">{% translate "Courts" %}</a>
+  </section>
   <section id="smart-tournaments" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Active tournaments nearby" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-friendlies" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Join Friendly Game" %}</h2><div class="list-group"></div></div></section>
   <section id="smart-courts" class="card mb-3" hidden><div class="card-body"><h2 class="h5">{% translate "Players present nearby" %}</h2><div class="list-group"></div></div></section>
-  <span hidden id="smart-labels" data-benefit="{% translate 'You can use your privilege here' %}" data-partner="{% translate 'PFC Partner' %}" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
+  <span hidden id="smart-labels" data-play-live="{% translate 'Players present' %}" data-play-invite="{% translate 'Come and play pétanque with others!' %}" data-play-nearest="{% translate 'Discover a pétanque court near you.' %}" data-play-empty="{% translate 'No courts found.' %}" data-play-events="{% translate 'Tournaments' %}" data-benefit="{% translate 'You can use your privilege here' %}" data-partner="{% translate 'PFC Partner' %}" data-searching="{% translate 'Searching nearby…' %}" data-nearby="{% translate 'Places within 5 km' %}" data-empty="{% translate 'No partner businesses within this radius.' %}" data-error="{% translate 'Location is unavailable. Try again or browse all businesses.' %}" data-players="{% translate 'Players present' %}"></span>
 </div>
 <script src="{% static 'js/smart_discovery.js' %}" defer></script>
 <script src="{% static 'js/smart_preferences.js' %}" defer></script>

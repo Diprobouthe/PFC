@@ -44,7 +44,7 @@ class SmartDiscoveryEndpointTests(TestCase):
                                         content_type="application/json")
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), {"ok": True, "businesses": [], "courts": [],
-                                               "friendlies": [], "tournaments": []})
+                                               "play_courts": [], "friendlies": [], "tournaments": []})
             response = self.client.post(reverse("smart_discovery_search"),
                                         {"latitude": 38.123456, "longitude": 23.7},
                                         content_type="application/json")
