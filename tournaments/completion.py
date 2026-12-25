@@ -138,39 +138,10 @@ def _no_more_matches_possible(tournament):
 
 def _knockout_is_finished(tournament):
     """Check if knockout tournament is finished."""
-    from matches.models import Match
-    
-    # In knockout, tournament is finished when there's only one team left
-    # or when the final match has been played
-    
-    # Get the latest round
-    latest_round = tournament.rounds.order_by('-number').first()
-    if not latest_round:
+    latest_round = tournament.rounds.order_by("-number").first()
+    if not latest_round or not tournament._is_knockout_round_complete(latest_round):
         return False
-    
-    # Get matches in the latest round
-    latest_matches = Match.objects.filter(
-        tournament=tournament,
-        round=latest_round,
-        status="completed"
-    )
-    
-    # If there's only one match in the latest round, it's the final
-    if latest_matches.count() == 1:
-        logger.info(f"Knockout tournament {tournament.name} finished - final match completed")
-        return True
-    
-    # If there are no completed matches in the latest round, check previous round
-    if latest_matches.count() == 0:
-        return False
-    
-    # If there are multiple matches, check if only one team advanced
-    winners = [match.winner for match in latest_matches if match.winner]
-    if len(winners) <= 1:
-        logger.info(f"Knockout tournament {tournament.name} finished - only {len(winners)} winner(s)")
-        return True
-    
-    return False
+    return len(tournament._get_round_winners(latest_round)) == 1
 
 def _round_robin_is_finished(tournament):
     """Check if round robin tournament is finished."""

@@ -373,9 +373,12 @@ class Tournament(models.Model):
                 matches_created += 1
                 logger.debug(f"Created match: {teams[i].team} vs {teams[i + 1].team}")
                 
-            # Handle odd number of teams (bye to next round)
+            # Persist the bye using the existing TournamentTeam field.
+            TournamentTeam.objects.filter(tournament=self, received_bye_in_round=round_obj.number).update(received_bye_in_round=None)
             if len(teams) % 2 == 1:
                 bye_team = teams[-1]
+                bye_team.received_bye_in_round = round_obj.number
+                bye_team.save(update_fields=["received_bye_in_round"])
                 logger.info(f"{bye_team.team} advances with a bye")
                 
         elif self.format == "swiss" or self.format == "smart_swiss":
@@ -1310,6 +1313,11 @@ class Tournament(models.Model):
         for match in round_obj.matches.filter(status="completed"):
             if match.winner:
                 winners.append(match.winner)
+        winner_ids = {team.pk for team in winners}
+        for entry in TournamentTeam.objects.filter(tournament=self, received_bye_in_round=round_obj.number).select_related("team"):
+            if entry.team_id not in winner_ids:
+                winners.append(entry.team)
+                winner_ids.add(entry.team_id)
         return winners
     
     def _create_next_knockout_round(self, winners):
@@ -1356,8 +1364,9 @@ class Tournament(models.Model):
         if len(winners) % 2 == 1:
             bye_team = winners[-1]
             logger.debug(f"{bye_team.name} receives a bye to the following round")
-            # For bye, we could create a "bye match" or handle it in the next iteration
-            # For now, we'll handle it in the next round generation
+            TournamentTeam.objects.filter(tournament=self, team=bye_team).update(
+                received_bye_in_round=next_round.number
+            )
         
         # Update tournament current round
         self.current_round_number = next_round_number
