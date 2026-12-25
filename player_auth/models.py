@@ -252,3 +252,55 @@ class PFCUser(models.Model):
         """Update last_login timestamp."""
         self.last_login = timezone.now()
         self.save(update_fields=['last_login'])
+
+ 
+class AgreementVersion(models.Model):
+    """Versioned agreement text; publication is a separate rollout step."""
+    kind = models.CharField(max_length=16, choices=[("user", "User"), ("partner", "Partner")])
+    version = models.CharField(max_length=32)
+    language = models.CharField(max_length=10)
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["kind", "version", "language"], name="unique_agreement_version_language")]
+
+
+class UserAgreementAcceptance(models.Model):
+    user = models.ForeignKey(PFCUser, on_delete=models.PROTECT)
+    agreement = models.ForeignKey(AgreementVersion, on_delete=models.PROTECT)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "agreement"], name="unique_user_agreement_acceptance")]
+
+
+class PartnerApplication(models.Model):
+    """An authenticated expression of interest, never an activated partnership."""
+    applicant = models.ForeignKey(PFCUser, on_delete=models.PROTECT)
+    agreement = models.ForeignKey(AgreementVersion, on_delete=models.PROTECT)
+    business_name = models.CharField(max_length=200)
+    representative_name = models.CharField(max_length=150)
+    contact_email = models.EmailField()
+    accepted_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, default="pending",
+        choices=[("pending", "Pending"), ("approved", "Approved"), ("declined", "Declined")])
+    sponsor = models.ForeignKey("community.Sponsor", null=True, blank=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["applicant", "agreement", "business_name"],
+            name="unique_partner_application_version")]
+
+
+class PartnerAgreementAcceptance(models.Model):
+    """An existing partner's explicit acceptance by its authenticated owner."""
+    sponsor = models.ForeignKey("community.Sponsor", on_delete=models.PROTECT)
+    agreement = models.ForeignKey(AgreementVersion, on_delete=models.PROTECT)
+    representative_name = models.CharField(max_length=150)
+    contact_email = models.EmailField()
+    owner_version = models.PositiveBigIntegerField()
+    accepted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["sponsor", "agreement"],
+            name="unique_partner_agreement_acceptance")]

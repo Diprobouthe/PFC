@@ -21,7 +21,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from pfc_core.session_utils import CodenameSessionManager
-from .models import PFCUser, EmailOTP
+from .models import PFCUser, EmailOTP, AgreementVersion, UserAgreementAcceptance
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,14 @@ def _complete_login(request, pfc_user):
     if not pfc_user.is_active:
         messages.error(request, 'This account is unavailable.')
         return redirect('player_auth:login')
+    agreement = _current_user_agreement()
+    if agreement and not UserAgreementAcceptance.objects.filter(user=pfc_user, agreement=agreement).exists():
+        CodenameSessionManager.logout_player(request)
+        request.session.cycle_key()
+        request.session[_KEY_PAUTH_USER_ID] = pfc_user.pk
+        request.session['pauth_terms_started'] = time.time()
+        return redirect('player_auth:terms')
+    request.session.pop('pauth_terms_started', None)
     pfc_user.record_login()
 
     if not pfc_user.player:
@@ -76,6 +86,7 @@ def _complete_login(request, pfc_user):
         return redirect('player_auth:login')
     request.session.cycle_key()
     CodenameSessionManager.login_player(request, codename)
+    request.session['pauth_verified_user_id'] = pfc_user.pk
     return redirect('/')
 
 
@@ -311,6 +322,8 @@ def _send_otp_email(email, code):
 
 def link_player(request):
     """Compatibility route: never expose the retired legacy-link interface."""
+    if request.session.get('pauth_terms_started') is not None:
+        return redirect('player_auth:terms')
     pfc_user = _get_pending_user(request)
     if not pfc_user:
         return redirect('player_auth:login')
@@ -319,6 +332,8 @@ def link_player(request):
 
 def link_skip(request):
     """Backward-compatible alias for stale links/bookmarks."""
+    if request.session.get('pauth_terms_started') is not None:
+        return redirect('player_auth:terms')
     pfc_user = _get_pending_user(request)
     if not pfc_user:
         return redirect('player_auth:login')
@@ -329,8 +344,37 @@ def logout(request):
     CodenameSessionManager.logout_player(request)
     request.session.pop(_KEY_PAUTH_USER_ID, None)
     request.session.pop(_KEY_PAUTH_PENDING_EMAIL, None)
+    request.session.pop('pauth_terms_started', None)
     request.session.pop(_KEY_PAUTH_STATE, None)
     request.session.pop(_KEY_PAUTH_VERIFIER, None)
     request.session.pop(_KEY_PAUTH_STARTED, None)
     messages.info(request, 'You have been logged out.')
     return redirect('player_auth:login')
+
+ 
+def _current_user_agreement():
+    # Explicit rollout: never activate a draft merely because it exists.
+    version = getattr(settings, "PFC_USER_TERMS_VERSION", "")
+    if not version:
+        return None
+    return AgreementVersion.objects.get(kind="user", version=version, language="el")
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def accept_terms(request):
+    started = request.session.get("pauth_terms_started")
+    user = _get_pending_user(request)
+    if not user or not user.is_active or not isinstance(started, (int, float)) or not 0 <= time.time() - started <= 1800:
+        request.session.pop(_KEY_PAUTH_USER_ID, None)
+        request.session.pop("pauth_terms_started", None)
+        return redirect("player_auth:login")
+    agreement = _current_user_agreement()
+    if agreement is None:
+        return _complete_login(request, user)
+    if request.method == "POST":
+        if request.POST.get("accept") == "yes" and request.POST.get("agreement") == str(agreement.pk):
+            UserAgreementAcceptance.objects.get_or_create(user=user, agreement=agreement)
+            return _complete_login(request, user)
+    return render(request, "player_auth/terms.html", {"agreement": agreement})

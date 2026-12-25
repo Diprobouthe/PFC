@@ -64,7 +64,9 @@ def business_directory(request):
         search_fields=("name", "public_address"),
         page_size=50,
     )
-    context.update(business_categories=BusinessCategory.Key.choices, business_category=category)
+    from django.conf import settings
+    context.update(business_categories=BusinessCategory.Key.choices, business_category=category,
+                   partner_applications_enabled=bool(getattr(settings, "PFC_PARTNER_TERMS_VERSION", "")))
     return render(request, "community/business_directory.html", context)
 
 

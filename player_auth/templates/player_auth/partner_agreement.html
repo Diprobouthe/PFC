@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="container py-4" style="max-width:760px">
+<h1 class="h3">{% if is_application %}Γίνε συνεργάτης{% else %}Όροι συνεργασίας — {{ sponsor.name }}{% endif %}</h1>
+{% for record in applications %}
+<details class="border rounded p-3 mb-3"><summary>{{ record.business_name }} — v{{ record.agreement.version }} · {{ record.get_status_display }} · {{ record.accepted_at|date:"d/m/Y H:i" }}</summary>
+{% include "player_auth/agreement_text.html" with agreement=record.agreement %}
+</details>
+{% endfor %}
+{% for record in acceptances %}
+<details class="border rounded p-3 mb-3"><summary>Αποδοχή v{{ record.agreement.version }} · {{ record.accepted_at|date:"d/m/Y H:i" }}</summary>
+{% include "player_auth/agreement_text.html" with agreement=record.agreement %}
+</details>
+{% endfor %}
+{% if agreement %}
+{% if already %}<p>Έχεις αποδεχθεί την τρέχουσα έκδοση.</p>{% else %}
+{% if not is_application %}<p>Η προηγούμενη αποδεκτή συμφωνία παραμένει σε ισχύ μέχρι τη νέα αποδοχή ή τη νόμιμη λύση της συνεργασίας.</p>{% endif %}
+{% include "player_auth/agreement_text.html" %}
+{% endif %}
+{% endif %}
+{% if form %}
+<form method="post" class="mt-4">{% csrf_token %}
+{{ form.as_p }}
+{% if is_application %}<p>Η αίτηση δεν ενεργοποιεί αυτόματα συνεργασία. Θα εξεταστεί από την πετΑ.</p>{% endif %}
+<button type="submit" class="btn btn-primary">{% if is_application %}Υποβολή αίτησης{% else %}Αποδοχή{% endif %}</button>
+</form>
+{% endif %}
+{% if is_application %}<a href="{% url 'community:business_directory' %}">Επιστροφή στον κατάλογο</a>{% else %}<a href="{% url 'community:partner' link_id %}">Επιστροφή στην επιχείρηση</a>{% endif %}
+</main>
+{% endblock %}

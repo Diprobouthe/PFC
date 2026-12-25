@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<main class="container py-4" style="max-width:760px">
+<h1 class="h3">Όροι Χρήσης PFC — {{ agreement.version }}</h1>
+{% include "player_auth/agreement_text.html" %}
+<form method="post" class="mt-4">
+{% csrf_token %}
+<input type="hidden" name="agreement" value="{{ agreement.pk }}">
+<div class="form-check mb-3"><input class="form-check-input" id="accept-terms" type="checkbox" name="accept" value="yes" required>
+<label class="form-check-label" for="accept-terms">Διάβασα και αποδέχομαι τους Όρους Χρήσης.</label></div>
+<button type="submit" class="btn btn-primary">{% trans "Continue" %}</button>
+<a class="btn btn-link" href="{% url 'player_auth:logout' %}">{% trans "Cancel" %}</a>
+</form>
+</main>
+{% endblock %}

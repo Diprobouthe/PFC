@@ -1,9 +1,11 @@
 from django.urls import path
-from . import views
+from . import views, partner_agreements
 
 app_name = 'player_auth'
 
 urlpatterns = [
+    path('partner-apply/', partner_agreements.apply, name='partner_apply'),
+    path('terms/', views.accept_terms, name='terms'),
     # Main login page
     path('login/', views.login_page, name='login'),
     path('logout/', views.logout, name='logout'),

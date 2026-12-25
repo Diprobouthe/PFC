@@ -5,8 +5,11 @@ from . import business_views, remote_discount_views, representative_views, busin
 
 from . import evidence_review_views
 
+from player_auth import partner_agreements
+
 app_name = "community"
 urlpatterns = [
+    path("partner/<uuid:link_id>/terms/", partner_agreements.owner_terms, name="partner_terms"),
     path('businesses/<int:business_id>/evaluation/', evidence_review_views.review, name='evidence_review'),
     path('partner/<uuid:link_id>/evaluations/', evidence_review_views.owner_reviews, name='evidence_owner'),
     path("businesses/nearby/", business_views.nearby_businesses, name="nearby_businesses"),
