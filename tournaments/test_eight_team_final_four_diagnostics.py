@@ -537,3 +537,20 @@ class EightTeamTournamentDiagnosticTests(TestCase):
         self.assertTrue(tournament.is_archived)
         self.assertEqual(Match.objects.filter(tournament=tournament).count(), 4)
         self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
+        champion_id = next(iter(eligible))
+        final_match = Match.objects.get(tournament=tournament, round__number=3)
+        finalist_id = final_match.team2_id if final_match.team1_id == champion_id else final_match.team1_id
+        for award, team_id in (
+            (PlayerTournamentAchievement.MEDAL_GOLD, champion_id),
+            (PlayerTournamentAchievement.MEDAL_SILVER, finalist_id),
+        ):
+            medals = PlayerTournamentAchievement.objects.filter(tournament=tournament, award_type=award)
+            self.assertEqual(medals.count(), 2)
+            self.assertEqual(set(medals.values_list("historical_team_id", flat=True)), {team_id})
+        self.assertTrue(process_tournament_transition(final_match.id))
+        self.assertEqual(PlayerTournamentAchievement.objects.filter(
+            tournament=tournament, award_type=PlayerTournamentAchievement.MEDAL_GOLD,
+        ).count(), 2)
+        self.assertEqual(PlayerTournamentAchievement.objects.filter(
+            tournament=tournament, award_type=PlayerTournamentAchievement.MEDAL_SILVER,
+        ).count(), 2)
