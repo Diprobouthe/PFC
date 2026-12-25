@@ -23,17 +23,18 @@
   }
   panel.querySelectorAll('[data-preference-key]').forEach(paint);
   document.querySelector('a[href="#smart-preferences"]').addEventListener('click', e => {
-    e.preventDefault(); panel.hidden = false; show(); panel.scrollIntoView();
+    e.preventDefault(); show();
   });
-  next.onclick = () => { if (!pending) { if (page === pages.length-1) panel.hidden = true; else { page++; show(); } } };
+  next.onclick = () => { if (!pending) { if (page === pages.length-1) panel.dispatchEvent(new CustomEvent('smart-preferences-done', {bubbles:true})); else { page++; show(); } } };
   back.onclick = () => { if (!pending && page > 0) { page--; show(); } };
-  stop.onclick = () => { if (!pending) panel.hidden = true; };
+  stop.onclick = () => { if (!pending) panel.dispatchEvent(new CustomEvent('smart-preferences-done', {bubbles:true})); };
   panel.addEventListener('click', async e => {
     const b = e.target.closest('[data-value]');
     if (!b || pending) return;
     const field = b.closest('[data-preference-key]');
     const key = field.dataset.preferenceKey;
-    const value = b.dataset.value === '' ? null : Number(b.dataset.value);
+    const selected = Number(b.dataset.value);
+    const value = b.dataset.value === '' || answers[key] === selected ? null : selected;
     pending = true;
     panel.querySelectorAll('button').forEach(x => x.disabled = true);
     status.textContent = '';

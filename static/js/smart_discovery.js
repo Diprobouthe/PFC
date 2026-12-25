@@ -20,16 +20,25 @@
     const playPanel = document.getElementById("smart-activities");
     const playHero = document.getElementById("smart-play-hero");
     const businessPanel = document.getElementById("smart-business-panel");
-    let mode = "out";
+    const menu = document.getElementById("smart-menu");
+    const menuBack = document.getElementById("smart-menu-back");
+    const preferences = document.getElementById("smart-preferences");
+    let mode = "menu";
     let generation = 0;
-    function select(next) {
+    function select(next, push = true) {
+        if (push && next !== mode) history.pushState({...history.state, smartView:next}, "", location.href);
         mode = next;
-        businessPanel.hidden = next === "play";
-        playPanel.hidden = next === "out";
+        ++generation;
+        menu.hidden = next !== "menu";
+        menuBack.hidden = next === "menu";
+        preferences.hidden = next !== "preferences";
+        businessPanel.hidden = next !== "out" && next !== "both";
+        playPanel.hidden = next !== "play" && next !== "both";
+        window.scrollTo(0,0);
+        if (next === "menu" || next === "preferences") return;
         playHero.hidden = true;
         document.getElementById("smart-play-events").replaceChildren();
         playStatus.textContent = labels.searching;
-        (next === "play" ? playPanel : businessPanel).scrollIntoView({block:"start"});
         locate(next === "both");
     }
     function promote(data, p) {
@@ -148,7 +157,7 @@
             if (!data.ok) throw Error();
             if (requestId !== generation) return;
             const local = rank(data.businesses, p, true, 5);
-            if (mode !== "play") fill(businesses, local);
+            if (mode !== "play") { fill(businesses, local); businesses.hidden = false; }
             if (mode !== "play" && explicit && local.length && "IntersectionObserver" in window) {
                 const observer = new IntersectionObserver(entries => {
                     const tokens = [];
@@ -175,27 +184,30 @@
             if (mode !== "out") promote(data, p);
         } catch (_) {
             if (requestId !== generation) return;
-            clear(); status.textContent = labels.error; playStatus.textContent = labels.error;
+            clear(); businesses.hidden = false; status.textContent = labels.error; playStatus.textContent = labels.error;
         } finally { if (requestId === generation) button.disabled = false; }
     }
     function locate(explicit = false) {
         const requestId = ++generation;
         clear();
-        if (!navigator.geolocation) { status.textContent = labels.error; playStatus.textContent = labels.error; return; }
+        businesses.hidden = true;
+        if (!navigator.geolocation) { businesses.hidden = false; status.textContent = labels.error; playStatus.textContent = labels.error; return; }
         button.disabled = true;
         status.textContent = labels.searching;
         navigator.geolocation.getCurrentPosition(p => {
             if (requestId === generation) search(p.coords, explicit === true, requestId);
         }, () => {
             if (requestId !== generation) return;
-            button.disabled = false; status.textContent = labels.error; playStatus.textContent = labels.error;
+            button.disabled = false; businesses.hidden = false; status.textContent = labels.error; playStatus.textContent = labels.error;
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
     button.addEventListener("click", () => locate(mode === "both"));
     document.getElementById("smart-play").addEventListener("click", e => { e.preventDefault(); select("play"); });
     document.getElementById("smart-out").addEventListener("click", e => { e.preventDefault(); select("out"); });
     document.getElementById("smart-suggest").addEventListener("click", () => select("both"));
-    // Never automatically prompt a user who has not granted permission.
-    if (navigator.permissions) navigator.permissions.query({name:"geolocation"})
-        .then(p => { if (p.state === "granted" && generation === 0 && !businessPanel.hidden) locate(); }).catch(() => {});
+    document.querySelector('a[href="#smart-preferences"]').addEventListener("click", e => { e.preventDefault(); select("preferences"); });
+    menuBack.addEventListener("click", () => history.back());
+    root.addEventListener("smart-preferences-done", () => { if (mode === "preferences") history.back(); });
+    window.addEventListener("popstate", e => select(e.state?.smartView || "menu", false));
+    history.replaceState({...history.state, smartView:"menu"}, "", location.href);
 })();

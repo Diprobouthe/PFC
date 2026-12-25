@@ -3056,3 +3056,6 @@ msgstr "Δεν έχεις άμεση αγωνιστική υποχρέωση. Μ
 
 msgid "Food and drink within 1 km"
 msgstr "Φαγητό και ποτό σε ακτίνα 1 χλμ."
+
+msgid "Tap a selected circle again to clear your answer."
+msgstr "Πάτησε ξανά την επιλεγμένη τελεία για να αναιρέσεις την απάντηση."
