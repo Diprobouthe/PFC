@@ -3059,3 +3059,12 @@ msgstr "Φαγητό και ποτό σε ακτίνα 1 χλμ."
 
 msgid "Tap a selected circle again to clear your answer."
 msgstr "Πάτησε ξανά την επιλεγμένη τελεία για να αναιρέσεις την απάντηση."
+
+msgid "Come and play pétanque with others!"
+msgstr "Έλα να παίξεις πετάνκ με παρέα!"
+
+msgid "Discover a pétanque court near you."
+msgstr "Ανακάλυψε ένα κοντινό γήπεδο πετάνκ."
+
+msgid "No courts found."
+msgstr "Δεν βρέθηκαν γήπεδα."
