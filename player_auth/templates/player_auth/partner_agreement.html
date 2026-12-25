@@ -1,30 +1,31 @@
 {% extends "base.html" %}
 {% block content %}
 <main class="container py-4" style="max-width:760px">
-<h1 class="h3">{% if is_application %}Γίνε συνεργάτης{% else %}Όροι συνεργασίας — {{ sponsor.name }}{% endif %}</h1>
+<h1 class="h3">{% if is_application %}{{ agreement_ui.apply_title }}{% else %}{{ agreement_ui.partner_title }} — {{ sponsor.name }}{% endif %}</h1>
+{% include "player_auth/agreement_language_selector.html" %}
 {% for record in applications %}
 <details class="border rounded p-3 mb-3"><summary>{{ record.business_name }} — v{{ record.agreement.version }} · {{ record.get_status_display }} · {{ record.accepted_at|date:"d/m/Y H:i" }}</summary>
 {% include "player_auth/agreement_text.html" with agreement=record.agreement %}
 </details>
 {% endfor %}
 {% for record in acceptances %}
-<details class="border rounded p-3 mb-3"><summary>Αποδοχή v{{ record.agreement.version }} · {{ record.accepted_at|date:"d/m/Y H:i" }}</summary>
+<details class="border rounded p-3 mb-3"><summary>{{ agreement_ui.accepted }} v{{ record.agreement.version }} · {{ record.accepted_at|date:"d/m/Y H:i" }}</summary>
 {% include "player_auth/agreement_text.html" with agreement=record.agreement %}
 </details>
 {% endfor %}
 {% if agreement %}
-{% if already %}<p>Έχεις αποδεχθεί την τρέχουσα έκδοση.</p>{% else %}
-{% if not is_application %}<p>Η προηγούμενη αποδεκτή συμφωνία παραμένει σε ισχύ μέχρι τη νέα αποδοχή ή τη νόμιμη λύση της συνεργασίας.</p>{% endif %}
+{% if already %}<p>{{ agreement_ui.already }}</p>{% include "player_auth/agreement_text.html" %}{% else %}
+{% if not is_application %}<p>{{ agreement_ui.previous }}</p>{% endif %}
 {% include "player_auth/agreement_text.html" %}
 {% endif %}
 {% endif %}
 {% if form %}
-<form method="post" class="mt-4">{% csrf_token %}
+<form method="post" action="?lang={{ agreement.language }}" class="mt-4">{% csrf_token %}
 {{ form.as_p }}
-{% if is_application %}<p>Η αίτηση δεν ενεργοποιεί αυτόματα συνεργασία. Θα εξεταστεί από την πετΑ.</p>{% endif %}
-<button type="submit" class="btn btn-primary">{% if is_application %}Υποβολή αίτησης{% else %}Αποδοχή{% endif %}</button>
+{% if is_application %}<p>{{ agreement_ui.application_notice }}</p>{% endif %}
+<button type="submit" class="btn btn-primary">{% if is_application %}{{ agreement_ui.submit }}{% else %}{{ agreement_ui.accept }}{% endif %}</button>
 </form>
 {% endif %}
-{% if is_application %}<a href="{% url 'community:business_directory' %}">Επιστροφή στον κατάλογο</a>{% else %}<a href="{% url 'community:partner' link_id %}">Επιστροφή στην επιχείρηση</a>{% endif %}
+{% if is_application %}<a href="{% url 'community:business_directory' %}">{{ agreement_ui.back_directory }}</a>{% else %}<a href="{% url 'community:partner' link_id %}">{{ agreement_ui.back_business }}</a>{% endif %}
 </main>
 {% endblock %}

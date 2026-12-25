@@ -5,6 +5,7 @@ from .models import AgreementVersion, EmailOTP, PFCUser, UserAgreementAcceptance
 @override_settings(PFC_USER_TERMS_VERSION="1.0")
 class AgreementTests(TestCase):
     def setUp(self):
+        self.client.cookies["django_language"] = "el"
         self.agreement = AgreementVersion.objects.get(kind="user", version="1.0", language="el")
         self.url = reverse("player_auth:terms")
 
@@ -72,3 +73,30 @@ class AgreementTests(TestCase):
         self.client.get(reverse("player_auth:logout"))
         self.assertFalse(UserAgreementAcceptance.objects.exists())
         self.assertFalse(self.client.session.get("session_active"))
+
+    def test_all_languages_available_and_acceptance_is_cross_language(self):
+        self.login()
+        for code in ("el", "en", "fr", "th"):
+            response = self.client.get(self.url, {"lang": code})
+            selected = AgreementVersion.objects.get(kind="user", version="1.0", language=code)
+            self.assertEqual(response.context["agreement"], selected)
+            self.assertContains(response, f'lang="{code}"')
+            self.assertEqual(len(selected.body.splitlines()), len(self.agreement.body.splitlines()))
+        english = AgreementVersion.objects.get(kind="user", version="1.0", language="en")
+        self.assertEqual(self.client.post(self.url + "?lang=fr", {"agreement": english.pk, "accept": "yes"}).status_code, 200)
+        self.assertFalse(UserAgreementAcceptance.objects.exists())
+        self.assertRedirects(self.client.post(self.url + "?lang=en", {"agreement": english.pk, "accept": "yes"}), "/", fetch_redirect_response=False)
+        self.assertEqual(UserAgreementAcceptance.objects.get().agreement, english)
+        self.client.cookies["django_language"] = "el"
+        self.assertRedirects(self.login(), "/", fetch_redirect_response=False)
+        self.assertEqual(UserAgreementAcceptance.objects.count(), 1)
+
+    def test_legacy_acceptance_survives_language_change_and_default_is_app_locale(self):
+        self.login()
+        self.accept()
+        self.client.cookies["django_language"] = "en"
+        self.assertRedirects(self.login(), "/", fetch_redirect_response=False)
+        self.assertEqual(UserAgreementAcceptance.objects.get().agreement, self.agreement)
+        self.login("other@example.test")
+        self.assertEqual(self.client.get(self.url).context["agreement"].language, "en")
+        self.assertEqual(self.client.get(self.url, {"lang": "invalid"}).context["agreement"].language, "el")
