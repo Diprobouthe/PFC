@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="container py-4">
+<h1>Γίνε συνεργάτης</h1>
+<p>Για να καταγράψουμε την αποδοχή στο όνομά σου, συνδέσου με Google ή με τον κωδικό email σου.</p>
+{% if player_logged_in %}<a href="{% url 'player_auth:logout' %}" class="btn btn-primary">Αποσύνδεση και νέα σύνδεση</a>{% else %}<a href="{% url 'player_auth:login' %}" class="btn btn-primary">Σύνδεση</a>{% endif %}
+<p>Μετά τη σύνδεση, επίστρεψε στην αίτηση από τον κατάλογο επιχειρήσεων.</p>
+</main>
+{% endblock %}

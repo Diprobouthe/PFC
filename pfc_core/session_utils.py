@@ -21,6 +21,7 @@ class CodenameSessionManager:
         if not CodenameSessionManager.is_valid_codename(codename):
             return False
 
+        request.session.pop('pauth_verified_user_id', None)
         incoming = codename.upper()
         current = request.session.get('player_codename')
         # Browser-scoped QR authorizations belong to the operator. Changing
@@ -37,7 +38,7 @@ class CodenameSessionManager:
     @staticmethod
     def logout_player(request):
         """Clear player session"""
-        session_keys = ['player_codename', 'codename_login_time', 'session_active']
+        session_keys = ['player_codename', 'codename_login_time', 'session_active', 'pauth_verified_user_id']
         for key in session_keys:
             request.session.pop(key, None)
     

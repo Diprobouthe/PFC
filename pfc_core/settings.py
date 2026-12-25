@@ -504,3 +504,7 @@ COMMUNITY_TASK_BUILD_IDLE_HOURS = int(os.environ.get('COMMUNITY_TASK_BUILD_IDLE_
 
 # Experimental structured reviews; activation requires explicit rollout approval.
 EVIDENCE_BUSINESS_REVIEWS_ENABLED = os.environ.get('EVIDENCE_BUSINESS_REVIEWS_ENABLED', 'false').lower() in {'1', 'true', 'yes', 'on'}
+
+# Explicit agreement rollout; empty means not yet published/enforced.
+PFC_USER_TERMS_VERSION = os.environ.get("PFC_USER_TERMS_VERSION", "")
+PFC_PARTNER_TERMS_VERSION = os.environ.get("PFC_PARTNER_TERMS_VERSION", "")

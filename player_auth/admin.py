@@ -82,3 +82,41 @@ if getattr(settings, 'ENABLE_ADMIN_OTP_INSPECTION', False):
                 return '✗ Expired'
             return '⏳ Active'
         status_display.short_description = 'Status'
+
+
+from .models import AgreementVersion, UserAgreementAcceptance, PartnerApplication, PartnerAgreementAcceptance
+
+class ReadOnlyAgreementAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(AgreementVersion)
+class AgreementVersionAdmin(ReadOnlyAgreementAdmin):
+    list_display = ("kind", "version", "language", "created_at")
+
+@admin.register(UserAgreementAcceptance)
+class UserAgreementAcceptanceAdmin(ReadOnlyAgreementAdmin):
+    list_display = ("user", "agreement", "accepted_at")
+
+@admin.register(PartnerAgreementAcceptance)
+class PartnerAgreementAcceptanceAdmin(ReadOnlyAgreementAdmin):
+    list_display = ("sponsor", "agreement", "representative_name", "accepted_at")
+
+@admin.register(PartnerApplication)
+class PartnerApplicationAdmin(admin.ModelAdmin):
+    list_display = ("business_name", "applicant", "agreement", "status", "accepted_at")
+    list_filter = ("status", "agreement")
+    readonly_fields = ("applicant", "agreement", "business_name", "representative_name", "contact_email", "accepted_at")
+    raw_id_fields = ("sponsor",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

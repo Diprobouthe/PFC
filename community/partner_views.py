@@ -62,6 +62,10 @@ def _render(request, access, error=""):
         context["live_status"] = BusinessLiveStatus.current_for(access.sponsor)
         context["live_choices"] = BusinessLiveStatus.Activity.choices
     if owner:
+        from player_auth.partner_agreements import current_partner_agreement
+        from player_auth.models import PartnerAgreementAcceptance
+        agreement = current_partner_agreement()
+        context["partner_terms_pending"] = bool(agreement and not PartnerAgreementAcceptance.objects.filter(sponsor=access.sponsor, agreement=agreement).exists())
         from .evidence_review_views import enabled
         context["evidence_enabled"] = enabled()
         if enabled():

@@ -86,6 +86,7 @@ def _complete_login(request, pfc_user):
         return redirect('player_auth:login')
     request.session.cycle_key()
     CodenameSessionManager.login_player(request, codename)
+    request.session['pauth_verified_user_id'] = pfc_user.pk
     return redirect('/')
 
 
@@ -321,6 +322,8 @@ def _send_otp_email(email, code):
 
 def link_player(request):
     """Compatibility route: never expose the retired legacy-link interface."""
+    if request.session.get('pauth_terms_started') is not None:
+        return redirect('player_auth:terms')
     pfc_user = _get_pending_user(request)
     if not pfc_user:
         return redirect('player_auth:login')
@@ -329,6 +332,8 @@ def link_player(request):
 
 def link_skip(request):
     """Backward-compatible alias for stale links/bookmarks."""
+    if request.session.get('pauth_terms_started') is not None:
+        return redirect('player_auth:terms')
     pfc_user = _get_pending_user(request)
     if not pfc_user:
         return redirect('player_auth:login')
