@@ -742,7 +742,7 @@ class Tournament(models.Model):
             })
         
         # Sort players by rating (descending)
-        player_data.sort(key=lambda x: x['rating'], reverse=True)
+        player_data.sort(key=lambda x: (-x['rating'], x['melee_player'].player_id))
         
         # Calculate number of complete teams
         num_teams = len(melee_players) // team_size
