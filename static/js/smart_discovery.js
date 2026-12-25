@@ -19,7 +19,19 @@
     const playStatus = document.getElementById("smart-play-status");
     const playPanel = document.getElementById("smart-activities");
     const playHero = document.getElementById("smart-play-hero");
-    let playRequested = false;
+    const businessPanel = document.getElementById("smart-business-panel");
+    let mode = "out";
+    let generation = 0;
+    function select(next) {
+        mode = next;
+        businessPanel.hidden = next === "play";
+        playPanel.hidden = next === "out";
+        playHero.hidden = true;
+        document.getElementById("smart-play-events").replaceChildren();
+        playStatus.textContent = labels.searching;
+        (next === "play" ? playPanel : businessPanel).scrollIntoView({block:"start"});
+        locate(next === "both");
+    }
     function promote(data, p) {
         const nearby = rank(data.play_courts || [], p, false, 5);
         const occupied = nearby.find(row => row.count > 0);
@@ -69,7 +81,7 @@
     }
     function fill(target, rows) {
         target.replaceChildren();
-        for (const row of rows) {
+        for (const [index, row] of rows.entries()) {
             const a = document.createElement("a");
             a.className = "list-group-item list-group-item-action";
             a.href = row.url;
@@ -77,6 +89,7 @@
                 (row.count ? " · " + labels.players + ": " + row.count : "");
             if (target === businesses) {
                 a.classList.add("d-flex", "align-items-center", "gap-3", "py-3");
+                if (index === 0) a.classList.add("smart-featured");
                 a.textContent = "";
                 if (!row.is_pick && row.photo_url) {
                     const img = document.createElement("img");
@@ -85,7 +98,7 @@
                     img.loading = "lazy";
                     img.width = 88;
                     img.height = 88;
-                    img.className = "rounded";
+                    img.className = "rounded smart-result-media";
                     img.style.objectFit = "cover";
                     a.append(img);
                 } else {
@@ -96,6 +109,7 @@
                     a.append(icon);
                 }
                 const body = document.createElement("div");
+                body.className = "smart-result-body";
                 const label = document.createElement("div");
                 label.className = row.is_pick ? "small text-muted" : "small text-success";
                 label.textContent = row.is_pick ? "PFC Pick" : labels.partner;
@@ -111,10 +125,10 @@
                     hint.textContent = "🎁 " + labels.benefit;
                     body.append(hint);
                 }
-                if (!row.is_pick && row.public_description) {
+                if (index === 0 && !row.is_pick && row.public_description) {
                     const desc = document.createElement("div");
-                    desc.className = "small";
-                    desc.textContent = row.public_description;
+                    desc.className = "small smart-result-description";
+                    desc.textContent = row.public_description.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
                     body.append(desc);
                 }
                 a.append(body);
@@ -122,7 +136,7 @@
             target.append(a);
         }
     }
-    async function search(p, explicit = false) {
+    async function search(p, explicit = false, requestId) {
         try {
             const response = await fetch(root.dataset.url, {
                 method: "POST", credentials: "same-origin", cache: "no-store",
@@ -132,9 +146,10 @@
             if (!response.ok) throw Error();
             const data = await response.json();
             if (!data.ok) throw Error();
+            if (requestId !== generation) return;
             const local = rank(data.businesses, p, true, 5);
-            if (local.length) fill(businesses, local);
-            if (explicit && local.length && "IntersectionObserver" in window) {
+            if (mode !== "play") fill(businesses, local);
+            if (mode !== "play" && explicit && local.length && "IntersectionObserver" in window) {
                 const observer = new IntersectionObserver(entries => {
                     const tokens = [];
                     for (const entry of entries) {
@@ -157,45 +172,30 @@
                 });
             }
             status.textContent = local.length ? labels.nearby : labels.empty;
-            sections.forEach(key => {
-                const section = document.getElementById("smart-" + key);
-                const rows = rank(data[key], p);
-                fill(section.querySelector(".list-group"), rows);
-                section.hidden = !rows.length;
-            });
-            if (playRequested || explicit) { playPanel.hidden = false; promote(data, p); }
-        } catch (_) { clear(); status.textContent = labels.error; if (playRequested && playStatus) playStatus.textContent = labels.error; }
-        finally { button.disabled = false; }
+            if (mode !== "out") promote(data, p);
+        } catch (_) {
+            if (requestId !== generation) return;
+            clear(); status.textContent = labels.error; playStatus.textContent = labels.error;
+        } finally { if (requestId === generation) button.disabled = false; }
     }
     function locate(explicit = false) {
-        if (button.disabled) return;
+        const requestId = ++generation;
         clear();
-        if (!navigator.geolocation) { status.textContent = labels.error; if (playRequested && playStatus) playStatus.textContent = labels.error; return; }
+        if (!navigator.geolocation) { status.textContent = labels.error; playStatus.textContent = labels.error; return; }
         button.disabled = true;
         status.textContent = labels.searching;
-        navigator.geolocation.getCurrentPosition(p => search(p.coords, explicit === true), () => {
-            button.disabled = false; status.textContent = labels.error;
-            if (playRequested && playStatus) playStatus.textContent = labels.error;
+        navigator.geolocation.getCurrentPosition(p => {
+            if (requestId === generation) search(p.coords, explicit === true, requestId);
+        }, () => {
+            if (requestId !== generation) return;
+            button.disabled = false; status.textContent = labels.error; playStatus.textContent = labels.error;
         }, {enableHighAccuracy: false, timeout: 10000, maximumAge: 30000});
     }
-    button.addEventListener("click", locate);
-    document.getElementById("smart-play")?.addEventListener("click", () => {
-        playRequested = true;
-        playPanel.hidden = false;
-        playHero.hidden = true;
-        playPanel.scrollIntoView({block: "start"});
-        if (playStatus) playStatus.textContent = labels.searching;
-        locate(false);
-    });
-    document.getElementById("smart-suggest")?.addEventListener("click", () => {
-        playRequested = true;
-        playPanel.hidden = false;
-        playHero.hidden = true;
-        playStatus.textContent = labels.searching;
-        playPanel.scrollIntoView({block: "start"});
-        locate(true);
-    });
+    button.addEventListener("click", () => locate(mode === "both"));
+    document.getElementById("smart-play").addEventListener("click", e => { e.preventDefault(); select("play"); });
+    document.getElementById("smart-out").addEventListener("click", e => { e.preventDefault(); select("out"); });
+    document.getElementById("smart-suggest").addEventListener("click", () => select("both"));
     // Never automatically prompt a user who has not granted permission.
     if (navigator.permissions) navigator.permissions.query({name:"geolocation"})
-        .then(p => { if (p.state === "granted") locate(); }).catch(() => {});
+        .then(p => { if (p.state === "granted" && generation === 0 && !businessPanel.hidden) locate(); }).catch(() => {});
 })();
