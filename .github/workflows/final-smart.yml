@@ -1,0 +1,103 @@
+name: Final certification - SMART browser load
+on:
+  push:
+    branches: [audit/final-certification-20261225]
+    paths: ['.github/workflows/final-smart.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        users: [20, 50, 100]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_vtl_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfc_vtl_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_vtl_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      PFC_VTL_ISOLATED: "1"
+      SECRET_KEY: isolated-smart-ab-not-for-production
+      DEBUG: "False"
+      PYTHONPATH: ".:scripts"
+      TOURNAMENT_LINEUP_CLOCK_ENABLED: "true"
+      PFC_DB_POOL_ENABLED: "true"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 625f08a835f0b58a0bde18e7672d3fdbbb4cd093
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Prepare isolated browser lab
+        run: |
+          git fetch --no-tags --depth=1 origin 3bf79620b4fcf2411e51bb50f24e4fa04dde852d
+          for path in scripts/virtual_tournament_lab.py scripts/virtual_tournament_browser_load.py; do
+            git show FETCH_HEAD:"$path" > "$path"
+          done
+          git fetch --no-tags --depth=1 origin fix/friendly-billboard-presence-20261115
+          git show FETCH_HEAD:scripts/test_smart_cta_scale.py > scripts/test_smart_cta_scale.py
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/virtual_tournament_lab.py')
+          s=p.read_text()
+          assert 'if not 4 <= players <= 60:' in s
+          p.write_text(s.replace('if not 4 <= players <= 60:', 'if not 4 <= players <= 100:'))
+          p=Path('scripts/test_smart_cta_scale.py')
+          s=p.read_text()
+          assert 'for n in (20,30,50,100):' in s
+          p.write_text(s.replace('for n in (20,30,50,100):', 'for n in (int(os.environ["LOAD_USERS"]),):'))
+          PY
+          pip install -r requirements.txt
+          pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          python compile_translations.py
+          python manage.py migrate --noinput
+          python manage.py check
+          python scripts/virtual_tournament_lab.py seed --players 100
+      - name: Current SMART browser load
+        env:
+          LOAD_USERS: ${{ matrix.users }}
+        run: |
+          set -o pipefail
+          mkdir -p smart-results
+          daphne -b 127.0.0.1 -p 8765 pfc_core.asgi:application > smart-results/daphne.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8765/; then break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:8765/
+          python scripts/test_smart_cta_scale.py 2>&1 | tee smart-results/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-smart-${{ matrix.users }}
+          path: smart-results/
+          retention-days: 14
