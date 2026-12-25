@@ -750,6 +750,8 @@
         var retryTimer  = null;
         var fallbackTimer = null;
         var socketConnected = false;
+        var activeSocket = null;
+        var pageSuspended = false;
         var socketRejected = false;
         var synchronizedOnce = false;
         var initialSyncTimer = null;
@@ -816,7 +818,7 @@
             showToast(item.name || 'PFC', "Confirm your tournament attendance · I'm here", {icon:'fa-map-marker-alt', url:item.url});
         }
         function syncNotifications() {
-            if (socketRejected || document.visibilityState === 'hidden') return;
+            if (pageSuspended || socketRejected || document.visibilityState === 'hidden') return;
             if (syncInFlight) { syncAgain = true; return; }
             syncInFlight = true;
             synchronizedOnce = true;
@@ -847,7 +849,7 @@
         });
 
         function startFallback() {
-            if (socketConnected || socketRejected || document.visibilityState === 'hidden') {
+            if (pageSuspended || socketConnected || socketRejected || document.visibilityState === 'hidden') {
                 clearInterval(fallbackTimer);
                 fallbackTimer = null;
             } else if (fallbackTimer === null) {
@@ -862,14 +864,14 @@
         // GPS-protected I’m Here flow and never checks the player in itself.
         function scheduleArrivalReminder(nextArrivalAt) {
             clearTimeout(arrivalReminderTimer);
-            if (!nextArrivalAt || document.visibilityState === 'hidden') return;
+            if (pageSuspended || !nextArrivalAt || document.visibilityState === 'hidden') return;
             var wait = new Date(nextArrivalAt).getTime() - Date.now() + 300;
             if (!Number.isFinite(wait) || wait < 500) wait = ARRIVAL_REMINDER_FALLBACK_MS;
             arrivalReminderTimer = setTimeout(checkArrivalReminder, Math.min(wait, 2147483647));
         }
 
         function checkArrivalReminder() {
-            if (document.visibilityState === 'hidden') return;
+            if (pageSuspended || document.visibilityState === 'hidden') return;
             if (new URLSearchParams(window.location.search).get('action') === 'arrival') return;
             fetch('/billboard/api/arrival-reminder/')
                 .then(function (response) { return response.ok ? response.json() : null; })
@@ -907,11 +909,14 @@
 
         // ── WebSocket ────────────────────────────────────────────────
         function connectWS() {
+            if (pageSuspended || socketRejected || activeSocket) return;
             clearTimeout(retryTimer);
             var proto = location.protocol === 'https:' ? 'wss' : 'ws';
             var ws = new WebSocket(proto + '://' + location.host + '/ws/invites/' + PLAYER_ID + '/');
+            activeSocket = ws;
 
             ws.onopen = function () {
+                if (pageSuspended || activeSocket !== ws) return;
                 socketConnected = true;
                 clearTimeout(initialSyncTimer);
                 clearInterval(fallbackTimer);
@@ -921,6 +926,7 @@
             };
 
             ws.onmessage = function (e) {
+                if (pageSuspended || activeSocket !== ws) return;
                 var msg;
                 try { msg = JSON.parse(e.data); } catch (ex) { return; }
 
@@ -949,6 +955,9 @@
             };
 
             ws.onclose = function (ev) {
+                if (activeSocket !== ws) return;
+                activeSocket = null;
+                if (pageSuspended) return;
                 socketConnected = false;
                 clearTimeout(initialSyncTimer);
                 // 4003 = auth rejected — do not reconnect or keep polling.
@@ -963,8 +972,25 @@
         }
 
         // ── Boot ─────────────────────────────────────────────────────
+        window.addEventListener('pagehide', function() {
+            pageSuspended = true;
+            clearTimeout(retryTimer);
+            clearTimeout(initialSyncTimer);
+            clearTimeout(arrivalReminderTimer);
+            clearInterval(fallbackTimer);
+            fallbackTimer = null;
+            socketConnected = false;
+            var previousSocket = activeSocket;
+            activeSocket = null;
+            if (previousSocket) previousSocket.close();
+        });
         window.addEventListener('pageshow', function(event) {
-            if (event.persisted) { syncNotifications(); checkArrivalReminder(); }
+            if (!event.persisted) return;
+            pageSuspended = false;
+            connectWS();
+            syncNotifications();
+            checkArrivalReminder();
+            startFallback();
         });
         // A slow initial handshake must not leave the inbox stuck loading.
         // This is a one-shot recovery, not an interval.
