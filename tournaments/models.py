@@ -1346,7 +1346,14 @@ class Tournament(models.Model):
         # Update tournament current round
         self.current_round_number = next_round_number
         self.save()
-        
+
+        if matches_created:
+            from tournaments.lineup_lifecycle import open_round_lineup_window
+            from tournaments.lineup_clock import wake_lineup_clock
+
+            open_round_lineup_window(next_round.id)
+            transaction.on_commit(wake_lineup_clock)
+
         return matches_created
     
     def _complete_knockout_tournament(self, champion):
