@@ -1,0 +1,83 @@
+name: Final certification - economy concurrency
+on:
+  push:
+    branches: [audit/final-certification-20261225]
+    paths: ['.github/workflows/final-economy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [baseline, pooled]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_vtl_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pfc_vtl_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pfc_vtl_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      PFC_VTL_ISOLATED: "1"
+      SECRET_KEY: isolated-smart-ab-not-for-production
+      DEBUG: "False"
+      PYTHONPATH: ".:scripts"
+      TOURNAMENT_LINEUP_CLOCK_ENABLED: "false"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 625f08a835f0b58a0bde18e7672d3fdbbb4cd093
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Prepare same revision for both pooling modes
+        run: |
+          pip install -r requirements.txt
+          python manage.py check
+          python manage.py migrate --noinput
+          mkdir -p pooling-results
+      - name: Run full regression suite
+        env:
+          PFC_DB_POOL_ENABLED: ${{ matrix.mode == 'pooled' && 'true' || 'false' }}
+          EXPECTED_MODE: ${{ matrix.mode }}
+          TOURNAMENT_LINEUP_CLOCK_ENABLED: "true"
+        run: |
+          set -o pipefail
+          python manage.py shell -c 'import os; from django.db import connection; pooled=os.environ["EXPECTED_MODE"]=="pooled"; assert connection.Database.__name__=="psycopg"; assert bool(connection.settings_dict["OPTIONS"].get("pool"))==pooled; print("DRIVER",connection.Database.__name__,"POOL",connection.settings_dict["OPTIONS"].get("pool"))'
+          python compile_translations.py
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test community --verbosity 2 2>&1 | tee pooling-results/community.log
+          for i in $(seq 1 20); do
+            echo "Race iteration $i"
+            python manage.py test community.test_remote_discount.RemoteRaceTests --keepdb --verbosity 2 2>&1 | tee "pooling-results/race-$i.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-economy-${{ matrix.mode }}
+          path: pooling-results/
+          retention-days: 14
