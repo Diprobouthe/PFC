@@ -106,6 +106,8 @@ class TimerVisibilityTests(SimpleTestCase):
             with open(path, 'r') as f:
                 content = f.read()
             has_timer = 'timer_' in content or 'timer-badge' in content or 'timer-text' in content
+            if label == 'tournament match_submit_result':
+                has_timer = all(marker in content for marker in ('match.time_remaining_display', 'srTimerDisplay', 'srTimerBar', "match.status == 'active'"))
             test(f"{label} has timer reference", has_timer, "no timer_* reference found")
         
         # ─── 5. Timer countdown JS in templates ───
