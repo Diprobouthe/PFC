@@ -480,3 +480,18 @@ class EightTeamTournamentDiagnosticTests(TestCase):
             "Ordinary Knockout next Round has no lineup deadline, so teams cannot "
             "freeze official lineups and activate Courts normally",
         )
+        finalists, _ = self._complete_round(
+            second, choose_winner=lambda match: match.team1_id
+        )
+        final = Round.objects.get(tournament=tournament, number=3)
+        self.assertIsNotNone(final.lineup_deadline_at)
+        final_match = Match.objects.get(round=final)
+        self.assertEqual({final_match.team1_id, final_match.team2_id}, set(finalists))
+        champions, _ = self._complete_round(
+            final, choose_winner=lambda match: match.team1_id
+        )
+        self.assertEqual(len(champions), 1)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.automation_status, "completed")
+        self.assertEqual(Round.objects.filter(tournament=tournament).count(), 3)
+
