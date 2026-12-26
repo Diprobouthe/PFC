@@ -47,7 +47,7 @@ class PlaceForm(forms.Form):
 
     def __init__(self, rows, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["place"].choices = [("", "New place")] + [(str(b.pk), b.name) for b in rows]
+        self.fields["place"].choices = [("", "New place")] + [(str(b.pk), f"{b.name} — {b.public_address}" if b.public_address else b.name) for b in rows]
 
     def clean(self):
         data = super().clean()
