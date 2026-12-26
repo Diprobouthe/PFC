@@ -34,9 +34,6 @@ def import_picks(upload, *, apply=False):
                 raise ValueError("Invalid category.")
             if type(days) is not int or not 1 <= days <= 365:
                 raise ValueError("Duration must be 1–365 days.")
-            if name.casefold() in seen:
-                raise ValueError("Duplicate name.")
-            seen.add(name.casefold())
             coords = []
             for key, limit in (("latitude", 90), ("longitude", 180)):
                 value = row.get(key)
@@ -49,6 +46,10 @@ def import_picks(upload, *, apply=False):
             lat, lon = coords
             if (lat is None) != (lon is None):
                 raise ValueError("Provide both coordinates or neither.")
+            identity = (name.casefold(), address.casefold()) if address else (name.casefold(), lat, lon)
+            if identity in seen:
+                raise ValueError("Duplicate business location.")
+            seen.add(identity)
             obj = Sponsor(name=name, public_address=address, latitude=lat, longitude=lon,
                 is_active=False, discoverable=bool(address and lat is not None and lon is not None),
                 pick_expires_at=now+timedelta(days=days))
@@ -60,7 +61,12 @@ def import_picks(upload, *, apply=False):
     try:
         with transaction.atomic():
             for obj, category in pending:
-                if Sponsor.objects.filter(name__iexact=obj.name).exists():
+                matches = Sponsor.objects.filter(name__iexact=obj.name)
+                if obj.public_address:
+                    matches = matches.filter(public_address__iexact=obj.public_address)
+                elif obj.latitude is not None:
+                    matches = matches.filter(latitude=obj.latitude, longitude=obj.longitude)
+                if matches.exists():
                     skipped += 1
                     continue
                 created += 1
