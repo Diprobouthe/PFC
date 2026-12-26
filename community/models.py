@@ -118,6 +118,14 @@ class PlaceDiscovery(models.Model):
         ]
 
 
+class ExplorerDecision(models.Model):
+    """One editorial decision per proposed place; never a public review."""
+    sponsor = models.OneToOneField(Sponsor, on_delete=models.PROTECT, related_name="explorer_decision")
+    discovery = models.ForeignKey(PlaceDiscovery, on_delete=models.PROTECT, related_name="editorial_decisions")
+    approved = models.BooleanField()
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+
 class BusinessLiveStatus(models.Model):
     """Latest qualitative report from authorized business staff, not visitor counts."""
 
@@ -269,6 +277,8 @@ class RewardPolicy(models.Model):
     third_party_score_units = models.PositiveBigIntegerField(default=500)
     super_melee_units = models.PositiveBigIntegerField(default=3000)
     delegated_training_units = models.PositiveBigIntegerField(default=500)
+    explorer_discovery_units = models.PositiveBigIntegerField(default=5000)
+    partner_introduction_units = models.PositiveBigIntegerField(default=20000)
     task_initiator_bps = models.PositiveSmallIntegerField(default=1000)
 
     class Meta:

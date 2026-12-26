@@ -348,3 +348,70 @@ class EvidenceReviewRolloutAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from django.db.models import Count, Q
+from .models import PlaceDiscovery, ExplorerDecision
+from .explorer_moderation import decide, settle_discovery
+
+
+@admin.register(PlaceDiscovery)
+class ExplorerProposalAdmin(admin.ModelAdmin):
+    list_display = ("sponsor", "player", "proposed_at", "confirmations", "decision")
+    list_select_related = ("sponsor", "player")
+    readonly_fields = ("sponsor", "player", "proposed_at", "category_key", "questionnaire_version", "answers")
+    fields = readonly_fields
+    actions = ("approve_places", "reject_places", "settle_rewards")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(proposed_at__isnull=False).annotate(
+            proposal_count=Count("sponsor__discoveries", filter=Q(sponsor__discoveries__proposed_at__isnull=False), distinct=True))
+
+    @admin.display(description="Confirmations", ordering="proposal_count")
+    def confirmations(self, obj):
+        return obj.proposal_count
+
+    @admin.display(description="Decision")
+    def decision(self, obj):
+        decision = ExplorerDecision.objects.filter(sponsor=obj.sponsor).first()
+        return ("Approved" if decision.approved else "Rejected") if decision else "Pending"
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    has_view_permission = lambda self, request, obj=None: self.has_module_permission(request)
+    has_change_permission = has_view_permission
+    has_add_permission = lambda self, request: False
+    has_delete_permission = lambda self, request, obj=None: False
+
+    def _decide(self, request, queryset, approved):
+        if not self.has_module_permission(request):
+            raise PermissionDenied
+        for sponsor_id in set(queryset.values_list("sponsor_id", flat=True)):
+            try:
+                decide(sponsor_id, approved=approved, administrator=request.user)
+            except ValidationError as exc:
+                self.message_user(request, str(exc), level="error")
+            else:
+                self.message_user(request, "Editorial decision saved.")
+
+    @admin.action(description="Approve as PFC Pick (30 days)")
+    def approve_places(self, request, queryset):
+        self._decide(request, queryset, True)
+
+    @admin.action(description="Reject proposal")
+    def reject_places(self, request, queryset):
+        self._decide(request, queryset, False)
+
+    @admin.action(description="Issue pending Explorer rewards")
+    def settle_rewards(self, request, queryset):
+        if not self.has_module_permission(request):
+            raise PermissionDenied
+        for decision_id in ExplorerDecision.objects.filter(
+                approved=True, sponsor_id__in=queryset.values("sponsor_id")).values_list("pk", flat=True):
+            try:
+                settle_discovery(decision_id, administrator=request.user)
+            except ValidationError as exc:
+                self.message_user(request, str(exc), level="error")
+            else:
+                self.message_user(request, "Explorer reward recorded (once per decision).")

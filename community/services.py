@@ -28,6 +28,8 @@ REWARD_FIELDS = {
     "third_party_score": "third_party_score_units",
     "super_melee": "super_melee_units",
     "delegated_training": "delegated_training_units",
+    "explorer_discovery": "explorer_discovery_units",
+    "partner_introduction": "partner_introduction_units",
 }
 
 
