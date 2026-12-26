@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 from invites.views import _get_current_player
-from pfc_core.geography import distance_metres, geographic_candidates
+from pfc_core.geography import _ranked_candidates
 from .business_views import _published_businesses
 from .models import Sponsor, PlaceDiscovery, BusinessCategory
 from .review_questionnaires import QUESTIONNAIRES, VERSION
@@ -27,10 +27,9 @@ def candidates(player, lat, lon):
           presence_enabled=False, corporate_discount_enabled=False,
           messaging_representative__isnull=True, partner_access__isnull=True)
         & (Q(has_proposal=True) | Q(own_discovery=True)))
-    return sorted(
-        (b for b in geographic_candidates(qs, lat, lon, RADIUS)
-         if distance_metres(lat, lon, float(b.latitude), float(b.longitude)) <= RADIUS),
-        key=lambda b: distance_metres(lat, lon, float(b.latitude), float(b.longitude)))[:50]
+    ids = [row['id'] for row in _ranked_candidates(qs, lat, lon, RADIUS, ())[:50]]
+    by_id = Sponsor.objects.in_bulk(ids)
+    return [by_id[pk] for pk in ids if pk in by_id]
 
 
 class LocationForm(forms.Form):
@@ -112,9 +111,10 @@ def discover(request):
             discovery.saved = True
             if data["propose"] and discovery.proposed_at is None:
                 discovery.proposed_at = timezone.now()
-            discovery.category_key = category
-            discovery.questionnaire_version = VERSION
-            discovery.answers = answers
+            if data['propose'] or discovery.proposed_at is None:
+                discovery.category_key = category
+                discovery.questionnaire_version = VERSION
+                discovery.answers = answers
             discovery.save()
     except IntegrityError:
         ctx.update(stage="place", error="Unable to save this place. Try selecting an existing place or contact PFC.")
