@@ -104,3 +104,9 @@ class SponsorIdentityTests(TestCase):
         self.assertEqual(treasury_summary(), before)
         wallet.refresh_from_db()
         self.assertEqual(wallet.balance_units, 0)
+
+    def test_same_name_distinct_business_wallets(self):
+        a = Sponsor.objects.create(name="Chain", public_address="Athens 1")
+        b = Sponsor.objects.create(name="Chain", public_address="Athens 2")
+        self.assertNotEqual(a.pk, b.pk)
+        self.assertNotEqual(sponsor_wallet(a.pk).pk, sponsor_wallet(b.pk).pk)
