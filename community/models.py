@@ -100,6 +100,24 @@ class Sponsor(models.Model):
         return self.name
 
 
+class PlaceDiscovery(models.Model):
+    """Private saved place and optional explicit community proposal."""
+
+    sponsor = models.ForeignKey(Sponsor, on_delete=models.PROTECT, related_name="discoveries")
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT, related_name="place_discoveries")
+    saved = models.BooleanField(default=True)
+    proposed_at = models.DateTimeField(null=True, blank=True)
+    category_key = models.CharField(max_length=20, blank=True)
+    questionnaire_version = models.CharField(max_length=32, blank=True)
+    answers = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["sponsor", "player"], name="community_one_place_discovery"),
+        ]
+
+
 class BusinessLiveStatus(models.Model):
     """Latest qualitative report from authorized business staff, not visitor counts."""
 
