@@ -41,6 +41,28 @@ class AccountingTests(TestCase):
         self.assertFalse(Wallet.objects.exists())
         self.assertFalse(LedgerTransaction.objects.exists())
 
+    def test_explorer_discovery_settlement_mints_once(self):
+        from unittest.mock import patch
+        from .models import Sponsor, PlaceDiscovery, ExplorerDecision
+        from .explorer_moderation import settle_discovery
+        place = Sponsor.objects.create(name="Explorer test", is_active=False)
+        discovery = PlaceDiscovery.objects.create(sponsor=place, player=self.a,
+                                                  proposed_at=timezone.now())
+        decision = ExplorerDecision.objects.create(sponsor=place, discovery=discovery,
+                                                    approved=True)
+        self.assertFalse(LedgerTransaction.objects.filter(reason="explorer_discovery").exists())
+        with patch("community.explorer_moderation.administrator_player", return_value=self.b), patch(
+                "community.explorer_moderation.pilot_config",
+                return_value=({self.a.pk}, decision.decided_at, None)):
+            first = settle_discovery(decision.pk, administrator=object())
+            second = settle_discovery(decision.pk, administrator=object())
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(first.kind, LedgerTransaction.Kind.MINT)
+        self.assertEqual(balance(self.a), 5000)
+        self.assertEqual(LedgerTransaction.objects.filter(reason="explorer_discovery").count(), 1)
+        self.assertEqual(Wallet.objects.get(key="issuer").balance_units, -5000)
+        self.assertFalse(Wallet.objects.filter(key="treasury:pilot").exists())
+
     def test_initial_reward_is_once_per_player(self):
         a = award(self.a)
         b = award(self.a, source_id="different")
