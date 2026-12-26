@@ -6,6 +6,7 @@
 <a href="{% url 'community:business_directory' %}">{% translate "All businesses" %}</a>
 <h1 class="h3 mt-3">{{ business.name }}</h1>
 <p><strong>PFC Pick</strong> — {% translate "Suggested place; not a PFC partner." %}</p>
+{% if business.explorer_decision.approved %}<p>{% if UI_LANGUAGE == 'el' %}Προτάθηκε από{% else %}Discovered by{% endif %} {{ business.explorer_decision.discovery.player.name }}</p>{% endif %}
 <p>{{ business.public_address }}</p>
 <p>{% for category in business.categories.all %}{{ category }}{% endfor %}</p>
 <a class="btn btn-outline-primary" href="{{ directions_url }}" target="_blank" rel="noopener noreferrer">{% translate "Directions" %}</a>
