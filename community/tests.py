@@ -63,6 +63,24 @@ class AccountingTests(TestCase):
         self.assertEqual(Wallet.objects.get(key="issuer").balance_units, -5000)
         self.assertFalse(Wallet.objects.filter(key="treasury:pilot").exists())
 
+    def test_partner_introduction_mints_once(self):
+        from unittest.mock import patch
+        from .models import Sponsor, PartnerIntroduction
+        from .introduction_services import settle_introduction
+        from invites.models import Invitation
+        sponsor = Sponsor.objects.create(name="Introduction test", is_active=True)
+        row = PartnerIntroduction.objects.create(sponsor=sponsor, player=self.a)
+        with patch("community.introduction_services.administrator_player", return_value=self.b), patch(
+                "community.introduction_services.pilot_config",
+                return_value=({self.a.pk}, row.confirmed_at, None)):
+            first = settle_introduction(row.pk, administrator=object())
+            second = settle_introduction(row.pk, administrator=object())
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(first.kind, LedgerTransaction.Kind.MINT)
+        self.assertEqual(balance(self.a), 20000)
+        self.assertEqual(LedgerTransaction.objects.filter(reason="partner_introduction").count(), 1)
+        self.assertEqual(Invitation.objects.filter(sender=self.b, recipient=self.a).count(), 1)
+
     def test_initial_reward_is_once_per_player(self):
         a = award(self.a)
         b = award(self.a, source_id="different")
