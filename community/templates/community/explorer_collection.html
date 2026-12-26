@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="container py-4" style="max-width:760px">
+  <h1 class="h4"><i class="fas fa-compass"></i> {% if el %}Οι επιλογές μου{% else %}My discoveries{% endif %}</h1>
+  <p class="text-muted">{% if el %}Η προσωπική σου συλλογή είναι ιδιωτική.{% else %}Your personal collection is private.{% endif %}</p>
+  <a class="btn btn-primary mb-3" href="{% url 'community:explorer' %}">{% if el %}Ανακάλυψα ένα μέρος{% else %}I discovered a place{% endif %}</a>
+  {% if invalid %}<p role="alert">{% if el %}Χρειάζεται νέα συμπλήρωση του ερωτηματολογίου.{% else %}Please complete the discovery questionnaire again.{% endif %}</p>{% endif %}
+  {% for item in items %}
+  <article class="card card-body mb-2">
+    <h2 class="h5">{{ item.sponsor.name }}</h2>
+    <p>{{ item.sponsor.public_address }}</p>
+    {% if item.proposed_at %}<small>{% if el %}Έχει προταθεί στο PFC{% else %}Proposed to PFC{% endif %}</small>{% endif %}
+    <form method="post" class="d-flex flex-wrap gap-2 mt-2">
+      {% csrf_token %}
+      <input type="hidden" name="discovery" value="{{ item.pk }}">
+      {% if not item.proposed_at %}<button class="btn btn-outline-primary" name="action" value="propose">{% if el %}Πρότεινε στο PFC{% else %}Propose to PFC{% endif %}</button>{% endif %}
+      <button class="btn btn-outline-secondary" name="action" value="remove">{% if el %}Αφαίρεση από τη συλλογή{% else %}Remove from collection{% endif %}</button>
+    </form>
+  </article>
+  {% empty %}<p>{% if el %}Δεν έχεις αποθηκεύσει ακόμη κάποιο μέρος.{% else %}No saved discoveries yet.{% endif %}</p>{% endfor %}
+</main>
+{% endblock %}
