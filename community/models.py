@@ -118,6 +118,13 @@ class PlaceDiscovery(models.Model):
         ]
 
 
+class PartnerIntroduction(models.Model):
+    """Owner-confirmed attribution, once per business."""
+    sponsor = models.OneToOneField(Sponsor, on_delete=models.PROTECT, related_name="introduction")
+    player = models.ForeignKey("teams.Player", on_delete=models.PROTECT)
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+
+
 class ExplorerDecision(models.Model):
     """One editorial decision per proposed place; never a public review."""
     sponsor = models.OneToOneField(Sponsor, on_delete=models.PROTECT, related_name="explorer_decision")
