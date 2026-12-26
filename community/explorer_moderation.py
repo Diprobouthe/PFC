@@ -5,6 +5,8 @@ from invites.models import Invitation
 from django.db import transaction
 from django.utils import timezone
 from .models import Sponsor, PlaceDiscovery, ExplorerDecision, SponsorAccess
+from .services import award_reward, EconomyError, active_policy
+from .integration import pilot_config
 
 
 def administrator_player(user):
@@ -43,5 +45,25 @@ def decide(sponsor_id, *, approved, duration_days=30, administrator=None):
         sender = administrator_player(administrator)
         Invitation.objects.create(sender=sender, recipient=first.player,
             invite_type=Invitation.INVITE_TYPE_MESSAGE,
-            message="Η ανακάλυψή σου εγκρίθηκε ως PFC Pick!")
+            message="Η ανακάλυψή σου εγκρίθηκε ως PFC Pick! Η ανταμοιβή σου εκκρεμεί.")
     return decision
+
+
+@transaction.atomic
+def settle_discovery(decision_id, *, administrator):
+    administrator_player(administrator)
+    decision = ExplorerDecision.objects.select_for_update().select_related("discovery").get(pk=decision_id)
+    if not decision.approved:
+        raise ValidationError("Only approved discoveries earn rewards.")
+    player_id = decision.discovery.player_id
+    config = pilot_config(player_id=player_id)
+    if not config or player_id not in config[0] or decision.decided_at < config[1]:
+        raise ValidationError("Player is not eligible for community rewards.")
+    try:
+        reward = award_reward(player_id=player_id, reward="explorer_discovery",
+            source_type="explorer_decision", source_id=decision.pk, at=decision.decided_at)
+    except EconomyError as exc:
+        raise ValidationError(str(exc)) from exc
+    if reward is None:
+        raise ValidationError("Discovery reward is disabled by policy.")
+    return reward
