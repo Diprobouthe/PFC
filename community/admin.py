@@ -389,7 +389,7 @@ class ExplorerProposalAdmin(admin.ModelAdmin):
             raise PermissionDenied
         for sponsor_id in set(queryset.values_list("sponsor_id", flat=True)):
             try:
-                decide(sponsor_id, approved=approved)
+                decide(sponsor_id, approved=approved, administrator=request.user)
             except ValidationError as exc:
                 self.message_user(request, str(exc), level="error")
             else:
