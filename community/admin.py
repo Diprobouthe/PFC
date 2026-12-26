@@ -415,3 +415,32 @@ class ExplorerProposalAdmin(admin.ModelAdmin):
                 self.message_user(request, str(exc), level="error")
             else:
                 self.message_user(request, "Explorer reward recorded (once per decision).")
+
+
+from .models import PartnerIntroduction
+from .introduction_services import settle_introduction
+
+@admin.register(PartnerIntroduction)
+class PartnerIntroductionAdmin(admin.ModelAdmin):
+    list_display = ("sponsor", "player", "confirmed_at")
+    list_select_related = ("sponsor", "player")
+    readonly_fields = ("sponsor", "player", "confirmed_at")
+    actions = ("settle_rewards",)
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+    has_view_permission = lambda self, request, obj=None: self.has_module_permission(request)
+    has_change_permission = has_view_permission
+    has_add_permission = lambda self, request: False
+    has_delete_permission = lambda self, request, obj=None: False
+
+    @admin.action(description="Validate and issue introduction rewards")
+    def settle_rewards(self, request, queryset):
+        if not self.has_module_permission(request):
+            raise PermissionDenied
+        for row in queryset:
+            try:
+                settle_introduction(row.pk, administrator=request.user)
+            except ValidationError as exc:
+                self.message_user(request, str(exc), level="error")
+            else:
+                self.message_user(request, "Introduction reward recorded once.")

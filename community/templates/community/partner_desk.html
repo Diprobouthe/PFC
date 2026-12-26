@@ -102,6 +102,27 @@ input{width:100%;padding:14px;border:1px solid #bac9c1;border-radius:8px;text-al
 </form>
 {% elif rep_query %}<p>{% translate "No registered users found." %}</p>{% endif %}
 </section>
+<section class="history">
+<h2>{% translate "Who introduced your business to PFC?" %}</h2>
+{% if introduction %}
+<p>{{ introduction.player.name }} — {% translate "Introduction confirmed" %}</p>
+{% else %}
+<p>{% translate "Optional: identify the registered user who introduced your business. PFC validates the reward." %}</p>
+<form method="get">
+<label for="introSearch">{% translate "Search registered users by name" %}</label>
+<input id="introSearch" name="rep_q" value="{{ rep_query }}" minlength="2" maxlength="100" required>
+<button class="primary">{% translate "Search" %}</button>
+</form>
+{% if introduction_players %}
+<form method="post">{% csrf_token %}
+<select name="player_id" required><option value="">{% translate "Select user" %}</option>
+{% for player in introduction_players %}<option value="{{ player.pk }}">{{ player.name }} — {{ player.team.name }} (#{{ player.pk }})</option>{% endfor %}
+</select>
+<button class="primary" name="action" value="confirm_introduction">{% translate "Confirm introduction" %}</button>
+</form>
+{% endif %}
+{% endif %}
+</section>
 <section class="wallet" aria-label="{% translate 'Sponsor wallet' %}">
 <small>{% translate "Chinese Boules" %}</small>
 <strong id="partnerWalletBalance">{{ wallet_balance|floatformat:"-3" }}</strong>
