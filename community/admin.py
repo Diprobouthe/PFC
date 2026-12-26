@@ -352,7 +352,7 @@ class EvidenceReviewRolloutAdmin(admin.ModelAdmin):
 
 from django.db.models import Count, Q
 from .models import PlaceDiscovery, ExplorerDecision
-from .explorer_moderation import decide
+from .explorer_moderation import decide, settle_discovery
 
 
 @admin.register(PlaceDiscovery)
@@ -361,7 +361,7 @@ class ExplorerProposalAdmin(admin.ModelAdmin):
     list_select_related = ("sponsor", "player")
     readonly_fields = ("sponsor", "player", "proposed_at", "category_key", "questionnaire_version", "answers")
     fields = readonly_fields
-    actions = ("approve_places", "reject_places")
+    actions = ("approve_places", "reject_places", "settle_rewards")
 
     def get_queryset(self, request):
         return super().get_queryset(request).filter(proposed_at__isnull=False).annotate(
@@ -402,3 +402,16 @@ class ExplorerProposalAdmin(admin.ModelAdmin):
     @admin.action(description="Reject proposal")
     def reject_places(self, request, queryset):
         self._decide(request, queryset, False)
+
+    @admin.action(description="Issue pending Explorer rewards")
+    def settle_rewards(self, request, queryset):
+        if not self.has_module_permission(request):
+            raise PermissionDenied
+        for decision_id in ExplorerDecision.objects.filter(
+                approved=True, sponsor_id__in=queryset.values("sponsor_id")).values_list("pk", flat=True):
+            try:
+                settle_discovery(decision_id, administrator=request.user)
+            except ValidationError as exc:
+                self.message_user(request, str(exc), level="error")
+            else:
+                self.message_user(request, "Explorer reward recorded (once per decision).")
