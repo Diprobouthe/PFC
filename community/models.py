@@ -277,6 +277,8 @@ class RewardPolicy(models.Model):
     third_party_score_units = models.PositiveBigIntegerField(default=500)
     super_melee_units = models.PositiveBigIntegerField(default=3000)
     delegated_training_units = models.PositiveBigIntegerField(default=500)
+    explorer_discovery_units = models.PositiveBigIntegerField(default=5000)
+    partner_introduction_units = models.PositiveBigIntegerField(default=20000)
     task_initiator_bps = models.PositiveSmallIntegerField(default=1000)
 
     class Meta:
