@@ -338,3 +338,16 @@ class PickImportTests(TestCase):
             "picks.json", b'[{"name":"Admin Pick","category":"food"}]')})
         self.assertContains(response, "Imported")
         self.assertFalse(Sponsor.objects.get(name="Admin Pick").is_active)
+
+    def test_same_name_different_addresses_and_repeat(self):
+        from .pick_import import import_picks
+        from django.core.exceptions import ValidationError
+        rows = [{"name": "Chain", "category": "food", "address": address}
+                for address in ("Athens 1", "Athens 2")]
+        def upload(data):
+            return BytesIO(json.dumps(data).encode())
+        self.assertEqual(import_picks(upload(rows), apply=True)["created"], 2)
+        self.assertEqual(Sponsor.objects.filter(name="Chain").count(), 2)
+        self.assertEqual(import_picks(upload(rows), apply=True)["skipped"], 2)
+        with self.assertRaises(ValidationError):
+            import_picks(upload([rows[0], rows[0]]), apply=True)

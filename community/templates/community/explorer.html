@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3" style="max-width:640px">
+<h1 class="h4">{% if el %}Ανακάλυψα ένα μέρος{% else %}I discovered a place{% endif %}</h1>
+{% if error %}<p class="alert alert-warning">{{ error }}</p>{% endif %}
+{% if stage == "done" %}
+<p class="alert alert-success">{% if el %}Η επιλογή σου αποθηκεύτηκε.{% else %}Your discovery was saved.{% endif %}</p>
+<a href="{% url 'community:explorer' %}">{% if el %}Νέα ανακάλυψη{% else %}New discovery{% endif %}</a>
+{% elif stage == "location" %}
+<form method="post" id="explorer-location">{% csrf_token %}
+<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy">
+<button type="button" class="btn btn-primary w-100" id="explorer-locate">{% if el %}Εντοπισμός κοντινών χώρων{% else %}Find nearby places{% endif %}</button>
+<p id="explorer-status" role="status"></p>
+</form>
+<script>
+(function(){
+const form=document.getElementById('explorer-location'), button=document.getElementById('explorer-locate'), status=document.getElementById('explorer-status');
+button.addEventListener('click',function(){
+ if(!navigator.geolocation){status.textContent='GPS unavailable';return;}
+ button.disabled=true;
+ navigator.geolocation.getCurrentPosition(function(p){
+ form.elements.latitude.value=p.coords.latitude.toFixed(6);
+ form.elements.longitude.value=p.coords.longitude.toFixed(6);
+ form.elements.accuracy.value=p.coords.accuracy;
+ form.submit();
+ },function(){status.textContent='{% if el %}Δεν ήταν δυνατός ο εντοπισμός.{% else %}Location unavailable.{% endif %}';button.disabled=false;},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+});
+})();
+</script>
+{% else %}
+<form method="post">{% csrf_token %}{{ location }}
+{{ place_form.non_field_errors }}
+{% if stage == "questions" %}
+{% for field in place_form %}{{ field.as_hidden }}{% endfor %}
+{{ review.non_field_errors }}
+{% for field in review %}
+<fieldset class="border rounded p-3 mb-2"><legend class="h6">{{ field.label }}</legend>{{ field.errors }}{{ field }}</fieldset>
+{% endfor %}
+<button class="btn btn-primary w-100" name="action" value="save">{% if el %}Αποθήκευση{% else %}Save{% endif %}</button>
+{% else %}
+<p>{% if el %}Επίλεξε έναν κοντινό χώρο ή καταχώρισε έναν νέο.{% else %}Choose a nearby place or enter a new one.{% endif %}</p>
+{% for field in place_form %}
+<div class="mb-3">{{ field.errors }}<label for="{{ field.id_for_label }}">{% if el %}{% if field.name == "place" %}Υπάρχων χώρος{% elif field.name == "name" %}Όνομα νέου χώρου{% elif field.name == "address" %}Διεύθυνση{% elif field.name == "category" %}Κατηγορία{% else %}Πρότεινε το μέρος και στο PFC{% endif %}{% else %}{% if field.name == "propose" %}Also propose to PFC{% else %}{{ field.label }}{% endif %}{% endif %}</label> {{ field }}</div>
+{% endfor %}
+<button class="btn btn-primary w-100" name="action" value="questions">{% if el %}Συνέχεια{% else %}Continue{% endif %}</button>
+{% endif %}
+</form>
+{% endif %}
+</div>
+{% endblock %}

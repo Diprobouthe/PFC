@@ -38,7 +38,7 @@ class Sponsor(models.Model):
         BASIC = "basic", "Basic"
         ADVANCED = "advanced", "Advanced"
 
-    name = models.CharField(max_length=200, unique=True)
+    name = models.CharField(max_length=200)
     is_active = models.BooleanField(default=True)
     plan = models.CharField(max_length=8, choices=Plan.choices, default=Plan.BASIC)
     corporate_discount_tier = models.CharField(max_length=6, choices=[("bronze", "Bronze"), ("silver", "Silver"), ("gold", "Gold")], default="bronze")
