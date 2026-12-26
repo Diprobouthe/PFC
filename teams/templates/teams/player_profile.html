@@ -606,6 +606,7 @@ a.mh-card::after {
         </div>
         {% if is_own_profile %}
         <nav class="pp-profile-actions" aria-label="{% translate 'Profile actions' %}">
+            <a href="{% url 'community:explorer_collection' %}" class="pp-cert-btn"><i class="fas fa-compass"></i> {% if UI_LANGUAGE == 'el' %}Οι επιλογές μου{% else %}My discoveries{% endif %}</a>
             <a href="{% url 'edit_player_profile' %}" class="pp-edit-btn"><i class="fas fa-edit"></i> {% translate "Edit" %}</a>
             <a href="{% url 'practice:practice_home' %}" class="pp-practice-btn"><i class="fas fa-bullseye"></i> {% translate "My Practice" %}</a>
             <a href="{% url 'ai_coach_report' player.id %}" class="pp-ai-report-btn" title="Download your full performance dossier for AI coaching analysis"><i class="fas fa-robot"></i> {% translate "AI Coach Report" %}</a>
