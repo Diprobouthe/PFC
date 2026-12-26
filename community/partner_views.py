@@ -25,6 +25,8 @@ from .services import EconomyError, UNITS_PER_CREDIT, require_enabled
 from .treasury_services import contribute_sponsor, treasury_context
 from .treasury_views import ContributionForm
 from . import discount_redemption, representative_services, business_presence
+from .introduction_services import confirm_introduction
+from .models import PartnerIntroduction
 from .discount_services import discount_offers, issuance_enabled
 from django.views.decorators.http import require_GET
 
@@ -79,6 +81,8 @@ def _render(request, access, error=""):
             sponsor_id=access.sponsor_id).select_related("player").first()
         rep_query = request.GET.get("rep_q", "").strip()[:100]
         context["rep_query"] = rep_query
+        context["introduction"] = PartnerIntroduction.objects.filter(sponsor=access.sponsor).select_related("player").first()
+        context["introduction_players"] = representative_services.registered_players().filter(name__icontains=rep_query).select_related("team").order_by("name", "pk")[:25] if len(rep_query) >= 2 and not context["introduction"] else []
         context["representative_players"] = (
             representative_services.registered_players().filter(name__icontains=rep_query)
                 .exclude(pk=access.sponsor.messaging_representative_id).select_related("team")
@@ -163,6 +167,17 @@ def desk(request, link_id):
                 representative_services.owner_action(access_id=access.pk, version=access.version,
                     owner_version=access.owner_version, action=action, player_id=player_id)
                 messages.success(request, _("Representative request updated."))
+            except (EconomyError, forms.ValidationError) as exc:
+                messages.error(request, str(exc))
+            return redirect("community:partner", link_id=link_id)
+        if request.POST.get("action") == "confirm_introduction":
+            if not owner_matches(request.session, access):
+                return JsonResponse({"error": _("Owner access required.")}, status=403)
+            try:
+                player_id = forms.IntegerField(min_value=1).clean(request.POST.get("player_id"))
+                confirm_introduction(access_id=access.pk, version=access.version,
+                    owner_version=access.owner_version, player_id=player_id)
+                messages.success(request, _("Introduction confirmed."))
             except (EconomyError, forms.ValidationError) as exc:
                 messages.error(request, str(exc))
             return redirect("community:partner", link_id=link_id)
