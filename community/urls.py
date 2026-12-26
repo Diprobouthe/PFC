@@ -10,6 +10,7 @@ from player_auth import partner_agreements
 app_name = "community"
 urlpatterns = [
     path('explorer/', explorer_views.discover, name='explorer'),
+    path('explorer/collection/', explorer_views.collection, name='explorer_collection'),
     path("partner/<uuid:link_id>/terms/", partner_agreements.owner_terms, name="partner_terms"),
     path('businesses/<int:business_id>/evaluation/', evidence_review_views.review, name='evidence_review'),
     path('partner/<uuid:link_id>/evaluations/', evidence_review_views.owner_reviews, name='evidence_owner'),
