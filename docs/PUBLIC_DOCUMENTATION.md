@@ -41,6 +41,14 @@ LLM-oriented text representations use this same reviewed material.
   in courts/models.py; CB entry and prize accounting in community/README.md.
   The KAPI physical-card trial is project-reported social history, not a
   measured accessibility study; do not invent dates, outcomes or participant counts.
+- Smart discovery and optional preference matching are verified in
+  pfc_core/smart_discovery.py, pfc_core/smart_preferences.py,
+  pfc_core/smart_matching.py and static/js/smart_discovery.js. Active competition
+  context is in pfc_core/smart_competition.py. Review invitations and learning
+  depend on the separate structured-review rollout; verify
+  community/evidence_review_views.py, community/business_views.py,
+  pfc_core/smart_review_prompt.py and pfc_core/smart_learning.py before changing
+  availability claims. Preference weights are not public business ratings.
 - Review user-facing sporting terms in the four localized texts. Thai and French
   initial translations should receive native-language editorial review.
 - Use feature-specific evidence: tournaments/urls.py, friendly_games/urls.py,

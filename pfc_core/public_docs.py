@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 
 ORIGIN = "https://www.pfc.events"
-REVIEWED = "2026-12-21"
+REVIEWED = "2026-12-26"
 CONTENT = json.loads(Path(__file__).with_name("public_docs_content.json").read_text(encoding="utf-8"))
 LANGUAGES = ("en", "fr", "el", "th")
 TOPICS = ("overview", "organization", "smart", "tournaments", "ratings", "training", "courts", "community", "inclusion", "ai", "development")
