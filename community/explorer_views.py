@@ -3,7 +3,7 @@ from django import forms
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Exists, OuterRef
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -120,3 +120,36 @@ def discover(request):
         ctx.update(stage="place", error="Unable to save this place. Try selecting an existing place or contact PFC.")
         return render(request, "community/explorer.html", ctx, status=400)
     return render(request, "community/explorer.html", {"el": greek(), "stage": "done"})
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def collection(request):
+    player = _get_current_player(request)
+    if not player:
+        raise PermissionDenied
+    own = PlaceDiscovery.objects.filter(player=player, saved=True)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action not in ("remove", "propose"):
+            raise PermissionDenied
+        with transaction.atomic():
+            item = get_object_or_404(own.select_for_update(), pk=request.POST.get("discovery"))
+            if action == "remove":
+                item.saved = False
+                item.save(update_fields=["saved"])
+            elif item.proposed_at is None:
+                questions = QUESTIONNAIRES.get(item.category_key, ())
+                if (not questions or item.questionnaire_version != VERSION
+                    or not isinstance(item.answers, dict)
+                    or set(item.answers) != {q.key for q in questions}
+                    or not all(a in ("yes", "no", "unknown", "not_noticed") for a in item.answers.values())
+                    or not any(a == "yes" for a in item.answers.values())):
+                    return render(request, "community/explorer_collection.html",
+                        {"el": greek(), "items": own.select_related("sponsor"), "invalid": True}, status=400)
+                item.proposed_at = timezone.now()
+                item.save(update_fields=["proposed_at"])
+        return redirect("community:explorer_collection")
+    return render(request, "community/explorer_collection.html",
+        {"el": greek(), "items": own.select_related("sponsor").order_by("-created_at")})
